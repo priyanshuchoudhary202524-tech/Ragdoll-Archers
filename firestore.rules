@@ -1,0 +1,222 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isIntInRange(val, minVal, maxVal) {
+      return val is int && val >= minVal && val <= maxVal;
+    }
+
+    function isValidStringList(val, maxItems, maxItemLen) {
+      return val is list
+        && val.size() >= 1
+        && val.size() <= maxItems
+        && isValidString(val[0], 1, maxItemLen)
+        && isValidString(val[val.size() - 1], 1, maxItemLen);
+    }
+
+    function isValidUpgradesMap(u) {
+      return u is map
+        && u.keys().hasAll([
+          'maxHpLevel',
+          'staminaLevel',
+          'damageLevel',
+          'drawSpeedLevel',
+          'unlockedArrows',
+          'selectedAvatar',
+          'unlockedAvatars',
+          'unlockedHelmets',
+          'equippedHelmet',
+          'unlockedChests',
+          'equippedChest',
+          'unlockedArms',
+          'equippedArms',
+          'replayEnabled'
+        ])
+        && u.keys().hasOnly([
+          'maxHpLevel',
+          'staminaLevel',
+          'damageLevel',
+          'drawSpeedLevel',
+          'unlockedArrows',
+          'selectedAvatar',
+          'unlockedAvatars',
+          'unlockedHelmets',
+          'equippedHelmet',
+          'unlockedChests',
+          'equippedChest',
+          'unlockedArms',
+          'equippedArms',
+          'replayEnabled'
+        ])
+        && isIntInRange(u.maxHpLevel, 0, 50)
+        && isIntInRange(u.staminaLevel, 0, 50)
+        && isIntInRange(u.damageLevel, 0, 50)
+        && isIntInRange(u.drawSpeedLevel, 0, 50)
+        && isValidStringList(u.unlockedArrows, 24, 32)
+        && isValidString(u.selectedAvatar, 1, 32)
+        && isValidStringList(u.unlockedAvatars, 12, 32)
+        && isValidStringList(u.unlockedHelmets, 12, 32)
+        && isValidString(u.equippedHelmet, 1, 32)
+        && isValidStringList(u.unlockedChests, 12, 32)
+        && isValidString(u.equippedChest, 1, 32)
+        && isValidStringList(u.unlockedArms, 12, 32)
+        && isValidString(u.equippedArms, 1, 32)
+        && u.replayEnabled is bool;
+    }
+
+    function isValidPlayerProfile(data, playerId) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'skulls',
+          'highScore',
+          'bestWave',
+          'totalKills',
+          'upgrades',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'skulls',
+          'highScore',
+          'bestWave',
+          'totalKills',
+          'upgrades',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid == playerId
+        && data.uid == request.auth.uid
+        && isValidString(data.displayName, 1, 48)
+        && isIntInRange(data.skulls, 0, 9999999)
+        && isIntInRange(data.highScore, 0, 999999999)
+        && isIntInRange(data.bestWave, 1, 9999)
+        && isIntInRange(data.totalKills, 0, 99999999)
+        && isValidUpgradesMap(data.upgrades)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLeaderboardEntry(data, playerId) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'selectedAvatar',
+          'highScore',
+          'bestWave',
+          'totalKills',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'selectedAvatar',
+          'highScore',
+          'bestWave',
+          'totalKills',
+          'updatedAt'
+        ])
+        && data.uid == playerId
+        && data.uid == request.auth.uid
+        && isValidString(data.displayName, 1, 48)
+        && isValidString(data.selectedAvatar, 1, 32)
+        && isIntInRange(data.highScore, 0, 999999999)
+        && isIntInRange(data.bestWave, 1, 9999)
+        && isIntInRange(data.totalKills, 0, 99999999)
+        && data.updatedAt is timestamp;
+    }
+
+    match /players/{playerId} {
+      allow get: if isValidId(playerId) && isOwner(playerId);
+      allow list: if false;
+
+      allow create: if isValidId(playerId)
+        && isVerifiedUser()
+        && isOwner(playerId)
+        && isValidPlayerProfile(incoming(), playerId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(playerId)
+        && isVerifiedUser()
+        && isOwner(playerId)
+        && isValidPlayerProfile(incoming(), playerId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'skulls',
+          'highScore',
+          'bestWave',
+          'totalKills',
+          'upgrades',
+          'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    match /leaderboard/{playerId} {
+      allow get: if isValidId(playerId);
+      allow list: if true;
+
+      allow create: if isValidId(playerId)
+        && isVerifiedUser()
+        && isOwner(playerId)
+        && isValidLeaderboardEntry(incoming(), playerId)
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(playerId)
+        && isVerifiedUser()
+        && isOwner(playerId)
+        && isValidLeaderboardEntry(incoming(), playerId)
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'selectedAvatar',
+          'highScore',
+          'bestWave',
+          'totalKills',
+          'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

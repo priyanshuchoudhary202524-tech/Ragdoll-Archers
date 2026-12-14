@@ -1,0 +1,182 @@
+{
+  "entities": {
+    "PlayerProfile": {
+      "title": "PlayerProfile",
+      "description": "Authenticated player cloud save keyed by Firebase Auth UID, storing progression, currency, and loadout upgrades.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Immutable Firebase Auth UID of the player."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48,
+          "description": "Sanitized player display name."
+        },
+        "skulls": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9999999,
+          "description": "In-game skull currency balance."
+        },
+        "highScore": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 999999999,
+          "description": "Highest solo survival score achieved."
+        },
+        "bestWave": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9999,
+          "description": "Highest wave reached in solo survival."
+        },
+        "totalKills": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 99999999,
+          "description": "Cumulative solo enemies defeated."
+        },
+        "upgrades": {
+          "type": "object",
+          "description": "Player stats, unlocked weapons, avatars, and armor slots.",
+          "properties": {
+            "maxHpLevel": { "type": "integer", "minimum": 0, "maximum": 50 },
+            "staminaLevel": { "type": "integer", "minimum": 0, "maximum": 50 },
+            "damageLevel": { "type": "integer", "minimum": 0, "maximum": 50 },
+            "drawSpeedLevel": { "type": "integer", "minimum": 0, "maximum": 50 },
+            "unlockedArrows": {
+              "type": "array",
+              "items": { "type": "string", "minLength": 1, "maxLength": 32 }
+            },
+            "selectedAvatar": { "type": "string", "minLength": 1, "maxLength": 32 },
+            "unlockedAvatars": {
+              "type": "array",
+              "items": { "type": "string", "minLength": 1, "maxLength": 32 }
+            },
+            "unlockedHelmets": {
+              "type": "array",
+              "items": { "type": "string", "minLength": 1, "maxLength": 32 }
+            },
+            "equippedHelmet": { "type": "string", "minLength": 1, "maxLength": 32 },
+            "unlockedChests": {
+              "type": "array",
+              "items": { "type": "string", "minLength": 1, "maxLength": 32 }
+            },
+            "equippedChest": { "type": "string", "minLength": 1, "maxLength": 32 },
+            "unlockedArms": {
+              "type": "array",
+              "items": { "type": "string", "minLength": 1, "maxLength": 32 }
+            },
+            "equippedArms": { "type": "string", "minLength": 1, "maxLength": 32 },
+            "replayEnabled": { "type": "boolean" }
+          },
+          "required": [
+            "maxHpLevel",
+            "staminaLevel",
+            "damageLevel",
+            "drawSpeedLevel",
+            "unlockedArrows",
+            "selectedAvatar",
+            "unlockedAvatars",
+            "unlockedHelmets",
+            "equippedHelmet",
+            "unlockedChests",
+            "equippedChest",
+            "unlockedArms",
+            "equippedArms",
+            "replayEnabled"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last save."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "skulls",
+        "highScore",
+        "bestWave",
+        "totalKills",
+        "upgrades",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public non-PII leaderboard summary per registered player, used for Top 25 rankings and global player count.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48
+        },
+        "selectedAvatar": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "highScore": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 999999999
+        },
+        "bestWave": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9999
+        },
+        "totalKills": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 99999999
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "selectedAvatar",
+        "highScore",
+        "bestWave",
+        "totalKills",
+        "updatedAt"
+      ]
+    }
+  },
+  "auth": {
+    "providers": ["google.com"]
+  },
+  "firestore": {
+    "/players/{playerId}": {
+      "schema": { "$ref": "#/entities/PlayerProfile" },
+      "description": "Private player cloud save document keyed by Firebase Auth UID."
+    },
+    "/leaderboard/{playerId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public leaderboard ranking and registered player count entry keyed by Firebase Auth UID (zero PII)."
+    }
+  }
+}

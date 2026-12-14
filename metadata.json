@@ -1,0 +1,6 @@
+{
+  "name": "Ragdoll Archers",
+  "description": "Physics-driven 2D stickman archery combat with articulated ragdolls, elemental arrows, destructible aerial balloons, and wave upgrades.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
