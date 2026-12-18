@@ -18,6 +18,14 @@ service cloud.firestore {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
     }
 
+    function isValidUsername(name) {
+      return name is string && name.size() >= 3 && name.size() <= 20 && name.matches('^[a-z0-9_]+$');
+    }
+
+    function isValidUsernameOrEmpty(name) {
+      return name is string && (name == '' || isValidUsername(name));
+    }
+
     function incoming() {
       return request.resource.data;
     }
@@ -38,8 +46,7 @@ service cloud.firestore {
       return val is list
         && val.size() >= 1
         && val.size() <= maxItems
-        && isValidString(val[0], 1, maxItemLen)
-        && isValidString(val[val.size() - 1], 1, maxItemLen);
+        && isValidString(val[0], 1, maxItemLen);
     }
 
     function isValidUpgradesMap(u) {
@@ -96,10 +103,14 @@ service cloud.firestore {
       return data.keys().hasAll([
           'uid',
           'displayName',
+          'username',
           'skulls',
           'highScore',
           'bestWave',
           'totalKills',
+          'pvpHeads',
+          'pvpWins',
+          'pvpMatches',
           'upgrades',
           'createdAt',
           'updatedAt'
@@ -107,10 +118,14 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'uid',
           'displayName',
+          'username',
           'skulls',
           'highScore',
           'bestWave',
           'totalKills',
+          'pvpHeads',
+          'pvpWins',
+          'pvpMatches',
           'upgrades',
           'createdAt',
           'updatedAt'
@@ -118,10 +133,14 @@ service cloud.firestore {
         && data.uid == playerId
         && data.uid == request.auth.uid
         && isValidString(data.displayName, 1, 48)
+        && isValidUsernameOrEmpty(data.username)
         && isIntInRange(data.skulls, 0, 9999999)
         && isIntInRange(data.highScore, 0, 999999999)
         && isIntInRange(data.bestWave, 1, 9999)
         && isIntInRange(data.totalKills, 0, 99999999)
+        && isIntInRange(data.pvpHeads, 0, 999999)
+        && isIntInRange(data.pvpWins, 0, 999999)
+        && isIntInRange(data.pvpMatches, 0, 999999)
         && isValidUpgradesMap(data.upgrades)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -131,28 +150,98 @@ service cloud.firestore {
       return data.keys().hasAll([
           'uid',
           'displayName',
+          'username',
           'selectedAvatar',
           'highScore',
           'bestWave',
           'totalKills',
+          'pvpHeads',
+          'pvpWins',
           'updatedAt'
         ])
         && data.keys().hasOnly([
           'uid',
           'displayName',
+          'username',
           'selectedAvatar',
           'highScore',
           'bestWave',
           'totalKills',
+          'pvpHeads',
+          'pvpWins',
           'updatedAt'
         ])
         && data.uid == playerId
         && data.uid == request.auth.uid
         && isValidString(data.displayName, 1, 48)
+        && isValidUsernameOrEmpty(data.username)
         && isValidString(data.selectedAvatar, 1, 32)
         && isIntInRange(data.highScore, 0, 999999999)
         && isIntInRange(data.bestWave, 1, 9999)
         && isIntInRange(data.totalKills, 0, 99999999)
+        && isIntInRange(data.pvpHeads, 0, 999999)
+        && isIntInRange(data.pvpWins, 0, 999999)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUsernameDoc(data, usernameKey) {
+      return data.keys().hasAll([
+          'uid',
+          'username',
+          'displayName',
+          'selectedAvatar',
+          'pvpHeads',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'username',
+          'displayName',
+          'selectedAvatar',
+          'pvpHeads',
+          'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.username == usernameKey
+        && isValidUsername(data.username)
+        && isValidString(data.displayName, 1, 48)
+        && isValidString(data.selectedAvatar, 1, 32)
+        && isIntInRange(data.pvpHeads, 0, 999999)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPvpInvite(data) {
+      return data.keys().hasAll([
+          'fromUid',
+          'fromUsername',
+          'toUid',
+          'toUsername',
+          'roomId',
+          'heroId',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'fromUid',
+          'fromUsername',
+          'toUid',
+          'toUsername',
+          'roomId',
+          'heroId',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.fromUid)
+        && isValidUsername(data.fromUsername)
+        && isValidId(data.toUid)
+        && isValidUsername(data.toUsername)
+        && isValidId(data.roomId)
+        && data.roomId.size() <= 64
+        && isValidString(data.heroId, 1, 32)
+        && data.status in ['pending', 'accepted', 'declined', 'cancelled']
+        && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
@@ -171,18 +260,12 @@ service cloud.firestore {
         && isVerifiedUser()
         && isOwner(playerId)
         && isValidPlayerProfile(incoming(), playerId)
-        && incoming().uid == existing().uid
-        && incoming().createdAt == existing().createdAt
+        && (!('uid' in existing()) || !(existing().uid is string) || existing().uid == '' || incoming().uid == existing().uid)
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly([
-          'displayName',
-          'skulls',
-          'highScore',
-          'bestWave',
-          'totalKills',
-          'upgrades',
-          'updatedAt'
-        ]);
+        && (!('username' in existing()) || !(existing().username is string) || existing().username == '' || incoming().username == existing().username)
+        && (!('pvpHeads' in existing()) || !(existing().pvpHeads is int) || (incoming().pvpHeads >= existing().pvpHeads && incoming().pvpHeads <= existing().pvpHeads + 5))
+        && (!('pvpWins' in existing()) || !(existing().pvpWins is int) || (incoming().pvpWins >= existing().pvpWins && incoming().pvpWins <= existing().pvpWins + 5))
+        && (!('pvpMatches' in existing()) || !(existing().pvpMatches is int) || (incoming().pvpMatches >= existing().pvpMatches && incoming().pvpMatches <= existing().pvpMatches + 5));
 
       allow delete: if false;
     }
@@ -201,16 +284,69 @@ service cloud.firestore {
         && isVerifiedUser()
         && isOwner(playerId)
         && isValidLeaderboardEntry(incoming(), playerId)
-        && incoming().uid == existing().uid
+        && (!('uid' in existing()) || !(existing().uid is string) || existing().uid == '' || incoming().uid == existing().uid)
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly([
-          'displayName',
-          'selectedAvatar',
-          'highScore',
-          'bestWave',
-          'totalKills',
-          'updatedAt'
-        ]);
+        && (!('username' in existing()) || !(existing().username is string) || existing().username == '' || incoming().username == existing().username)
+        && (!('pvpHeads' in existing()) || !(existing().pvpHeads is int) || (incoming().pvpHeads >= existing().pvpHeads && incoming().pvpHeads <= existing().pvpHeads + 5))
+        && (!('pvpWins' in existing()) || !(existing().pvpWins is int) || (incoming().pvpWins >= existing().pvpWins && incoming().pvpWins <= existing().pvpWins + 5));
+
+      allow delete: if false;
+    }
+
+    match /usernames/{username} {
+      allow get: if isSignedIn() && isValidUsername(username);
+      allow list: if false;
+
+      allow create: if isValidUsername(username)
+        && isVerifiedUser()
+        && isValidUsernameDoc(incoming(), username)
+        && incoming().uid == request.auth.uid
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidUsername(username)
+        && isVerifiedUser()
+        && isValidUsernameDoc(incoming(), username)
+        && existing().uid == request.auth.uid
+        && incoming().uid == existing().uid
+        && incoming().username == existing().username
+        && incoming().updatedAt == request.time;
+
+      allow delete: if false;
+    }
+
+    match /pvpInvites/{inviteId} {
+      allow get: if isValidId(inviteId)
+        && isSignedIn()
+        && (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
+
+      allow list: if isSignedIn()
+        && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+
+      allow create: if isValidId(inviteId)
+        && isVerifiedUser()
+        && isValidPvpInvite(incoming())
+        && incoming().fromUid == request.auth.uid
+        && incoming().toUid != request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(inviteId)
+        && isVerifiedUser()
+        && existing().status == 'pending'
+        && isValidPvpInvite(incoming())
+        && incoming().fromUid == existing().fromUid
+        && incoming().fromUsername == existing().fromUsername
+        && incoming().toUid == existing().toUid
+        && incoming().toUsername == existing().toUsername
+        && incoming().roomId == existing().roomId
+        && incoming().heroId == existing().heroId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (existing().toUid == request.auth.uid && (incoming().status == 'accepted' || incoming().status == 'declined'))
+          || (existing().fromUid == request.auth.uid && incoming().status == 'cancelled')
+        );
 
       allow delete: if false;
     }

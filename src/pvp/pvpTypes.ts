@@ -1,0 +1,130 @@
+import type { AvengerHeroId, ProjectileBehavior, WeaponTier } from './avengersConfig';
+
+export interface PvpInputState {
+  left: boolean;
+  right: boolean;
+  up: boolean;
+  down: boolean;
+  aimX: number;
+  aimY: number;
+  firePrimary: boolean;
+  fireSecondary: boolean;
+  special: boolean;
+  seq: number;
+}
+
+export interface PvpFighterNet {
+  uid: string;
+  username: string;
+  heroId: AvengerHeroId;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  facing: 1 | -1;
+  aimAngle: number;
+  hp: number;
+  maxHp: number;
+  energy: number;
+  maxEnergy: number;
+  onGround: boolean;
+  isFlying: boolean;
+  isGuarding: boolean;
+  specialCd: number;
+  primaryCd: number;
+  secondaryCd: number;
+  invulnTimer: number;
+  roundWins: number;
+  damageDealt: number;
+  alive: boolean;
+}
+
+export interface PvpProjectileNet {
+  id: number;
+  ownerUid: string;
+  behavior: ProjectileBehavior;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  color: string;
+  glowColor: string;
+  returning?: boolean;
+  bouncesLeft?: number;
+  age: number;
+}
+
+export interface PvpPickupNet {
+  id: number;
+  x: number;
+  y: number;
+  kind: 'arc_core';
+}
+
+export interface PvpEffectEvent {
+  id: number;
+  kind: 'explosion' | 'lightning' | 'hit' | 'thruster' | 'shield_clang' | 'pickup' | 'jump_pad';
+  x: number;
+  y: number;
+  x2?: number;
+  y2?: number;
+  radius: number;
+  color: string;
+}
+
+export type PvpRoomPhase =
+  | 'WAITING_OPPONENT'
+  | 'COUNTDOWN'
+  | 'ROUND_ACTIVE'
+  | 'ROUND_OVER'
+  | 'MATCH_OVER';
+
+export interface PvpSnapshot {
+  roomId: string;
+  phase: PvpRoomPhase;
+  round: number;
+  totalRounds: number;
+  tier: WeaponTier;
+  phaseTimer: number;
+  roundWinnerUid: string | null;
+  matchWinnerUid: string | null;
+  winReason: 'rounds' | 'damage_tiebreak' | 'forfeit' | null;
+  fighters: [PvpFighterNet, PvpFighterNet];
+  projectiles: PvpProjectileNet[];
+  pickups: PvpPickupNet[];
+  events: PvpEffectEvent[];
+}
+
+export interface PvpLiveInvite {
+  inviteId?: string;
+  roomId: string;
+  fromUid: string;
+  fromUsername: string;
+  heroId: AvengerHeroId;
+}
+
+export type ClientToServerMsg =
+  | { type: 'AUTH'; token: string; username: string; heroId: AvengerHeroId }
+  | { type: 'UPDATE_HERO'; heroId: AvengerHeroId }
+  | { type: 'FIND_RANDOM'; heroId: AvengerHeroId }
+  | { type: 'CANCEL_QUEUE' }
+  | { type: 'CREATE_INVITE_ROOM'; roomId: string; heroId: AvengerHeroId; targetUid?: string; inviteId?: string }
+  | { type: 'JOIN_INVITE_ROOM'; roomId: string; heroId: AvengerHeroId }
+  | { type: 'INPUT'; input: PvpInputState }
+  | { type: 'LEAVE_ROOM' }
+  | { type: 'PING'; t: number };
+
+export type ServerToClientMsg =
+  | { type: 'AUTH_OK'; uid: string; username: string; onlineCount: number }
+  | { type: 'AUTH_ERROR'; message: string }
+  | { type: 'PRESENCE'; onlineCount: number; queueCount: number }
+  | { type: 'QUEUE_JOINED'; position: number; onlineCount: number }
+  | { type: 'QUEUE_LEFT' }
+  | { type: 'LIVE_INVITE'; invite: PvpLiveInvite }
+  | { type: 'ROOM_WAITING'; roomId: string; heroId: AvengerHeroId }
+  | { type: 'MATCH_FOUND'; roomId: string; youIndex: 0 | 1; opponentUsername: string; opponentHero: AvengerHeroId }
+  | { type: 'STATE'; snapshot: PvpSnapshot }
+  | { type: 'MATCH_RESULT'; roomId: string; winnerUid: string | null; won: boolean; p1Rounds: number; p2Rounds: number; reason: string }
+  | { type: 'ROOM_ERROR'; message: string }
+  | { type: 'PONG'; t: number };

@@ -13,6 +13,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <script type="module" src="/src/firebaseBridge.ts"></script>
+    <script type="module" src="/src/pvp/mountPvp.tsx"></script>
     <style>
 /*! tailwindcss v4.3.5 | MIT License | https://tailwindcss.com */
 @layer properties;
@@ -19674,7 +19675,9 @@ var AVATAR_ORDER = [
 	"shadow",
 	"paladin",
 	"pyro",
-	"cyber"
+	"cyber",
+	"drakon",
+	"sovereign"
 ];
 var AVATAR_CONFIGS = {
 	ronin: {
@@ -19761,6 +19764,40 @@ var AVATAR_CONFIGS = {
 		speedBonus: .08,
 		headshotMult: 1,
 		elementalMult: 1.12
+	},
+	drakon: {
+		id: "drakon",
+		name: "Drakon Vanguard",
+		title: "Wyrmblood Champion",
+		perkLabel: "+22% Rage Charge & +18% Fire DMG",
+		unlockCost: 55,
+		bodyColor: "#450a0a",
+		accentColor: "#fb923c",
+		capeColor: "#991b1b",
+		bowColor: "#f97316",
+		bonusHp: 60,
+		bonusStamina: 25,
+		drawSpeedBonus: .12,
+		speedBonus: .1,
+		headshotMult: 1.1,
+		elementalMult: 1.18
+	},
+	sovereign: {
+		id: "sovereign",
+		name: "Astral Sovereign",
+		title: "Heir of the Sun-Crown",
+		perkLabel: "+95 Max HP, +18% Crit & +15% Speed",
+		unlockCost: 75,
+		bodyColor: "#f8fafc",
+		accentColor: "#fbbf24",
+		capeColor: "#7e22ce",
+		bowColor: "#fde047",
+		bonusHp: 95,
+		bonusStamina: 35,
+		drawSpeedBonus: .18,
+		speedBonus: .15,
+		headshotMult: 1.18,
+		elementalMult: 1.22
 	}
 };
 var HELMET_ORDER = [
@@ -19966,10 +20003,14 @@ var ARM_CONFIGS = {
 	}
 };
 var DEFAULT_PROGRESS = {
+	username: "",
 	skulls: 0,
 	highScore: 0,
 	bestWave: 1,
 	totalKills: 0,
+	pvpHeads: 0,
+	pvpWins: 0,
+	pvpMatches: 0,
 	upgrades: {
 		maxHpLevel: 0,
 		staminaLevel: 0,
@@ -19979,7 +20020,8 @@ var DEFAULT_PROGRESS = {
 			"standard",
 			"fire",
 			"ice",
-			"deagle"
+			"deagle",
+			"sword"
 		],
 		selectedAvatar: "ronin",
 		unlockedAvatars: ["ronin"],
@@ -20239,10 +20281,104 @@ var ARROW_CONFIGS = {
 		unlockCost: 999,
 		accentColor: "#fde047",
 		description: "Razor wind feather."
+	},
+	sword: {
+		id: "sword",
+		label: "Iron Broadsword",
+		key: "G",
+		staminaCost: 0,
+		damageMult: 1.55,
+		speedMult: 1.25,
+		gravityMult: .18,
+		knockback: 540,
+		unlockCost: 0,
+		accentColor: "#e2e8f0",
+		description: "Pure melee steel blade: Left-Click / [J] unleashes 3-hit slashes & arrow parries (never shoots swords). Press [K] for Ki Blast."
+	},
+	shadow_katana: {
+		id: "shadow_katana",
+		label: "Eclipse Blade",
+		key: "H",
+		staminaCost: 0,
+		damageMult: 1.85,
+		speedMult: 1.48,
+		gravityMult: .1,
+		knockback: 490,
+		unlockCost: 24,
+		accentColor: "#a855f7",
+		description: "Pure close-range katana: blistering 3-hit iaijutsu combos & projectile parries. Press [K] for Ki Blast."
+	},
+	storm_trident: {
+		id: "storm_trident",
+		label: "Storm Trident",
+		key: "B",
+		staminaCost: 0,
+		damageMult: 2.02,
+		speedMult: 1.62,
+		gravityMult: .14,
+		knockback: 640,
+		unlockCost: 32,
+		accentColor: "#38bdf8",
+		description: "Long-reach polearm: wide melee sweeps & projectile parries up close. Press [K] for Ki Blast."
+	},
+	dragonblade: {
+		id: "dragonblade",
+		label: "Sovereign Dragonblade",
+		key: "N",
+		staminaCost: 0,
+		damageMult: 2.45,
+		speedMult: 1.56,
+		gravityMult: .12,
+		knockback: 780,
+		unlockCost: 45,
+		accentColor: "#f59e0b",
+		description: "Mythic Sun-Crown greatsword: massive 3-hit cleaves & arrow parries. Press [K] for Ki Blast."
+	},
+	ki_blast: {
+		id: "ki_blast",
+		label: "Ki Blast",
+		key: "K",
+		staminaCost: 14,
+		damageMult: 1.38,
+		speedMult: 1.55,
+		gravityMult: .08,
+		knockback: 420,
+		unlockCost: 0,
+		accentColor: "#facc15",
+		description: "Concentrated Ki energy orb fired with [K] or Right-Click."
+	},
+	blade_wave: {
+		id: "blade_wave",
+		label: "Energy Crescent",
+		key: "",
+		staminaCost: 0,
+		damageMult: 1.2,
+		speedMult: 1.42,
+		gravityMult: .06,
+		knockback: 460,
+		unlockCost: 999,
+		accentColor: "#c084fc",
+		description: "Rival energy slash arc."
+	},
+	trident_bolt: {
+		id: "trident_bolt",
+		label: "Tempest Lance",
+		key: "",
+		staminaCost: 0,
+		damageMult: 1.4,
+		speedMult: 1.68,
+		gravityMult: .12,
+		knockback: 540,
+		unlockCost: 999,
+		accentColor: "#38bdf8",
+		description: "Piercing storm bolt."
 	}
 };
 function isGunWeapon(type) {
 	return type === "deagle" || type === "shotgun" || type === "sniper" || type === "rpg";
+}
+function isMeleeWeapon(type) {
+	return type === "sword" || type === "shadow_katana" || type === "storm_trident" || type === "dragonblade";
 }
 var ARROW_ORDER = [
 	"standard",
@@ -20260,12 +20396,16 @@ var ARROW_ORDER = [
 	"deagle",
 	"shotgun",
 	"sniper",
-	"rpg"
+	"rpg",
+	"sword",
+	"shadow_katana",
+	"storm_trident",
+	"dragonblade"
 ];
 var ARENA_THEME_LABELS = {
 	citadel: "Ruined Citadel",
-	frost: "Frost Peak",
-	ember: "Ember Ramparts"
+	frost: "Frost Continent",
+	ember: "Destroyed City"
 };
 function getThemeForWave(wave) {
 	const idx = Math.floor((wave - 1) / 2) % 3;
@@ -20395,7 +20535,8 @@ function loadProgress() {
 			"standard",
 			"fire",
 			"ice",
-			"deagle"
+			"deagle",
+			"sword"
 		], ...savedArrows]));
 		const savedAvatars = Array.isArray(parsed.upgrades?.unlockedAvatars) ? parsed.upgrades.unlockedAvatars : ["ronin"];
 		const mergedAvatars = Array.from(/* @__PURE__ */ new Set([...["ronin"], ...savedAvatars]));
@@ -20407,10 +20548,14 @@ function loadProgress() {
 		const mergedArms = Array.from(/* @__PURE__ */ new Set(["none", ...(Array.isArray(parsed.upgrades?.unlockedArms) ? parsed.upgrades.unlockedArms : [])]));
 		const equippedArms = parsed.upgrades?.equippedArms && mergedArms.includes(parsed.upgrades.equippedArms) ? parsed.upgrades.equippedArms : "none";
 		return {
+			username: typeof parsed.username === "string" ? parsed.username : "",
 			skulls: typeof parsed.skulls === "number" ? parsed.skulls : 0,
 			highScore: typeof parsed.highScore === "number" ? parsed.highScore : 0,
 			bestWave: typeof parsed.bestWave === "number" ? parsed.bestWave : 1,
 			totalKills: typeof parsed.totalKills === "number" ? parsed.totalKills : 0,
+			pvpHeads: typeof parsed.pvpHeads === "number" ? parsed.pvpHeads : 0,
+			pvpWins: typeof parsed.pvpWins === "number" ? parsed.pvpWins : 0,
+			pvpMatches: typeof parsed.pvpMatches === "number" ? parsed.pvpMatches : 0,
 			upgrades: {
 				maxHpLevel: parsed.upgrades?.maxHpLevel ?? 0,
 				staminaLevel: parsed.upgrades?.staminaLevel ?? 0,
@@ -20453,6 +20598,19 @@ var SoundEngine = class {
 		this.voicePlayer = typeof Audio !== "undefined" ? new Audio() : null;
 		this.voiceUnlocked = false;
 		this.voiceCache = /* @__PURE__ */ new Set();
+		this.speechSeq = 0;
+		this.speechVoices = [];
+		this.speechTimeoutId = null;
+		if (typeof window !== "undefined" && "speechSynthesis" in window) {
+			try {
+				this.speechVoices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+				window.speechSynthesis.addEventListener?.("voiceschanged", () => {
+					try {
+						this.speechVoices = window.speechSynthesis.getVoices();
+					} catch {}
+				});
+			} catch {}
+		}
 	}
 	ensureCtx() {
 		if (this.muted) return null;
@@ -21300,7 +21458,52 @@ var SoundEngine = class {
 		osc.start(now + .03);
 		osc.stop(now + .58);
 	}
+	playSwordSlash(comboStep = 0, pan = 0) {
+		const ctx = this.ensureCtx();
+		if (!ctx) return;
+		const fStart = comboStep === 2 ? 3600 : comboStep === 1 ? 3000 : 2400;
+		this.playNoise(ctx, {
+			duration: .11,
+			filterType: "bandpass",
+			freqStart: fStart,
+			freqEnd: 520,
+			volume: .24,
+			pan,
+			q: 1.4,
+			saturate: true,
+			reverb: .18
+		});
+		this.playMechClick(ctx, 2100 + comboStep * 450, .14, pan, .01);
+	}
+	playKiBlast(pan = 0) {
+		const ctx = this.ensureCtx();
+		if (!ctx) return;
+		const now = ctx.currentTime;
+		const osc = ctx.createOscillator();
+		const g = ctx.createGain();
+		osc.type = "triangle";
+		osc.frequency.setValueAtTime(620, now);
+		osc.frequency.exponentialRampToValueAtTime(190, now + .18);
+		g.gain.setValueAtTime(.22, now);
+		g.gain.exponentialRampToValueAtTime(1e-4, now + .19);
+		osc.connect(g);
+		this.routeNode(ctx, g, pan, .24, true);
+		osc.start(now);
+		osc.stop(now + .2);
+		this.playNoise(ctx, { duration: .09, filterType: "bandpass", freqStart: 1900, freqEnd: 650, volume: .18, pan, reverb: .2 });
+	}
+	playDoubleJump(pan = 0) {
+		const ctx = this.ensureCtx();
+		if (!ctx) return;
+		this.playNoise(ctx, { duration: .1, filterType: "highpass", freqStart: 900, freqEnd: 2600, volume: .12, pan, reverb: .16 });
+		this.playThud(ctx, 210, 95, .07, .12, pan, 0, .1);
+	}
 	stopSpeech() {
+		this.speechSeq = (this.speechSeq || 0) + 1;
+		if (this.speechTimeoutId !== null) {
+			window.clearTimeout(this.speechTimeoutId);
+			this.speechTimeoutId = null;
+		}
 		if (this.currentVoiceAudio) {
 			try {
 				this.currentVoiceAudio.onended = null;
@@ -21552,11 +21755,15 @@ function createArcher(params) {
 	const isValkyrie = params.variant === "valkyrie";
 	const isHalberd = params.variant === "halberd";
 	const isBoss = params.variant === "boss";
+	const isRivalBoss = params.variant === "rival_boss";
 	const isDragonBoss = params.variant === "dragon_boss";
+	const isWolfBoss = params.variant === "wolf_boss";
+	const isBoarBoss = params.variant === "boar_boss";
+	const isEagleBoss = params.variant === "eagle_boss";
 	const isDragon = params.variant === "dragon" || isDragonBoss;
-	const isWolf = params.variant === "wolf";
-	const isEagle = params.variant === "eagle";
-	const isBoar = params.variant === "boar";
+	const isWolf = params.variant === "wolf" || isWolfBoss;
+	const isEagle = params.variant === "eagle" || isEagleBoss;
+	const isBoar = params.variant === "boar" || isBoarBoss;
 	const isJuggernaut = params.variant === "juggernaut";
 	const species = isDragon ? "dragon" : isWolf ? "wolf" : isEagle ? "eagle" : isBoar ? "boar" : "humanoid";
 	const isFlying = isDragon || isEagle;
@@ -21566,29 +21773,41 @@ function createArcher(params) {
 	} else if (isDragon) {
 		nodes[0].radius = 22;
 		bones[0].thickness = 20;
+	} else if (isBoarBoss) {
+		nodes[0].radius = 24;
+		bones[0].thickness = 22;
 	} else if (isBoar) {
 		nodes[0].radius = 19;
 		bones[0].thickness = 18;
+	} else if (isWolfBoss) {
+		nodes[0].radius = 22;
+		bones[0].thickness = 19;
 	} else if (isWolf) {
 		nodes[0].radius = 17;
 		bones[0].thickness = 15;
+	} else if (isEagleBoss) {
+		nodes[0].radius = 21;
+		bones[0].thickness = 19;
 	} else if (isEagle) {
 		nodes[0].radius = 16;
 		bones[0].thickness = 15;
 	}
-	let aiPreferredType = "standard";
-	if (isDragonBoss) aiPreferredType = "fireball";
-	else if (isDragon) aiPreferredType = "fireball";
-	else if (isBoss) aiPreferredType = "fire";
-	else if (isJuggernaut) aiPreferredType = (params.wave ?? 1) >= 3 ? "electric" : "axe";
-	else if (isHalberd) aiPreferredType = "axe";
-	else if (isValkyrie) aiPreferredType = (params.wave ?? 1) >= 3 && Math.random() < .45 ? "electric" : "fire";
-	else if (isBoar) aiPreferredType = "boulder";
-	else if (isEagle) aiPreferredType = "feather";
-	else if (isWolf) aiPreferredType = "standard";
-	else if (isBalloon && (params.wave ?? 1) >= 3) aiPreferredType = (params.wave ?? 1) >= 5 ? "poison" : "fire";
+	let aiPreferredType = params.weapon || "standard";
+	if (!params.weapon) {
+		if (isDragonBoss || isDragon) aiPreferredType = "fireball";
+		else if (isRivalBoss) aiPreferredType = "shadow_katana";
+		else if (isBoss) aiPreferredType = "fire";
+		else if (isJuggernaut) aiPreferredType = (params.wave ?? 1) >= 3 ? "electric" : "axe";
+		else if (isHalberd) aiPreferredType = "axe";
+		else if (isValkyrie) aiPreferredType = (params.wave ?? 1) >= 3 && Math.random() < .45 ? "electric" : "fire";
+		else if (isBoar) aiPreferredType = "boulder";
+		else if (isEagle) aiPreferredType = "feather";
+		else if (isWolf) aiPreferredType = "standard";
+		else if (isBalloon && (params.wave ?? 1) >= 3) aiPreferredType = (params.wave ?? 1) >= 5 ? "poison" : "fire";
+	}
 	const initialAim = params.facing === 1 ? -.18 : Math.PI + .18;
-	const hasCape = species === "humanoid" && (isValkyrie || isBoss || isJuggernaut || params.avatarId && params.avatarId !== "ronin");
+	const skinCape = params.skin === "trunks" || params.skin === "zahha" || params.skin === "piccolo" || params.skin === "giblet" || params.skin === "vegeta" || params.skin === "whis" || params.skin === "zamasu" || params.skin === "hit";
+	const hasCape = species === "humanoid" && (skinCape || isValkyrie || isBoss || isRivalBoss || isJuggernaut || params.avatarId && params.avatarId !== "ronin");
 	const ribbonCount = hasCape ? 5 : 4;
 	const ribbonAnchorY = hasCape ? params.feetY - 82 : params.feetY - 101;
 	const ribbonNodes = Array.from({ length: ribbonCount }, (_, idx) => ({
@@ -21600,14 +21819,14 @@ function createArcher(params) {
 	const helmetId = params.helmetId || "none";
 	const chestId = params.chestId || "none";
 	const armsId = params.armsId || "none";
-	const paladinHelm = params.avatarId === "paladin" ? 45 : 0;
-	const playerGearHelm = params.team === "player" ? HELMET_CONFIGS[helmetId]?.helmHp || 0 : 0;
+	const paladinHelm = params.avatarId === "paladin" || params.avatarId === "sovereign" ? 55 : params.avatarId === "drakon" ? 45 : 0;
+	const playerGearHelm = params.team === "player" && !params.isAlly ? HELMET_CONFIGS[helmetId]?.helmHp || 0 : 0;
 	const valkHelm = isValkyrie ? 55 + (params.wave ?? 1) * 7 : 0;
 	const juggHelm = isJuggernaut ? 95 + (params.wave ?? 1) * 10 : 0;
-	const bossHelm = isBoss ? 110 + (params.wave ?? 1) * 12 : 0;
+	const bossHelm = isBoss ? 110 + (params.wave ?? 1) * 12 : isRivalBoss ? 145 : 0;
 	const dragonHelm = isDragonBoss ? 140 + (params.wave ?? 1) * 14 : isDragon ? 75 + (params.wave ?? 1) * 8 : 0;
-	const boarHelm = isBoar ? 65 + (params.wave ?? 1) * 8 : 0;
-	const helmHp = Math.max(paladinHelm, playerGearHelm, valkHelm, juggHelm, bossHelm, dragonHelm, boarHelm);
+	const boarHelm = isBoarBoss ? 130 : isBoar ? 65 + (params.wave ?? 1) * 8 : 0;
+	const helmHp = params.isAlly ? 0 : Math.max(paladinHelm, playerGearHelm, valkHelm, juggHelm, bossHelm, dragonHelm, boarHelm);
 	const shieldHp = isJuggernaut ? 85 + (params.wave ?? 1) * 14 : 0;
 	if (species === "dragon") {
 		const sd = isDragonBoss ? 1.32 : 1.04;
@@ -21615,16 +21834,19 @@ function createArcher(params) {
 		constraints[1].length = 38 * sd;
 		constraints[10].length = 72 * sd;
 	} else if (species === "wolf" || species === "boar") {
-		constraints[0].length = 26;
-		constraints[1].length = 36;
-		constraints[10].length = 56;
+		const bs = isWolfBoss || isBoarBoss ? 1.24 : 1;
+		constraints[0].length = 26 * bs;
+		constraints[1].length = 36 * bs;
+		constraints[10].length = 56 * bs;
 	} else if (species === "eagle") {
-		constraints[0].length = 23;
-		constraints[1].length = 22;
+		const es = isEagleBoss ? 1.24 : 1;
+		constraints[0].length = 23 * es;
+		constraints[1].length = 22 * es;
 	}
 	return {
-		id: nextId(params.team),
+		id: nextId(params.isAlly ? "ally" : params.team),
 		team: params.team,
+		isAlly: !!params.isAlly,
 		variant: params.variant,
 		species,
 		isFlying,
@@ -21656,6 +21878,12 @@ function createArcher(params) {
 		grounded: !(isBalloon || isFlying),
 		onPlatformId: null,
 		jumpCooldown: 0,
+		maxJumps: 2,
+		jumpsLeft: 2,
+		coyoteTimer: 0,
+		jumpBufferTimer: 0,
+		dropThroughTimer: 0,
+		prevJumpInput: false,
 		rootX: params.x,
 		rootY: params.feetY,
 		hoverHomeX: params.x,
@@ -21710,7 +21938,16 @@ function createArcher(params) {
 		specialTargetX: params.x,
 		specialTargetY: params.feetY,
 		specialBurstCount: 0,
-		specialAltToggle: false
+		specialAltToggle: false,
+		meleeCooldown: 0,
+		meleeSwingTimer: 0,
+		meleeSwingAngle: 0,
+		meleeComboStep: 0,
+		kiBlastCooldown: 0,
+		dashTimer: 0,
+		dashCooldown: 0,
+		enraged: false,
+		bossName: params.bossName || ""
 	};
 }
 function buildArenaBlocks(mode, wave) {
@@ -21749,116 +21986,31 @@ function buildArenaBlocks(mode, wave) {
 	}
 	const layouts = [
 		[
-			{
-				x: 740,
-				y: 550,
-				cols: 2,
-				rows: 1
-			},
-			{
-				x: 1050,
-				y: 630,
-				cols: 2,
-				rows: 1
-			},
-			{
-				x: 960,
-				y: 360,
-				cols: 2,
-				rows: 1
-			}
+			{ x: 740, y: 550, cols: 2, rows: 1 },
+			{ x: 1050, y: 630, cols: 2, rows: 1 },
+			{ x: 960, y: 360, cols: 2, rows: 1 }
 		],
 		[
-			{
-				x: 690,
-				y: 470,
-				cols: 2,
-				rows: 1
-			},
-			{
-				x: 930,
-				y: 590,
-				cols: 2,
-				rows: 1
-			},
-			{
-				x: 1140,
-				y: 400,
-				cols: 2,
-				rows: 1
-			},
-			{
-				x: 1140,
-				y: 660,
-				cols: 2,
-				rows: 1
-			}
+			{ x: 690, y: 470, cols: 2, rows: 1 },
+			{ x: 930, y: 590, cols: 2, rows: 1 },
+			{ x: 1140, y: 400, cols: 2, rows: 1 },
+			{ x: 1140, y: 660, cols: 2, rows: 1 }
 		],
 		[
-			{
-				x: 750,
-				y: 575,
-				cols: 2,
-				rows: 1
-			},
-			{
-				x: 960,
-				y: 350,
-				cols: 2,
-				rows: 1
-			},
-			{
-				x: 1120,
-				y: 625,
-				cols: 2,
-				rows: 1
-			}
+			{ x: 750, y: 575, cols: 2, rows: 1 },
+			{ x: 960, y: 350, cols: 2, rows: 1 },
+			{ x: 1120, y: 625, cols: 2, rows: 1 }
 		],
 		[
-			{
-				x: 640,
-				y: 615,
-				cols: 2,
-				rows: 1
-			},
-			{
-				x: 870,
-				y: 475,
-				cols: 2,
-				rows: 1
-			},
-			{
-				x: 1110,
-				y: 335,
-				cols: 2,
-				rows: 1
-			},
-			{
-				x: 1110,
-				y: 635,
-				cols: 2,
-				rows: 1
-			}
+			{ x: 640, y: 615, cols: 2, rows: 1 },
+			{ x: 870, y: 475, cols: 2, rows: 1 },
+			{ x: 1110, y: 335, cols: 2, rows: 1 },
+			{ x: 1110, y: 635, cols: 2, rows: 1 }
 		],
 		[
-			{
-				x: 690,
-				y: 390,
-				cols: 2,
-				rows: 1
-			},
-			{
-				x: 940,
-				y: 510,
-				cols: 3,
-				rows: 1
-			},
-			{
-				x: 1190,
-				y: 620,
-				cols: 2,
-				rows: 1
-			}
+			{ x: 690, y: 390, cols: 2, rows: 1 },
+			{ x: 940, y: 510, cols: 3, rows: 1 },
+			{ x: 1190, y: 620, cols: 2, rows: 1 }
 		]
 	];
 	layouts[(wave - 1) % layouts.length].forEach((plat, pIdx) => {
@@ -22251,14 +22403,15 @@ function panFromX(x) {
 	return Math.max(-.88, Math.min(.88, x / WORLD_W * 2 - 1));
 }
 function addRage(ctx, amount) {
-	if (ctx.demoMode || ctx.mode !== "solo" || ctx.overdriveTimer > 0) return;
+	if (ctx.demoMode || ctx.mode === "duel" || ctx.overdriveTimer > 0) return;
+	const p1 = ctx.archers.find((a) => a.team === "player" && a.alive);
+	const rageMult = p1?.avatarId === "drakon" ? 1.22 : p1?.avatarId === "sovereign" ? 1.15 : 1;
 	const prev = ctx.rage;
-	ctx.rage = Math.min(100, ctx.rage + amount);
+	ctx.rage = Math.min(100, ctx.rage + amount * rageMult);
 	if (prev < 100 && ctx.rage >= 100) {
 		soundFX.playStreakFanfare(3);
 		ctx.calloutText = "OVERDRIVE READY [F]!";
 		ctx.calloutTimer = 1.65;
-		const p1 = ctx.archers.find((a) => a.team === "player" && a.alive);
 		if (p1) {
 			const h = p1.nodes[0];
 			ctx.floatingTexts.push({
@@ -22346,7 +22499,7 @@ function spawnSpecialProjectile(ctx, owner, x, y, angle, speed, type, damage, kn
 	return proj;
 }
 function triggerHeroSpecial(ctx) {
-	if (ctx.demoMode || ctx.mode !== "solo" || (ctx.heroSpecialCooldown ?? 0) > 0) return false;
+	if (ctx.demoMode || ctx.mode === "duel" || (ctx.heroSpecialCooldown ?? 0) > 0) return false;
 	const p1 = ctx.archers.find((a) => a.team === "player" && a.alive);
 	if (!p1 || (p1.biteLockTimer || 0) > 0 || (p1.stunTimer || 0) > 0) return false;
 	const avId = p1.avatarId || "ronin";
@@ -22383,6 +22536,17 @@ function triggerHeroSpecial(ctx) {
 		spawnSpecialProjectile(ctx, p1, grip.x, grip.y, baseAng, 1120, "explosive", Math.round(44 * dmgScale), 620, 0);
 		spawnParticles(ctx.particles, grip.x, grip.y, 14, "fire_tongue", 190, baseAng);
 		ctx.calloutText = "INFERNO CATACLYSM!";
+	} else if (avId === "drakon") {
+		for (const off of [-.12, 0, .12]) spawnSpecialProjectile(ctx, p1, grip.x, grip.y, baseAng + off, 1280, "fireball", Math.round(42 * dmgScale), 520, 0);
+		ctx.specialSlashes.push({ x: grip.x + Math.cos(baseAng) * 36, y: grip.y + Math.sin(baseAng) * 36, angle: baseAng, radius: 58, color: "#fb923c", life: .3, maxLife: .3, kind: "blade" });
+		spawnParticles(ctx.particles, grip.x, grip.y, 16, "fire_tongue", 230, baseAng);
+		ctx.calloutText = "DRAGON FANG BREAKER!";
+	} else if (avId === "sovereign") {
+		p1.hp = Math.min(p1.maxHp, p1.hp + 34);
+		p1.stamina = p1.maxStamina;
+		for (const off of [-.11, 0, .11]) spawnSpecialProjectile(ctx, p1, grip.x, grip.y, baseAng + off, 1520, "blade_wave", Math.round(46 * dmgScale), 540, 2);
+		ctx.shockwaves.push({ x: neck.x, y: neck.y, radius: 14, maxRadius: 135, color: "#fde047", life: .36, maxLife: .36, lineWidth: 4 });
+		ctx.calloutText = "CROWN SOVEREIGN SLASH!";
 	} else {
 		for (const off of [-.11, 0, .11]) spawnSpecialProjectile(ctx, p1, grip.x, grip.y, baseAng + off, 1380, "electric", Math.round(35 * dmgScale), 460, 1);
 		const targets = ctx.archers.filter((a) => a.team === "enemy" && a.alive).slice(0, 2);
@@ -22402,7 +22566,7 @@ function triggerHeroSpecial(ctx) {
 	return true;
 }
 function triggerOverdrive(ctx) {
-	if (ctx.demoMode || ctx.mode !== "solo" || ctx.rage < 100 || ctx.overdriveTimer > 0) return false;
+	if (ctx.demoMode || ctx.mode === "duel" || ctx.rage < 100 || ctx.overdriveTimer > 0) return false;
 	const p1 = ctx.archers.find((a) => a.team === "player" && a.alive);
 	if (!p1 || (p1.biteLockTimer || 0) > 0 || (p1.stunTimer || 0) > 0) return false;
 	ctx.rage = 0;
@@ -22483,9 +22647,12 @@ function triggerOverdrive(ctx) {
 	const avId = p1.avatarId || "ronin";
 	const grip = p1.nodes[4] || neck;
 	if (avId === "pyro" && enemies[0]) spawnMeteorShower(ctx, enemies[0].nodes[1].x, enemies[0].nodes[1].y, p1.id, "player", 42);
-	else if (avId === "paladin") {
+	else if (avId === "paladin" || avId === "sovereign") {
 		p1.maxHelmetHp = Math.max(p1.maxHelmetHp, 55);
 		p1.helmetHp = p1.maxHelmetHp;
+		if (avId === "sovereign") for (const off of [-.09, .09]) spawnSpecialProjectile(ctx, p1, grip.x, grip.y, p1.aimAngle + off, 1450, "blade_wave", 42, 520, 2);
+	} else if (avId === "drakon") {
+		for (const off of [-.08, .08]) spawnSpecialProjectile(ctx, p1, grip.x, grip.y, p1.aimAngle + off, 1180, "fireball", 38, 520, 0);
 	} else if (avId === "ronin") {
 		for (const off of [-.08, .08]) spawnSpecialProjectile(ctx, p1, grip.x, grip.y, p1.aimAngle + off, 1320, "axe", 38, 520, 1);
 	} else if (avId === "shadow") {
@@ -22595,7 +22762,7 @@ function stepIntroCutscene(ctx, dt) {
 	ctx.animTime += rawDt;
 	if (ctx.shakeAmount > 0) ctx.shakeAmount = Math.max(0, ctx.shakeAmount - rawDt * 24);
 	const enemy = ctx.archers.find((a) => (ctx.mode === "duel" ? a.team === "p2" : a.team === "enemy") && a.alive) ?? ctx.archers.find((a) => a.team !== "player");
-	const p1 = ctx.archers.find((a) => a.team === "player");
+	const p1 = ctx.archers.find((a) => a.team === "player" && !a.isAlly) ?? ctx.archers.find((a) => a.team === "player");
 	if (ic.phase === "enemy") {
 		if (ic.lastAudioPhase !== "enemy") {
 			ic.lastAudioPhase = "enemy";
@@ -23050,7 +23217,8 @@ function triggerExplosion(ctx, x, y, radius, damage, ownerTeam, color = "#f97316
 	let killedAny = false;
 	for (const target of ctx.archers) {
 		if (!target.alive) continue;
-		if (ctx.mode === "solo" && target.team === ownerTeam) continue;
+		if (ctx.mode !== "duel" && target.team === ownerTeam) continue;
+		if ((target.dashTimer || 0) > 0) continue;
 		const torso = target.nodes[1];
 		const dist = Math.hypot(torso.x - x, torso.y - y);
 		if (dist <= radius) {
@@ -23132,7 +23300,120 @@ function spawnMeteorShower(ctx, impactX, impactY, ownerId, ownerTeam, baseDamage
 		});
 	});
 }
+function triggerDash(ctx, archer) {
+	if (!archer || !archer.alive || (archer.dashCooldown || 0) > 0 || (archer.stunTimer || 0) > 0) return false;
+	const dir = Math.abs(archer.vx) > 25 ? Math.sign(archer.vx) : archer.facing;
+	archer.dashTimer = .22;
+	archer.dashCooldown = .85;
+	archer.vx = dir * 760;
+	archer.vy = Math.min(archer.vy, -85);
+	const chest = archer.nodes[1] || archer.nodes[0];
+	spawnParticles(ctx.particles, chest.x, chest.y, 12, "spark", 190, dir > 0 ? Math.PI : 0);
+	ctx.shockwaves.push({ x: chest.x, y: chest.y, radius: 6, maxRadius: 48, color: "#38bdf8", life: .2, maxLife: .2, lineWidth: 2.6 });
+	if (!ctx.demoMode) soundFX.playReplayWhoosh();
+	return true;
+}
+function performMeleeAttack(ctx, attacker, isAi = false, power = .65) {
+	if (!attacker || !attacker.alive || (attacker.meleeCooldown || 0) > 0 || (attacker.stunTimer || 0) > 0) return false;
+	const wType = isMeleeWeapon(attacker.activeArrowType) ? attacker.activeArrowType : "sword";
+	const wCfg = ARROW_CONFIGS[wType] || ARROW_CONFIGS.sword;
+	const step = attacker.meleeComboStep || 0;
+	attacker.meleeComboStep = (step + 1) % 3;
+	attacker.meleeCooldown = wType === "shadow_katana" ? .23 : wType === "dragonblade" ? .32 : .27;
+	attacker.meleeSwingTimer = .24;
+	attacker.meleeSwingAngle = attacker.aimAngle + (step === 1 ? .25 : step === 2 ? -.3 : 0);
+	attacker.recoilAmount = .65;
+	const reach = (wType === "storm_trident" ? 142 : wType === "dragonblade" ? 136 : wType === "shadow_katana" ? 124 : 114) + (step === 2 ? 14 : 0);
+	const grip = attacker.nodes[4] || attacker.nodes[1];
+	const swingAng = Math.abs(attacker.aimAngle) < 2.4 || Math.abs(attacker.aimAngle) > .7 ? attacker.aimAngle : attacker.facing === 1 ? 0 : Math.PI;
+	const slashX = grip.x + Math.cos(swingAng) * (reach * .5);
+	const slashY = grip.y + Math.sin(swingAng) * (reach * .5);
+	if (!ctx.specialSlashes) ctx.specialSlashes = [];
+	ctx.specialSlashes.push({
+		x: slashX,
+		y: slashY,
+		angle: swingAng + (step === 1 ? -.35 : step === 2 ? .4 : 0),
+		radius: reach * .68,
+		color: wCfg.accentColor,
+		life: .24,
+		maxLife: .24,
+		kind: "blade"
+	});
+	if (!ctx.demoMode) soundFX.playSwordSlash(step, panFromX(slashX));
+	// Parry enemy projectiles inside melee arc
+	let parriedAny = false;
+	for (let i = ctx.arrows.length - 1; i >= 0; i--) {
+		const arr = ctx.arrows[i];
+		if (arr.stuck || arr.ownerTeam === attacker.team) continue;
+		if (Math.hypot(arr.x - slashX, arr.y - slashY) <= reach * .78) {
+			arr.ownerTeam = attacker.team;
+			arr.ownerId = attacker.id;
+			arr.vx = -arr.vx * 1.15;
+			arr.vy = -arr.vy * .65 - 40;
+			arr.angle = Math.atan2(arr.vy, arr.vx);
+			parriedAny = true;
+			spawnParticles(ctx.particles, arr.x, arr.y, 14, "spark", 210);
+		}
+	}
+	if (parriedAny) {
+		if (!ctx.demoMode) soundFX.playParry(panFromX(slashX));
+		if (attacker.team === "player") {
+			ctx.score += 65;
+			addRage(ctx, 18);
+		}
+		ctx.floatingTexts.push({ x: slashX, y: slashY - 24, vy: -48, text: "BLADE PARRY!", color: "#fde047", life: .95, maxLife: .95, scale: 1.1 });
+	}
+	const dmgBoost = attacker.team === "player" ? ctx.damageMultiplier || 1 : 1;
+	const comboMult = step === 2 ? 1.28 : step === 1 ? 1.08 : 1;
+	const baseDmg = Math.round((42 + power * 26) * wCfg.damageMult * dmgBoost * comboMult * (attacker.team === "player" && ctx.overdriveTimer > 0 ? 1.3 : 1));
+	for (const target of ctx.archers) {
+		if (!target.alive || target.id === attacker.id) continue;
+		if (ctx.mode !== "duel" && target.team === attacker.team) continue;
+		if ((target.dashTimer || 0) > 0) continue;
+		const tTorso = target.nodes[1] || target.nodes[0];
+		const d = Math.hypot(tTorso.x - slashX, tTorso.y - slashY);
+		if (d <= reach * .82) {
+			const label = step === 2 ? (wType === "dragonblade" ? "DRAGON FINISHER!" : "HEAVY CLEAVE!") : (wType === "dragonblade" ? "DRAGON SLASH" : wType === "storm_trident" ? "TRIDENT THRUST" : wType === "shadow_katana" ? "VOID SLASH" : "SLASH");
+			applySpecialHit(ctx, attacker, target, baseDmg, attacker.facing * wCfg.knockback * (step === 2 ? .72 : .48), step === 2 ? -220 : -140, label, wCfg.accentColor);
+			if (attacker.team === "player") {
+				ctx.score += 45;
+				addRage(ctx, 16);
+			}
+		}
+	}
+	ctx.shakeAmount = Math.min(16, ctx.shakeAmount + (step === 2 ? 7 : 4));
+	return true;
+}
+function fireKiBlast(ctx, archer) {
+	if (!archer || !archer.alive || (archer.kiBlastCooldown || 0) > 0 || (archer.stunTimer || 0) > 0 || (archer.biteLockTimer || 0) > 0) return false;
+	const isOverdriveShot = archer.team === "player" && !ctx.demoMode && ctx.overdriveTimer > 0;
+	const cost = 14;
+	if (!isOverdriveShot && archer.team === "player" && !archer.isAlly && archer.stamina < cost) {
+		ctx.floatingTexts.push({ x: archer.nodes[0].x, y: archer.nodes[0].y - 26, vy: -36, text: "LOW KI", color: "#93c5fd", life: .7, maxLife: .7, scale: .85 });
+		return false;
+	}
+	if (!isOverdriveShot && archer.team === "player" && !archer.isAlly) archer.stamina = Math.max(0, archer.stamina - cost);
+	archer.kiBlastCooldown = isOverdriveShot ? .18 : .26;
+	archer.recoilAmount = .45;
+	const hand = archer.nodes[4] || archer.nodes[1];
+	const ang = archer.aimAngle;
+	const dmgBoost = archer.team === "player" ? ctx.damageMultiplier || 1 : 1;
+	const baseDmg = Math.round(32 * dmgBoost * (isOverdriveShot ? 1.35 : 1));
+	const spread = isOverdriveShot ? [-.09, 0, .09] : [0];
+	for (const off of spread) {
+		const orb = spawnSpecialProjectile(ctx, archer, hand.x + Math.cos(ang) * 14, hand.y + Math.sin(ang) * 14, ang + off, 1280, "ki_blast", baseDmg, 420, isOverdriveShot ? 1 : 0);
+		if (orb) orb.waveColor = "#facc15";
+	}
+	ctx.shockwaves.push({ x: hand.x + Math.cos(ang) * 16, y: hand.y + Math.sin(ang) * 16, radius: 4, maxRadius: 34, color: "#fde047", life: .18, maxLife: .18, lineWidth: 2.6 });
+	spawnParticles(ctx.particles, hand.x + Math.cos(ang) * 16, hand.y + Math.sin(ang) * 16, 8, "spark", 160, ang);
+	if (!ctx.demoMode) soundFX.playKiBlast(panFromX(hand.x));
+	return true;
+}
 function fireArrow(ctx, archer, power, arrowType) {
+	if (isMeleeWeapon(arrowType) && archer.team === "player") {
+		performMeleeAttack(ctx, archer, false, power);
+		return;
+	}
 	const isOverdriveShot = archer.team === "player" && !ctx.demoMode && ctx.overdriveTimer > 0;
 	const cfg = ARROW_CONFIGS[arrowType];
 	if (!isOverdriveShot && archer.stamina < cfg.staminaCost && archer.team !== "enemy") {
@@ -23340,7 +23621,7 @@ function fireArrow(ctx, archer, power, arrowType) {
 		}
 	}
 }
-function updateActiveRig(ctx, archer, dt, moveX, wantJump) {
+function updateActiveRig(ctx, archer, dt, moveX, wantJump, wantDrop = false) {
 	archer.idlePhase += dt * 2.8;
 	archer.wingPhase = (archer.wingPhase ?? 0) + dt * (archer.isFlying ? 9.5 : 4.2);
 	archer.recoilAmount = Math.max(0, archer.recoilAmount - dt * 5.2);
@@ -23367,8 +23648,6 @@ function updateActiveRig(ctx, archer, dt, moveX, wantJump) {
 			archer.vy = (archer.rootY - prevY) / Math.max(1e-3, dt);
 			archer.grounded = false;
 		} else if (archer.species === "eagle" && archer.specialState === "active" && archer.specialAltToggle) {
-			// High banking cyclone hover while firing feather fan
-			const prevY = archer.rootY;
 			archer.vx *= Math.pow(.05, dt);
 			archer.vy = (baseHY - 26 - archer.rootY) * 5;
 			archer.rootY += archer.vy * dt;
@@ -23453,16 +23732,38 @@ function updateActiveRig(ctx, archer, dt, moveX, wantJump) {
 		archer.grounded = false;
 	} else {
 		const overdriveAgility = archer.team === "player" && !ctx.demoMode && ctx.overdriveTimer > 0 ? 1.32 : 1;
-		const speciesSpeed = archer.species === "wolf" ? 215 : archer.species === "boar" ? archer.specialState === "active" && archer.specialAltToggle ? 440 : 235 : 215;
+		const speciesSpeed = archer.species === "wolf" ? 215 : archer.species === "boar" ? archer.specialState === "active" && archer.specialAltToggle ? 440 : 235 : archer.variant === "rival_boss" ? 285 : 225;
 		const effMove = archer.specialState === "windup" ? 0 : archer.species === "boar" && archer.specialState === "active" && archer.specialAltToggle ? archer.facing : moveX;
 		const targetVx = archer.stunTimer <= 0 ? effMove * speciesSpeed * chillMult * overdriveAgility : 0;
-		const accel = archer.grounded ? 18 : 9;
-		archer.vx += (targetVx - archer.vx) * Math.min(1, dt * accel);
-		if (wantJump && archer.grounded && archer.jumpCooldown <= 0 && archer.stunTimer <= 0) {
-			archer.jumpCooldown = archer.species === "wolf" ? .72 : .5;
+		const accel = (archer.dashTimer || 0) > 0 ? 2 : archer.grounded ? 19 : 11;
+		if ((archer.dashTimer || 0) <= 0) archer.vx += (targetVx - archer.vx) * Math.min(1, dt * accel);
+		if (archer.grounded) {
+			archer.coyoteTimer = .11;
+			archer.jumpsLeft = archer.maxJumps || 2;
+		} else {
+			archer.coyoteTimer = Math.max(0, (archer.coyoteTimer || 0) - dt);
+		}
+		if ((archer.dropThroughTimer || 0) > 0) archer.dropThroughTimer = Math.max(0, archer.dropThroughTimer - dt);
+		if (wantDrop && archer.grounded && archer.rootY < 600) {
+			archer.dropThroughTimer = .24;
 			archer.grounded = false;
-			archer.vy = -(archer.species === "wolf" ? 465 : 520) * (overdriveAgility > 1 ? 1.08 : 1);
-			spawnParticles(ctx.particles, archer.rootX, archer.rootY, 5, "dust", 65, -Math.PI / 2);
+			archer.vy = Math.max(archer.vy, 90);
+		}
+		const jumpEdge = wantJump && !archer.prevJumpInput;
+		archer.prevJumpInput = wantJump;
+		if (jumpEdge) archer.jumpBufferTimer = .12;
+		else archer.jumpBufferTimer = Math.max(0, (archer.jumpBufferTimer || 0) - dt);
+		if (archer.stunTimer <= 0 && (archer.jumpBufferTimer || 0) > 0) {
+			const canGroundJump = archer.grounded || (archer.coyoteTimer || 0) > 0;
+			if (canGroundJump) {
+				archer.jumpBufferTimer = 0;
+				archer.coyoteTimer = 0;
+				archer.grounded = false;
+				archer.jumpCooldown = .15;
+				archer.jumpsLeft = Math.max(0, (archer.maxJumps || 2) - 1);
+				archer.vy = -(archer.species === "wolf" ? 500 : 590) * (overdriveAgility > 1 ? 1.08 : 1);
+				spawnParticles(ctx.particles, archer.rootX, archer.rootY, 6, "dust", 70, -Math.PI / 2);
+			}
 		}
 		archer.vy += GRAVITY * dt;
 		const prevY = archer.rootY;
@@ -23479,11 +23780,14 @@ function updateActiveRig(ctx, archer, dt, moveX, wantJump) {
 				archer.vx = 0;
 			}
 		}
-		for (const b of ctx.blocks) if (archer.rootY > b.y + 8 && archer.rootY - 92 < b.y + b.h) {
-			if (archer.rootX + 12 > b.x && archer.rootX - 12 < b.x + b.w) {
-				if (Math.abs(archer.rootX + 12 - b.x) < Math.abs(b.x + b.w - (archer.rootX - 12))) archer.rootX = b.x - 12;
-				else archer.rootX = b.x + b.w + 12;
-				archer.vx = 0;
+		for (const b of ctx.blocks) {
+			if (b.isOneWay) continue;
+			if (archer.rootY > b.y + 8 && archer.rootY - 92 < b.y + b.h) {
+				if (archer.rootX + 12 > b.x && archer.rootX - 12 < b.x + b.w) {
+					if (Math.abs(archer.rootX + 12 - b.x) < Math.abs(b.x + b.w - (archer.rootX - 12))) archer.rootX = b.x - 12;
+					else archer.rootX = b.x + b.w + 12;
+					archer.vx = 0;
+				}
 			}
 		}
 		const wasGrounded = archer.grounded;
@@ -23491,18 +23795,27 @@ function updateActiveRig(ctx, archer, dt, moveX, wantJump) {
 		archer.grounded = false;
 		archer.onPlatformId = null;
 		if (archer.vy >= 0) {
-			for (const b of ctx.blocks) if (archer.rootX + 11 > b.x && archer.rootX - 11 < b.x + b.w && prevY <= b.y + 8 && archer.rootY >= b.y) {
-				if (!wasGrounded && archer.vy > 180) spawnParticles(ctx.particles, archer.rootX, b.y, 4, "dust", 55, -Math.PI / 2);
-				archer.rootY = b.y;
-				archer.vy = 0;
-				archer.grounded = true;
-				archer.onPlatformId = b.id;
-				break;
+			for (const b of ctx.blocks) {
+				if (b.isOneWay && (archer.dropThroughTimer || 0) > 0) continue;
+				if (archer.rootX + 11 > b.x && archer.rootX - 11 < b.x + b.w && prevY <= b.y + 10 && archer.rootY >= b.y) {
+					if (!wasGrounded && archer.vy > 180) spawnParticles(ctx.particles, archer.rootX, b.y, 4, "dust", 55, -Math.PI / 2);
+					archer.rootY = b.y;
+					archer.vy = 0;
+					archer.grounded = true;
+					archer.jumpsLeft = archer.maxJumps || 2;
+					archer.onPlatformId = b.id;
+					break;
+				}
 			}
-		} else for (const b of ctx.blocks) if (archer.rootX + 11 > b.x && archer.rootX - 11 < b.x + b.w && archer.rootY - 98 < b.y + b.h && prevY - 98 >= b.y + b.h - 6) {
-			archer.rootY = b.y + b.h + 98;
-			archer.vy = 0;
-			break;
+		} else {
+			for (const b of ctx.blocks) {
+				if (b.isOneWay) continue;
+				if (archer.rootX + 11 > b.x && archer.rootX - 11 < b.x + b.w && archer.rootY - 98 < b.y + b.h && prevY - 98 >= b.y + b.h - 6) {
+					archer.rootY = b.y + b.h + 98;
+					archer.vy = 0;
+					break;
+				}
+			}
 		}
 		if (archer.rootY > 950) {
 			archer.hp = 0;
@@ -23768,20 +24081,22 @@ function updateActiveRig(ctx, archer, dt, moveX, wantJump) {
 		y: neckPos.y - Math.cos(headLean) * 19
 	};
 	const holdingGun = isGunWeapon(archer.activeArrowType);
+	const holdingMelee = isMeleeWeapon(archer.activeArrowType);
 	const gunRecoilLift = holdingGun ? -archer.facing * archer.recoilAmount * .22 : 0;
-	const effAim = archer.aimAngle + gunRecoilLift;
+	const meleeSwing = (archer.meleeSwingTimer || 0) > 0 ? Math.sin((1 - archer.meleeSwingTimer / .24) * Math.PI) * archer.facing * 1.45 : 0;
+	const effAim = archer.aimAngle + gunRecoilLift + meleeSwing;
 	const effCos = Math.cos(effAim);
 	const effSin = Math.sin(effAim);
-	const bowHoldDist = (holdingGun ? 29 : 33) - archer.recoilAmount * 6.5;
+	const bowHoldDist = (holdingMelee ? 26 : holdingGun ? 29 : 33) - archer.recoilAmount * 6.5;
 	const bowTarget = {
 		x: neckPos.x + effCos * bowHoldDist,
 		y: neckPos.y + effSin * bowHoldDist
 	};
 	const armBend = archer.facing === 1 ? 1 : -1;
 	const bowArm = solveTwoBoneIK(neckPos, bowTarget, 19, 19, armBend);
-	const drawArm = solveTwoBoneIK(neckPos, holdingGun ? {
-		x: neckPos.x + effCos * (archer.activeArrowType === "deagle" ? 23 : 16),
-		y: neckPos.y + effSin * (archer.activeArrowType === "deagle" ? 23 : 16) + 2
+	const drawArm = solveTwoBoneIK(neckPos, holdingGun || holdingMelee ? {
+		x: neckPos.x + effCos * (holdingMelee ? 19 : archer.activeArrowType === "deagle" ? 23 : 16),
+		y: neckPos.y + effSin * (holdingMelee ? 19 : archer.activeArrowType === "deagle" ? 23 : 16) + 2
 	} : archer.isDrawing ? {
 		x: neckPos.x + aimCos * (15 - archer.drawPower * 29),
 		y: neckPos.y + aimSin * (15 - archer.drawPower * 29) + 2
@@ -23994,7 +24309,7 @@ function stepPhysics(ctx, dt, controls) {
 		const skyX = 160 + Math.random() * (WORLD_W - 320);
 		spawnLightningArc(ctx.lightningArcs, skyX, 0, skyX + (Math.random() - .5) * 140, 240 + Math.random() * 140, ctx.arenaTheme === "ember" ? "#fb923c" : "#bae6fd", 24, 2.2, .24);
 	}
-	const p1 = ctx.archers.find((a) => a.team === "player");
+	const p1 = ctx.archers.find((a) => a.team === "player" && !a.isAlly) ?? ctx.archers.find((a) => a.team === "player");
 	let targetZoom = 1;
 	let targetFocusX = WORLD_W * .5;
 	let targetFocusY = 405;
@@ -24064,6 +24379,14 @@ function stepPhysics(ctx, dt, controls) {
 			}
 		} else archer.stamina = Math.min(archer.maxStamina, archer.stamina + staminaRegenRate * clampedDt);
 		if (archer.jumpCooldown > 0) archer.jumpCooldown -= clampedDt;
+		if ((archer.meleeCooldown || 0) > 0) archer.meleeCooldown = Math.max(0, archer.meleeCooldown - clampedDt);
+		if ((archer.kiBlastCooldown || 0) > 0) archer.kiBlastCooldown = Math.max(0, archer.kiBlastCooldown - clampedDt);
+		if ((archer.meleeSwingTimer || 0) > 0) archer.meleeSwingTimer = Math.max(0, archer.meleeSwingTimer - clampedDt);
+		if ((archer.dashCooldown || 0) > 0) archer.dashCooldown = Math.max(0, archer.dashCooldown - clampedDt);
+		if ((archer.dashTimer || 0) > 0) {
+			archer.dashTimer = Math.max(0, archer.dashTimer - clampedDt);
+			if (Math.random() < .75) spawnParticles(ctx.particles, archer.nodes[1].x, archer.nodes[1].y, 1, "spark", 85);
+		}
 		if (archer.freezeTimer > 0) {
 			archer.freezeTimer -= clampedDt;
 			if (Math.random() < .25) {
@@ -24161,13 +24484,71 @@ function stepPhysics(ctx, dt, controls) {
 		}
 		let moveX = 0;
 		let wantJump = false;
-		if (archer.team === "player" && !ctx.demoMode) {
+		let wantDrop = false;
+		if (archer.team === "player" && !archer.isAlly && !ctx.demoMode) {
 			if ((archer.biteLockTimer || 0) > 0) {
 				moveX = controls.p1MoveX * .35;
 				wantJump = false;
 			} else {
 				moveX = controls.p1MoveX;
 				wantJump = controls.p1Jump;
+				wantDrop = !!controls.p1Drop;
+			}
+		} else if (archer.team === "player" && archer.isAlly && !ctx.demoMode && archer.stunTimer <= 0) {
+			const enemies = ctx.archers.filter((a) => a.team === "enemy" && a.alive);
+			let target = null;
+			let bestDist = Infinity;
+			for (const en of enemies) {
+				const d = Math.hypot(en.rootX - archer.rootX, en.rootY - archer.rootY);
+				if (d < bestDist) {
+					bestDist = d;
+					target = en;
+				}
+			}
+			if (target) {
+				const shoulder = archer.nodes[1];
+				const tTarget = target.nodes[1];
+				const dx = tTarget.x - shoulder.x;
+				archer.facing = dx >= 0 ? 1 : -1;
+				const absDx = Math.abs(dx);
+				const isBladeAlly = isMeleeWeapon(archer.activeArrowType);
+				if (isBladeAlly) {
+					if (absDx > 95) moveX = Math.sign(dx) * .85;
+					else if (absDx < 58) moveX = -Math.sign(dx) * .35;
+					if (tTarget.y < shoulder.y - 80 && archer.grounded && archer.jumpCooldown <= 0) wantJump = true;
+					archer.aimAngle = Math.atan2(tTarget.y - shoulder.y, tTarget.x - shoulder.x);
+					if (absDx <= 118 && Math.abs(tTarget.y - shoulder.y) <= 95 && (archer.meleeCooldown || 0) <= 0) performMeleeAttack(ctx, archer, true, .72);
+					else if (absDx > 240 && (archer.kiBlastCooldown || 0) <= 0 && Math.random() < clampedDt * 1.4) {
+						fireKiBlast(ctx, archer);
+					}
+				} else {
+					const idealMin = 240;
+					const idealMax = 520;
+					if (absDx < idealMin) moveX = -Math.sign(dx) * .65;
+					else if (absDx > idealMax) moveX = Math.sign(dx) * .72;
+					if (archer.jumpCooldown <= 0 && Math.random() < clampedDt * .35) wantJump = true;
+					const estSpeed = (560 + archer.aiDrawTarget * 980) * (ARROW_CONFIGS[archer.activeArrowType]?.speedMult || 1);
+					const grav = 680 * (ARROW_CONFIGS[archer.activeArrowType]?.gravityMult || 1);
+					const solved = solveBallisticAngle(shoulder.x, shoulder.y, tTarget.x, tTarget.y, estSpeed, grav, ctx.blocks);
+					let angleDiff = solved.angle - archer.aimAngle;
+					while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+					while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+					archer.aimAngle += angleDiff * Math.min(1, clampedDt * 7.5);
+					if (archer.aiPauseTimer > 0) {
+						archer.aiPauseTimer -= clampedDt;
+						archer.isDrawing = false;
+						archer.drawPower = 0;
+					} else {
+						archer.isDrawing = true;
+						archer.drawPower = Math.min(1, archer.drawPower + clampedDt * 1.3);
+						if (archer.drawPower >= .85) {
+							fireArrow(ctx, archer, archer.drawPower, archer.activeArrowType || "standard");
+							archer.isDrawing = false;
+							archer.drawPower = 0;
+							archer.aiPauseTimer = .65 + Math.random() * .55;
+						}
+					}
+				}
 			}
 		} else if (archer.team === "player" && ctx.demoMode && archer.stunTimer <= 0) {
 			const target = ctx.archers.find((a) => a.team === "enemy" && a.alive);
@@ -24220,19 +24601,28 @@ function stepPhysics(ctx, dt, controls) {
 			moveX = controls.p2MoveX;
 			wantJump = controls.p2Jump;
 		} else if (archer.team === "enemy" && archer.stunTimer <= 0) {
-			const target = ctx.archers.find((a) => a.team === "player" && a.alive);
+			const playerFighters = ctx.archers.filter((a) => a.team === "player" && a.alive);
+			let target = null;
+			let bestDist = Infinity;
+			for (const pf of playerFighters) {
+				const d = Math.hypot(pf.rootX - archer.rootX, pf.rootY - archer.rootY) * (pf.isAlly ? 1.15 : 1);
+				if (d < bestDist) {
+					bestDist = d;
+					target = pf;
+				}
+			}
 			if (target) {
 				const shoulder = archer.nodes[1];
 				const tTarget = target.nodes[1];
 				const dx = tTarget.x - shoulder.x;
 				archer.facing = dx >= 0 ? 1 : -1;
 				if (!ctx.specialSlashes) ctx.specialSlashes = [];
-				const chillMult = archer.freezeTimer > 0 ? .55 : 1;
+				const chillMult = (archer.freezeTimer > 0 ? .55 : 1) * (archer.enraged ? 1.32 : 1);
 				if (archer.specialState === "idle") {
 					archer.specialCooldown = (archer.specialCooldown ?? 3) - clampedDt * chillMult;
 					if (archer.specialCooldown <= 0) {
 						archer.specialState = "windup";
-						archer.specialDuration = archer.species === "dragon" ? .56 : archer.species === "humanoid" ? .45 : .5;
+						archer.specialDuration = archer.species === "dragon" ? .56 : archer.variant === "rival_boss" ? .38 : archer.species === "humanoid" ? .45 : .5;
 						archer.specialTimer = archer.specialDuration;
 						archer.specialHitDealt = false;
 						archer.specialBurstCount = 0;
@@ -24256,6 +24646,8 @@ function stepPhysics(ctx, dt, controls) {
 						const spPat = archer.specialPattern || 0;
 						const spCallout = archer.variant === "dragon_boss"
 							? (spPat === 1 ? "DRAGON CATACLYSM!" : spPat === 2 ? "SOLAR SUPERNOVA!" : "ELDER INFERNO BREATH!")
+							: archer.variant === "rival_boss"
+								? (archer.specialAltToggle ? "ECLIPSE DASH SLASH!" : "VOID CRESCENT BARRAGE!")
 							: archer.species === "dragon"
 								? (archer.specialAltToggle ? "WYVERN NAPALM!" : "MAGMA SALVO!")
 								: archer.species === "wolf"
@@ -24265,7 +24657,7 @@ function stepPhysics(ctx, dt, controls) {
 										: archer.species === "boar"
 											? (archer.specialAltToggle ? "WAR STAMPEDE!" : "TUSK QUAKE!")
 											: archer.variant === "juggernaut" ? "IRON AEGIS!" : archer.variant === "valkyrie" ? "VOLT LANCE FAN!" : archer.variant === "halberd" ? "WHIRLWIND AXE!" : archer.variant === "balloon" ? "POWDER BOMB!" : "POWER VOLLEY!";
-						ctx.floatingTexts.push({ x: archer.nodes[0].x, y: archer.nodes[0].y - 34, vy: -32, text: spCallout, color: archer.species === "eagle" ? "#fde047" : archer.species === "wolf" ? "#fda4af" : "#fb923c", life: .82, maxLife: .82, scale: .94 });
+						ctx.floatingTexts.push({ x: archer.nodes[0].x, y: archer.nodes[0].y - 34, vy: -32, text: spCallout, color: archer.variant === "rival_boss" ? "#c084fc" : archer.species === "eagle" ? "#fde047" : archer.species === "wolf" ? "#fda4af" : "#fb923c", life: .82, maxLife: .82, scale: .94 });
 					}
 				} else if (archer.specialState === "windup") {
 					archer.isDrawing = false;
@@ -24382,7 +24774,7 @@ function stepPhysics(ctx, dt, controls) {
 						const distToPlayer = Math.hypot(archer.rootX - tTarget.x, archer.rootY - 24 - tTarget.y);
 						if (archer.specialBurstCount < maxBites && prog >= biteMarks[archer.specialBurstCount]) {
 							archer.specialBurstCount++;
-							if (distToPlayer <= 116) {
+							if (distToPlayer <= 116 && (target.dashTimer || 0) <= 0) {
 								const dmg = Math.round(7 + ctx.wave);
 								target.biteLockTimer = Math.max(target.biteLockTimer || 0, .92);
 								target.isDrawing = false;
@@ -24405,7 +24797,7 @@ function stepPhysics(ctx, dt, controls) {
 							}
 						} else {
 							const distToPlayer = Math.hypot(archer.rootX - tTarget.x, archer.rootY - tTarget.y);
-							if (!archer.specialHitDealt && distToPlayer <= 78) {
+							if (!archer.specialHitDealt && distToPlayer <= 78 && (target.dashTimer || 0) <= 0) {
 								archer.specialHitDealt = true;
 								const dmg = Math.round(18 + ctx.wave * 2);
 								applySpecialHit(ctx, archer, target, dmg, archer.facing * 240, -190, "TALON RAKE!", "#fde047");
@@ -24434,7 +24826,19 @@ function stepPhysics(ctx, dt, controls) {
 					} else if (archer.specialBurstCount === 0) {
 						archer.specialBurstCount = 1;
 						const grip = archer.nodes[4] || shoulder;
-						if (archer.variant === "juggernaut") {
+						if (archer.variant === "rival_boss") {
+							if (archer.specialAltToggle) {
+								triggerDash(ctx, archer);
+								performMeleeAttack(ctx, archer, true, .85);
+							} else {
+								const rAng = Math.atan2(tTarget.y - grip.y, tTarget.x - grip.x);
+								for (const off of [-.14, 0, .14]) {
+									const kb = spawnSpecialProjectile(ctx, archer, grip.x, grip.y, rAng + off, 1240, "ki_blast", Math.round(24 * waveScale), 440, 1);
+									if (kb) kb.waveColor = "#c084fc";
+								}
+								ctx.specialSlashes.push({ x: grip.x + archer.facing * 26, y: grip.y, angle: rAng, radius: 52, color: "#c084fc", life: .26, maxLife: .26, kind: "blade" });
+							}
+						} else if (archer.variant === "juggernaut") {
 							archer.maxShieldHp = Math.max(archer.maxShieldHp || 90, 90);
 							archer.shieldHp = Math.min(archer.maxShieldHp, (archer.shieldHp || 0) + 35);
 							const sAng = solveBallisticAngle(grip.x, grip.y, tTarget.x, tTarget.y, 1020, 680 * 1.15, ctx.blocks).angle;
@@ -24470,9 +24874,9 @@ function stepPhysics(ctx, dt, controls) {
 							spawnParticles(ctx.particles, archer.rootX, archer.rootY, 6, "dust", 95, -Math.PI / 2);
 						} else {
 							if (archer.variant === "dragon_boss") archer.specialPattern = ((archer.specialPattern || 0) + 1) % 3;
-							if (archer.species !== "humanoid") archer.specialAltToggle = !archer.specialAltToggle;
+							if (archer.species !== "humanoid" || archer.variant === "rival_boss") archer.specialAltToggle = !archer.specialAltToggle;
 							archer.specialState = "idle";
-							archer.specialCooldown = (archer.variant === "dragon_boss" ? 3.0 : archer.species === "dragon" ? 3.4 : archer.species === "eagle" || archer.species === "boar" ? 3.2 : 5.4) + Math.random() * 1.1;
+							archer.specialCooldown = (archer.variant === "dragon_boss" ? 2.8 : archer.variant === "rival_boss" ? 2.4 : archer.species === "dragon" ? 3.4 : archer.species === "eagle" || archer.species === "boar" ? 3.2 : 5.4) * (archer.enraged ? .72 : 1) + Math.random() * .9;
 						}
 					}
 				} else if (archer.specialState === "return") {
@@ -24489,7 +24893,7 @@ function stepPhysics(ctx, dt, controls) {
 						archer.facing = tTarget.x >= archer.rootX ? 1 : -1;
 						archer.specialAltToggle = !archer.specialAltToggle;
 						archer.specialState = "idle";
-						archer.specialCooldown = 2.6 + Math.random() * 1.1;
+						archer.specialCooldown = (archer.enraged ? 1.9 : 2.6) + Math.random() * 1.1;
 						spawnParticles(ctx.particles, archer.rootX, archer.rootY, 6, "dust", 80, -Math.PI / 2);
 					}
 				}
@@ -24505,6 +24909,14 @@ function stepPhysics(ctx, dt, controls) {
 							const threat = ctx.arrows.some((a) => !a.stuck && a.ownerTeam === "player" && a.vx > 20 && Math.abs(a.x - archer.rootX) < 160 && Math.abs(a.y - archer.rootY) < 75);
 							if (threat && Math.random() < (archer.variant === "dragon_boss" ? .6 : .45)) wantJump = true;
 						}
+					} else if (archer.variant === "rival_boss" && archer.grounded) {
+						const distPx = Math.abs(target.rootX - archer.rootX);
+						if (distPx > 260) moveX = Math.sign(target.rootX - archer.rootX) * .88;
+						else if (distPx < 105) {
+							if ((archer.meleeCooldown || 0) <= 0) performMeleeAttack(ctx, archer, true, .75);
+							moveX = -Math.sign(target.rootX - archer.rootX) * .5;
+						}
+						if (archer.jumpCooldown <= 0 && Math.random() < clampedDt * .45) wantJump = true;
 					} else if (archer.platformBounds && archer.grounded) {
 						archer.aiMoveTimer -= clampedDt;
 						if (archer.aiMoveTimer <= 0) {
@@ -24531,7 +24943,7 @@ function stepPhysics(ctx, dt, controls) {
 							if (threat && Math.random() < dodgeChance) wantJump = true;
 						}
 					}
-					if (archer.species === "humanoid") {
+					if (archer.species === "humanoid" && archer.variant !== "rival_boss") {
 						const estSpeed = (560 + archer.aiDrawTarget * 980) * ARROW_CONFIGS[archer.aiPreferredType].speedMult;
 						const grav = 680 * ARROW_CONFIGS[archer.aiPreferredType].gravityMult;
 						const approxFlightT = Math.min(1.05, Math.hypot(dx, tTarget.y - shoulder.y) / estSpeed);
@@ -24577,6 +24989,15 @@ function stepPhysics(ctx, dt, controls) {
 								archer.aiPauseTimer = Math.max(.42, basePause - ctx.wave * .072) + Math.random() * .38;
 							}
 						}
+					} else if (archer.variant === "rival_boss") {
+						archer.aimAngle = Math.atan2(tTarget.y - shoulder.y, tTarget.x - shoulder.x);
+						if (archer.aiPauseTimer > 0) archer.aiPauseTimer -= clampedDt;
+						else {
+							archer.aiPauseTimer = archer.enraged ? .95 : 1.35;
+							const waveAng = archer.aimAngle;
+							const kb = spawnSpecialProjectile(ctx, archer, shoulder.x, shoulder.y, waveAng, 1180, "ki_blast", 22, 400, 1);
+							if (kb) kb.waveColor = "#c084fc";
+						}
 					} else {
 						archer.isDrawing = false;
 						archer.drawPower = 0;
@@ -24584,7 +25005,7 @@ function stepPhysics(ctx, dt, controls) {
 				}
 			}
 		}
-		updateActiveRig(ctx, archer, archer.team === "enemy" && !ctx.demoMode && ctx.overdriveTimer > 0 ? clampedDt * .58 : clampedDt, moveX, wantJump);
+		updateActiveRig(ctx, archer, archer.team === "enemy" && !ctx.demoMode && ctx.overdriveTimer > 0 ? clampedDt * .58 : clampedDt, moveX, wantJump, wantDrop);
 	}
 	for (let i = ctx.archers.length - 1; i >= 0; i--) {
 		const a = ctx.archers[i];
@@ -24780,8 +25201,15 @@ function stepPhysics(ctx, dt, controls) {
 		for (const target of ctx.archers) {
 			if (!target.alive) continue;
 			if (target.id === arr.ownerId) continue;
-			if (ctx.mode === "solo" && target.team === arr.ownerTeam) continue;
+			if (ctx.mode !== "duel" && target.team === arr.ownerTeam) continue;
 			if (arr.hitIds && arr.hitIds.includes(target.id)) continue;
+			if ((target.dashTimer || 0) > 0) {
+				if (!arr.dodgeShown) {
+					arr.dodgeShown = true;
+					ctx.floatingTexts.push({ x: target.nodes[0].x, y: target.nodes[0].y - 26, vy: -42, text: "DODGE!", color: "#38bdf8", life: .75, maxLife: .75, scale: .96 });
+				}
+				continue;
+			}
 			if (target.balloon && !target.balloon.popped) {
 				if (pointToSegmentDist(target.balloon.x, target.balloon.y, segStartX, segStartY, segEndX, segEndY).dist <= target.balloon.radius + 6 + bonusRad) {
 					target.balloon.popped = true;
@@ -26288,6 +26716,49 @@ function getRealisticSprite(key) {
 				g.fillRect(2, -2, 9, 3);
 				g.fillStyle = style === "enemy_boss" ? "#f97316" : style === "enemy_jugg" ? "#38bdf8" : "#facc15";
 				g.fillRect(4, -1.5, 5, 2);
+			} else if (style === "drakon") {
+				g.fillStyle = "#7f1d1d";
+				g.beginPath();
+				g.moveTo(-14, -3);
+				g.lineTo(-10, -16);
+				g.lineTo(10, -15);
+				g.lineTo(14, -4);
+				g.closePath();
+				g.fill();
+				g.fillStyle = "#fbbf24";
+				g.beginPath();
+				g.moveTo(-4, -12);
+				g.lineTo(-16, -24);
+				g.lineTo(1, -15);
+				g.fill();
+				g.fillStyle = "#f97316";
+				g.fillRect(3, -3, 8, 3);
+			} else if (style === "sovereign") {
+				g.fillStyle = "#1e293b";
+				g.beginPath();
+				g.arc(0, -3, 14, Math.PI, 0);
+				g.fill();
+				g.fillStyle = "#fbbf24";
+				g.beginPath();
+				g.moveTo(-10, -11);
+				g.lineTo(-6, -22);
+				g.lineTo(0, -14);
+				g.lineTo(6, -24);
+				g.lineTo(10, -11);
+				g.closePath();
+				g.fill();
+				g.fillStyle = "#fde047";
+				g.fillRect(3, -2.5, 8, 2.8);
+			} else if (style === "rival_boss") {
+				g.fillStyle = "#3b0764";
+				g.beginPath();
+				g.arc(-1, -3, 14.2, Math.PI * .88, Math.PI * 2.08);
+				g.closePath();
+				g.fill();
+				g.fillStyle = "#e11d48";
+				g.fillRect(-13, -8, 26, 4);
+				g.fillStyle = "#fb7185";
+				g.fillRect(3, -2.5, 8, 2.8);
 			}
 		});
 	} else if (key.startsWith("chest_plate_")) {
@@ -26452,8 +26923,8 @@ function preloadRealisticSprites() {
 		"wolf_head", "wolf_jaw", "wolf_torso", "wolf_tail",
 		"eagle_head", "eagle_beak_lower", "eagle_torso", "eagle_wing", "eagle_wing_far",
 		"boar_head", "boar_jaw", "boar_torso",
-		"hero_head_ronin", "hero_head_shadow", "hero_head_paladin", "hero_head_pyro", "hero_head_cyber",
-		"hero_head_enemy_std", "hero_head_enemy_boss", "hero_head_enemy_jugg",
+		"hero_head_ronin", "hero_head_shadow", "hero_head_paladin", "hero_head_pyro", "hero_head_cyber", "hero_head_drakon", "hero_head_sovereign",
+		"hero_head_enemy_std", "hero_head_enemy_boss", "hero_head_enemy_jugg", "hero_head_rival_boss",
 		"chest_plate_none", "chest_plate_leather_brigandine", "chest_plate_steel_cuirass",
 		"chest_plate_titanium_tactical", "chest_plate_dragonscale_aegis"
 	].forEach((k) => getRealisticSprite(k));
@@ -26581,7 +27052,7 @@ function getArrowGlowKey(type, isOverdrive) {
 	if (type === "poison") return "emerald";
 	if (type === "vampire") return "rose";
 	if (type === "boomerang") return "violet";
-	if (type === "laser" || type === "deagle" || type === "shotgun" || type === "feather") return "gold";
+	if (type === "laser" || type === "deagle" || type === "shotgun" || type === "feather" || type === "ki_blast") return "gold";
 	return "white";
 }
 function getCachedBackdropCanvas(theme, width, height, backdrop) {
@@ -26640,7 +27111,7 @@ function getCachedBackdropCanvas(theme, width, height, backdrop) {
 	vig.addColorStop(1, "rgba(0,0,0,0.5)");
 	g.fillStyle = vig;
 	g.fillRect(0, 0, w, h);
-	if (BACKDROP_CANVAS_CACHE.size >= 6) {
+	if (BACKDROP_CANVAS_CACHE.size >= 8) {
 		const oldest = BACKDROP_CANVAS_CACHE.keys().next().value;
 		if (oldest !== void 0) BACKDROP_CANVAS_CACHE.delete(oldest);
 	}
@@ -26778,7 +27249,7 @@ function renderArena(ctx, width, height, world, dust, dt) {
 	const muzzleFlashes = replayFrame ? replayFrame.muzzleFlashes : world.muzzleFlashes;
 	const floatingTexts = replayFrame ? replayFrame.floatingTexts : world.floatingTexts;
 	const droppedProps = replayFrame ? replayFrame.droppedProps : world.droppedProps;
-	const player = archers.find((a) => a.team === "player");
+	const player = archers.find((a) => a.team === "player" && !a.isAlly) ?? archers.find((a) => a.team === "player");
 	if (player) drawTowerBars(ctx, 276, 702, player);
 	if (world.mode === "duel") {
 		const p2 = archers.find((a) => a.team === "p2");
@@ -27428,21 +27899,9 @@ function drawVolumetricAtmosphere(ctx, theme, animTime) {
 	ctx.globalCompositeOperation = "lighter";
 	ctx.fillStyle = theme === "frost" ? "rgba(125, 211, 252, 0.045)" : theme === "ember" ? "rgba(251, 146, 60, 0.045)" : "rgba(253, 224, 71, 0.036)";
 	const shafts = [
-		{
-			x0: 140,
-			w0: 150,
-			skew: 260
-		},
-		{
-			x0: 660,
-			w0: 210,
-			skew: 310
-		},
-		{
-			x0: 1120,
-			w0: 130,
-			skew: 240
-		}
+		{ x0: 140, w0: 150, skew: 260 },
+		{ x0: 660, w0: 210, skew: 310 },
+		{ x0: 1120, w0: 130, skew: 240 }
 	];
 	for (let i = 0; i < shafts.length; i++) {
 		const s = shafts[i];
@@ -27474,7 +27933,7 @@ function drawSurfaceDecal(ctx, x, y, radius, kind, alpha) {
 }
 function drawStoneBlock(ctx, b, tileImg, theme, isTopExposed, isBottomExposed) {
 	ctx.save();
-	if (!b.isPlayerTower && isBottomExposed) {
+	if (!b.isPlayerTower && !b.isOneWay && isBottomExposed) {
 		ctx.strokeStyle = "rgba(18, 22, 29, 0.78)";
 		ctx.lineWidth = 2.6;
 		ctx.setLineDash([5, 3]);
@@ -28413,10 +28872,49 @@ function drawArcher(ctx, archer, animTime) {
 	} else ctx.globalAlpha = Math.max(.25, 1 - archer.deathAge * .08);
 	const isHitFlash = archer.flashTimer > 0;
 	if (archer.species && archer.species !== "humanoid") {
+		const isBeastBoss = archer.variant === "wolf_boss" || archer.variant === "boar_boss" || archer.variant === "eagle_boss" || archer.variant === "dragon_boss";
+		const bChest = archer.nodes[1] || archer.nodes[0];
+		if (isBeastBoss && archer.alive && archer.species !== "dragon") {
+			const bossGlow = getGlowSprite(archer.enraged ? "fire_crimson" : "gold");
+			if (bossGlow) {
+				ctx.save();
+				ctx.globalCompositeOperation = "lighter";
+				ctx.globalAlpha = archer.enraged ? .52 : .34;
+				ctx.drawImage(bossGlow, bChest.x - 68, bChest.y - 68, 136, 136);
+				ctx.restore();
+			}
+		}
+		ctx.save();
+		if (isBeastBoss && archer.species !== "dragon") {
+			ctx.translate(bChest.x, bChest.y);
+			ctx.scale(1.24, 1.24);
+			ctx.translate(-bChest.x, -bChest.y);
+		}
 		if (archer.species === "dragon") drawDragonEntity(ctx, archer, animTime);
 		else if (archer.species === "wolf") drawWolfEntity(ctx, archer, animTime);
 		else if (archer.species === "eagle") drawEagleEntity(ctx, archer, animTime);
 		else if (archer.species === "boar") drawBoarEntity(ctx, archer, animTime);
+		if (isBeastBoss && archer.alive && archer.species !== "dragon") {
+			const bh = archer.nodes[0];
+			ctx.save();
+			ctx.translate(bh.x, bh.y - 22);
+			ctx.fillStyle = archer.enraged ? "#ef4444" : "#fbbf24";
+			ctx.strokeStyle = "#451a03";
+			ctx.lineWidth = 1.2;
+			ctx.beginPath();
+			ctx.moveTo(-10, 4);
+			ctx.lineTo(-12, -7);
+			ctx.lineTo(-4, -1);
+			ctx.lineTo(0, -10);
+			ctx.lineTo(4, -1);
+			ctx.lineTo(12, -7);
+			ctx.lineTo(10, 4);
+			ctx.closePath();
+			ctx.fill();
+			ctx.stroke();
+			ctx.restore();
+		}
+		ctx.restore();
 		// Special attack windup aura telegraph for beasts
 		if (archer.alive && archer.specialState === "windup") {
 			const head = archer.nodes[0];
@@ -28446,7 +28944,7 @@ function drawArcher(ctx, archer, animTime) {
 			}
 			ctx.restore();
 		}
-		if (archer.alive && archer.team === "enemy" && archer.variant !== "dragon_boss") {
+		if (archer.alive && archer.team === "enemy" && !isBeastBoss && archer.variant !== "dragon_boss") {
 			const head = archer.nodes[0];
 			const bw = 48;
 			const bx = head.x - bw / 2;
@@ -28492,17 +28990,28 @@ function drawArcher(ctx, archer, animTime) {
 		ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
 		ctx.stroke();
 	}
-	if ((archer.variant === "valkyrie" || archer.variant === "boss" || archer.variant === "juggernaut" || archer.avatarId && archer.avatarId !== "ronin") && archer.ribbonNodes && archer.ribbonNodes.length >= 2) {
+	if ((archer.dashTimer || 0) > 0 && archer.alive) {
+		const dSp = getGlowSprite("cyan");
+		const dChest = archer.nodes[1] || archer.nodes[0];
+		if (dSp) {
+			ctx.save();
+			ctx.globalCompositeOperation = "lighter";
+			ctx.globalAlpha = .58;
+			ctx.drawImage(dSp, dChest.x - archer.facing * 26 - 34, dChest.y - 34, 68, 68);
+			ctx.restore();
+		}
+	}
+	if ((archer.variant === "valkyrie" || archer.variant === "boss" || archer.variant === "rival_boss" || archer.variant === "juggernaut" || archer.avatarId && archer.avatarId !== "ronin") && archer.ribbonNodes && archer.ribbonNodes.length >= 2) {
 		ctx.save();
-		ctx.strokeStyle = archer.variant === "boss" ? "#7f1d1d" : archer.variant === "juggernaut" ? "#1e3a8a" : avatarCfg ? avatarCfg.capeColor : "#b91c1c";
-		ctx.lineWidth = archer.variant === "boss" ? 12 : 10;
+		ctx.strokeStyle = archer.variant === "rival_boss" ? "#581c87" : archer.variant === "boss" ? "#7f1d1d" : archer.variant === "juggernaut" ? "#1e3a8a" : avatarCfg ? avatarCfg.capeColor : "#b91c1c";
+		ctx.lineWidth = archer.variant === "boss" || archer.variant === "rival_boss" ? 12 : 10;
 		ctx.lineCap = "round";
 		ctx.lineJoin = "round";
 		ctx.beginPath();
 		ctx.moveTo(archer.ribbonNodes[0].x, archer.ribbonNodes[0].y);
 		for (let i = 1; i < archer.ribbonNodes.length; i++) ctx.lineTo(archer.ribbonNodes[i].x, archer.ribbonNodes[i].y);
 		ctx.stroke();
-		ctx.strokeStyle = archer.variant === "boss" ? "#f59e0b" : archer.variant === "juggernaut" ? "#93c5fd" : avatarCfg ? avatarCfg.accentColor : "#fbbf24";
+		ctx.strokeStyle = archer.variant === "rival_boss" ? "#fb7185" : archer.variant === "boss" ? "#f59e0b" : archer.variant === "juggernaut" ? "#93c5fd" : avatarCfg ? avatarCfg.accentColor : "#fbbf24";
 		ctx.lineWidth = 2;
 		ctx.stroke();
 		ctx.restore();
@@ -28518,15 +29027,15 @@ function drawArcher(ctx, archer, animTime) {
 	ctx.lineWidth = 1.2;
 	ctx.fillRect(-3.5, -12, 7, 20);
 	ctx.strokeRect(-3.5, -12, 7, 20);
-	ctx.fillStyle = ARROW_CONFIGS[archer.activeArrowType].accentColor;
+	ctx.fillStyle = (ARROW_CONFIGS[archer.activeArrowType] || ARROW_CONFIGS.standard).accentColor;
 	ctx.fillRect(-2.5, -16, 2, 4);
 	ctx.fillRect(.5, -15, 2, 3);
 	ctx.restore();
 	ctx.lineCap = "round";
 	ctx.lineJoin = "round";
-	const baseBody = archer.variant === "boss" ? "#cbd5e1" : archer.variant === "juggernaut" ? "#94a3b8" : avatarCfg ? avatarCfg.bodyColor : "#e2e8f0";
+	const baseBody = archer.variant === "rival_boss" ? "#4c1d95" : archer.variant === "boss" ? "#cbd5e1" : archer.variant === "juggernaut" ? "#94a3b8" : avatarCfg ? avatarCfg.bodyColor : "#e2e8f0";
 	const bodyTint = isHitFlash ? "#ffffff" : archer.burnTimer > 0 ? "#fed7aa" : archer.freezeTimer > 0 ? "#bae6fd" : archer.poisonTimer > 0 ? "#bbf7d0" : archer.stunTimer > 0 ? "#7dd3fc" : baseBody;
-	const backTint = isHitFlash ? "#ffffff" : archer.burnTimer > 0 ? "#fdba74" : archer.freezeTimer > 0 ? "#7dd3fc" : archer.poisonTimer > 0 ? "#86efac" : archer.avatarId === "shadow" ? "#1e293b" : archer.avatarId === "pyro" ? "#1c1917" : "#64748b";
+	const backTint = isHitFlash ? "#ffffff" : archer.burnTimer > 0 ? "#fdba74" : archer.freezeTimer > 0 ? "#7dd3fc" : archer.poisonTimer > 0 ? "#86efac" : archer.avatarId === "shadow" || archer.variant === "rival_boss" ? "#1e293b" : archer.avatarId === "pyro" ? "#1c1917" : "#64748b";
 	const outlineCol = isHitFlash ? "#ffffff" : "#090a0f";
 	// Anatomical tapered limbs (back limbs first, torso, front limbs)
 	const drawHumanoidLimb = (bIdx, tint) => {
@@ -28541,7 +29050,7 @@ function drawArcher(ctx, archer, animTime) {
 	[3, 4, 7, 8].forEach((idx) => drawHumanoidLimb(idx, backTint));
 	drawHumanoidLimb(0, bodyTint);
 	if (!isHitFlash) {
-		const chestColor = archer.variant === "boss" ? "#7f1d1d" : archer.variant === "juggernaut" ? "#334155" : archer.variant === "valkyrie" ? "#475569" : avatarCfg ? avatarCfg.capeColor : archer.team === "enemy" ? "#3f3f46" : "#1e3a8a";
+		const chestColor = archer.variant === "rival_boss" ? "#581c87" : archer.variant === "boss" ? "#7f1d1d" : archer.variant === "juggernaut" ? "#334155" : archer.variant === "valkyrie" ? "#475569" : avatarCfg ? avatarCfg.capeColor : archer.team === "enemy" ? "#3f3f46" : "#1e3a8a";
 		ctx.save();
 		ctx.translate((neck.x + pelvis.x) * .5, (neck.y + pelvis.y) * .5);
 		ctx.rotate(spineAng - Math.PI / 2);
@@ -28558,7 +29067,7 @@ function drawArcher(ctx, archer, animTime) {
 		ctx.stroke();
 		ctx.fillStyle = "#18181b";
 		ctx.fillRect(-8.5, 7, 17, 4.5);
-		ctx.fillStyle = archer.variant === "boss" || archer.avatarId === "paladin" ? "#fbbf24" : "#94a3b8";
+		ctx.fillStyle = archer.variant === "boss" || archer.variant === "rival_boss" || archer.avatarId === "paladin" || archer.avatarId === "sovereign" ? "#fbbf24" : "#94a3b8";
 		ctx.fillRect(-3, 7, 6, 4.5);
 		ctx.restore();
 	}
@@ -28577,7 +29086,7 @@ function drawArcher(ctx, archer, animTime) {
 		});
 	}
 	const head = archer.nodes[0];
-	const headStyle = archer.team === "player" || archer.team === "p2" ? (archer.avatarId || "ronin") : archer.variant === "boss" ? "enemy_boss" : archer.variant === "juggernaut" ? "enemy_jugg" : "enemy_std";
+	const headStyle = archer.team === "player" || archer.team === "p2" ? (archer.avatarId || "ronin") : archer.variant === "rival_boss" ? "rival_boss" : archer.variant === "boss" ? "enemy_boss" : archer.variant === "juggernaut" ? "enemy_jugg" : "enemy_std";
 	const headSp = getRealisticSprite(`hero_head_${headStyle}`);
 	if (headSp && !isHitFlash) {
 		ctx.save();
@@ -28601,8 +29110,8 @@ function drawArcher(ctx, archer, animTime) {
 	}
 	if (archer.team === "player") drawPlayerSafetyArmor(ctx, archer, isHitFlash);
 	if (archer.helmetHp > 0 && (!archer.helmetId || archer.helmetId === "none")) {
-		const isGoldHelm = archer.avatarId === "paladin" || archer.variant === "boss";
-		drawValkyrieHelmetShape(ctx, head.x, head.y, archer.facing, archer.variant === "boss" ? "#991b1b" : archer.variant === "juggernaut" ? "#1e3a8a" : isGoldHelm ? "#d97706" : "#64748b", isGoldHelm ? "#fef3c7" : "#e2e8f0");
+		const isGoldHelm = archer.avatarId === "paladin" || archer.avatarId === "sovereign" || archer.variant === "boss";
+		drawValkyrieHelmetShape(ctx, head.x, head.y, archer.facing, archer.variant === "rival_boss" ? "#581c87" : archer.variant === "boss" ? "#991b1b" : archer.variant === "juggernaut" ? "#1e3a8a" : isGoldHelm ? "#d97706" : "#64748b", isGoldHelm ? "#fef3c7" : "#e2e8f0");
 	}
 	if ((archer.shieldHp || 0) > 0 && archer.alive) {
 		ctx.save();
@@ -28619,10 +29128,10 @@ function drawArcher(ctx, archer, animTime) {
 		ctx.fillRect(sx - 2, sy - 16, 4, 32);
 		ctx.restore();
 	}
-	if (archer.variant === "boss" && archer.alive) {
+	if ((archer.variant === "boss" || archer.variant === "rival_boss") && archer.alive) {
 		ctx.save();
 		ctx.translate(head.x, head.y - (archer.helmetHp > 0 ? 22 : 16));
-		ctx.fillStyle = "#fbbf24";
+		ctx.fillStyle = archer.variant === "rival_boss" ? "#f43f5e" : "#fbbf24";
 		ctx.strokeStyle = "#78350f";
 		ctx.lineWidth = 1.2;
 		ctx.beginPath();
@@ -28655,7 +29164,8 @@ function drawArcher(ctx, archer, animTime) {
 	if (archer.alive) {
 		const lHand = archer.nodes[4];
 		const rHand = archer.nodes[6];
-		if (isGunWeapon(archer.activeArrowType)) drawFirearmInHand(ctx, lHand.x, lHand.y, archer.aimAngle, archer.recoilAmount, archer.facing, archer.activeArrowType);
+		if (isMeleeWeapon(archer.activeArrowType)) drawMeleeWeaponInHand(ctx, lHand.x, lHand.y, archer.aimAngle, archer.facing, archer.activeArrowType, archer.meleeSwingTimer || 0, animTime);
+		else if (isGunWeapon(archer.activeArrowType)) drawFirearmInHand(ctx, lHand.x, lHand.y, archer.aimAngle, archer.recoilAmount, archer.facing, archer.activeArrowType);
 		else {
 			drawBowWithString(ctx, lHand.x, lHand.y, rHand.x, rHand.y, archer.aimAngle, archer.drawPower, archer.isDrawing, archer.recoilAmount, animTime, bowColor);
 			if (archer.isDrawing) {
@@ -28754,7 +29264,7 @@ function drawArcher(ctx, archer, animTime) {
 		ctx.fillText("BITTEN · NO ATTACK", bx, by - 1);
 		ctx.restore();
 	}
-	if (archer.alive && archer.team === "enemy" && archer.variant !== "boss" && (archer.hp < archer.maxHp || archer.variant === "valkyrie" || archer.variant === "juggernaut")) {
+	if (archer.alive && archer.team === "enemy" && archer.variant !== "boss" && archer.variant !== "rival_boss" && (archer.hp < archer.maxHp || archer.variant === "valkyrie" || archer.variant === "juggernaut")) {
 		const bw = 46;
 		const bh = 5;
 		const bx = head.x - bw / 2;
@@ -28763,6 +29273,27 @@ function drawArcher(ctx, archer, animTime) {
 		ctx.fillRect(bx - 1, by - 1, 48, 7);
 		ctx.fillStyle = "#ef4444";
 		ctx.fillRect(bx, by, bw * Math.max(0, archer.hp / archer.maxHp), bh);
+	}
+	if (archer.alive && (archer.isAlly || archer.bossName)) {
+		const labelText = archer.bossName || (archer.isAlly ? "ALLY" : "");
+		if (labelText) {
+			const ly = head.y - (archer.helmetHp > 0 ? 48 : 38);
+			ctx.save();
+			ctx.font = "800 11px Inter, system-ui, sans-serif";
+			ctx.textAlign = "center";
+			ctx.textBaseline = "middle";
+			const tw = ctx.measureText(labelText).width + 12;
+			ctx.fillStyle = archer.team === "player" ? "rgba(6, 78, 59, 0.85)" : "rgba(69, 10, 10, 0.85)";
+			ctx.strokeStyle = archer.team === "player" ? "#34d399" : "#f87171";
+			ctx.lineWidth = 1.1;
+			ctx.beginPath();
+			ctx.roundRect(head.x - tw * .5, ly - 8, tw, 16, 4);
+			ctx.fill();
+			ctx.stroke();
+			ctx.fillStyle = archer.team === "player" ? "#a7f3d0" : "#fecaca";
+			ctx.fillText(labelText, head.x, ly);
+			ctx.restore();
+		}
 	}
 	ctx.restore();
 }
@@ -28925,6 +29456,90 @@ function drawFirearmInHand(ctx, gripX, gripY, aimAngle, recoilAmount, facing, ty
 	}
 	ctx.restore();
 }
+function drawMeleeWeaponInHand(ctx, gripX, gripY, aimAngle, facing, type, swingTimer, animTime) {
+	ctx.save();
+	ctx.translate(gripX, gripY);
+	const swingRatio = swingTimer > 0 ? swingTimer / .24 : 0;
+	const swingOffset = swingRatio > 0 ? (-1.2 + (1 - swingRatio) * 2.55) * facing : -.42 * facing;
+	ctx.rotate(aimAngle + swingOffset);
+	if (facing === -1) ctx.scale(1, -1);
+	if (type === "storm_trident") {
+		ctx.fillStyle = "#0f172a";
+		ctx.fillRect(-18, -2.5, 62, 5);
+		ctx.fillStyle = "#38bdf8";
+		ctx.fillRect(36, -6, 6, 12);
+		ctx.strokeStyle = "#e0f2fe";
+		ctx.lineWidth = 2.4;
+		ctx.beginPath();
+		ctx.moveTo(42, 0);
+		ctx.lineTo(74, 0);
+		ctx.moveTo(42, -5);
+		ctx.quadraticCurveTo(54, -14, 66, -10);
+		ctx.moveTo(42, 5);
+		ctx.quadraticCurveTo(54, 14, 66, 10);
+		ctx.stroke();
+		ctx.fillStyle = "#7dd3fc";
+		ctx.beginPath();
+		ctx.moveTo(64, -3.5);
+		ctx.lineTo(79, 0);
+		ctx.lineTo(64, 3.5);
+		ctx.closePath();
+		ctx.fill();
+	} else if (type === "dragonblade") {
+		ctx.fillStyle = "#78350f";
+		ctx.fillRect(-10, -3, 18, 6);
+		ctx.fillStyle = "#fbbf24";
+		ctx.fillRect(6, -11, 5, 22);
+		ctx.fillStyle = "#ef4444";
+		ctx.strokeStyle = "#fde047";
+		ctx.lineWidth = 1.6;
+		ctx.beginPath();
+		ctx.moveTo(11, -6);
+		ctx.lineTo(66, -4);
+		ctx.lineTo(77, 0);
+		ctx.lineTo(66, 5.5);
+		ctx.lineTo(11, 6);
+		ctx.closePath();
+		ctx.fill();
+		ctx.stroke();
+		ctx.fillStyle = "#fffbeb";
+		ctx.fillRect(14, -2.2, 46, 2.2);
+	} else if (type === "shadow_katana") {
+		ctx.fillStyle = "#18181b";
+		ctx.fillRect(-10, -2.2, 16, 4.4);
+		ctx.fillStyle = "#a855f7";
+		ctx.fillRect(5, -7, 3.5, 14);
+		ctx.fillStyle = "#e2e8f0";
+		ctx.strokeStyle = "#c084fc";
+		ctx.lineWidth = 1.4;
+		ctx.beginPath();
+		ctx.moveTo(8, -2.5);
+		ctx.quadraticCurveTo(38, -5, 68, -1.5);
+		ctx.lineTo(73, 1.5);
+		ctx.quadraticCurveTo(38, -1, 8, 2.2);
+		ctx.closePath();
+		ctx.fill();
+		ctx.stroke();
+	} else {
+		ctx.fillStyle = "#78350f";
+		ctx.fillRect(-9, -2.4, 15, 4.8);
+		ctx.fillStyle = "#cbd5e1";
+		ctx.fillRect(5, -8, 4, 16);
+		ctx.fillStyle = "#e2e8f0";
+		ctx.strokeStyle = "#64748b";
+		ctx.lineWidth = 1.3;
+		ctx.beginPath();
+		ctx.moveTo(9, -3.6);
+		ctx.lineTo(54, -3);
+		ctx.lineTo(64, 0);
+		ctx.lineTo(54, 3);
+		ctx.lineTo(9, 3.6);
+		ctx.closePath();
+		ctx.fill();
+		ctx.stroke();
+	}
+	ctx.restore();
+}
 function drawNockedArrow(ctx, nockX, nockY, angle, type, animTime, drawPower) {
 	if (type === "triple") {
 		for (const off of [
@@ -29069,6 +29684,28 @@ function drawArrow(ctx, arr, animTime) {
 		ctx.restore();
 		return;
 	}
+	if (arr.type === "ki_blast") {
+		const pulse = 1 + Math.sin(animTime * 38) * .18;
+		const orbColor = arr.waveColor || "#facc15";
+		const coreSp = getGlowSprite(orbColor === "#38bdf8" ? "cyan" : orbColor === "#fb7185" || orbColor === "#c084fc" ? "rose" : "gold");
+		if (coreSp) {
+			ctx.save();
+			ctx.globalCompositeOperation = "lighter";
+			ctx.drawImage(coreSp, -28 * pulse, -28 * pulse, 56 * pulse, 56 * pulse);
+			ctx.restore();
+		}
+		ctx.rotate(arr.angle);
+		ctx.fillStyle = orbColor;
+		ctx.beginPath();
+		ctx.arc(0, 0, 11.5 * pulse, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.fillStyle = "#ffffff";
+		ctx.beginPath();
+		ctx.arc(2, 0, 5.8 * pulse, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.restore();
+		return;
+	}
 	if (arr.type === "feather") {
 		ctx.rotate(arr.angle);
 		if (arr.visualTag === "fang") {
@@ -29100,6 +29737,40 @@ function drawArrow(ctx, arr, animTime) {
 			ctx.lineTo(14, 0);
 			ctx.stroke();
 		}
+		ctx.restore();
+		return;
+	}
+	if (arr.type === "blade_wave") {
+		ctx.rotate(arr.angle);
+		const col = arr.waveColor || cfg.accentColor || "#c084fc";
+		ctx.strokeStyle = col;
+		ctx.lineWidth = 6.5;
+		ctx.beginPath();
+		ctx.arc(-8, 0, 26, -.95, .95);
+		ctx.stroke();
+		ctx.strokeStyle = "#ffffff";
+		ctx.lineWidth = 2.4;
+		ctx.beginPath();
+		ctx.arc(-6, 0, 24, -.78, .78);
+		ctx.stroke();
+		ctx.restore();
+		return;
+	}
+	if (arr.type === "trident_bolt") {
+		ctx.rotate(arr.angle);
+		ctx.strokeStyle = "#38bdf8";
+		ctx.lineWidth = 4;
+		ctx.beginPath();
+		ctx.moveTo(-26, 0);
+		ctx.lineTo(20, 0);
+		ctx.stroke();
+		ctx.fillStyle = "#e0f2fe";
+		ctx.beginPath();
+		ctx.moveTo(14, -6);
+		ctx.lineTo(27, 0);
+		ctx.lineTo(14, 6);
+		ctx.closePath();
+		ctx.fill();
 		ctx.restore();
 		return;
 	}
@@ -29563,9 +30234,13 @@ var HOTKEY_CODES = [
 	"KeyZ",
 	"KeyX",
 	"KeyC",
-	"KeyV"
+	"KeyV",
+	"KeyG",
+	"KeyH",
+	"KeyB",
+	"KeyN"
 ];
-var GameCanvas = ({ mode, gameState, aimStyle, runId, replaySkipTick, introSkipTick, overdriveTriggerTick, specialTriggerTick, appliedPerk, upgrades, savedSkulls, selectedArrow, onSelectArrow, onHudUpdate, onEarnSkulls, onWaveClearedForPerk, onIntroComplete, onGameOver }) => {
+var GameCanvas = ({ mode, meleeTriggerTick = 0, kiBlastTriggerTick = 0, gameState, aimStyle, runId, replaySkipTick, introSkipTick, overdriveTriggerTick, specialTriggerTick, appliedPerk, upgrades, savedSkulls, selectedArrow, onSelectArrow, onHudUpdate, onEarnSkulls, onWaveClearedForPerk, onIntroComplete, onGameOver }) => {
 	const canvasRef = (0, import_react.useRef)(null);
 	const worldRef = (0, import_react.useRef)(null);
 	const dustRef = (0, import_react.useRef)(createDustMotes(60));
@@ -29608,6 +30283,18 @@ var GameCanvas = ({ mode, gameState, aimStyle, runId, replaySkipTick, introSkipT
 			onIntroCompleteRef.current();
 		}
 	}, [introSkipTick]);
+	(0, import_react.useEffect)(() => {
+		if (meleeTriggerTick > 0 && worldRef.current && gameStateRef.current === "PLAYING") {
+			const p1 = worldRef.current.archers.find((a) => a.team === "player" && !a.isAlly && a.alive);
+			if (p1) performMeleeAttack(worldRef.current, p1, false, .75);
+		}
+	}, [meleeTriggerTick]);
+	(0, import_react.useEffect)(() => {
+		if (kiBlastTriggerTick > 0 && worldRef.current && gameStateRef.current === "PLAYING") {
+			const p1 = worldRef.current.archers.find((a) => a.team === "player" && !a.isAlly && a.alive);
+			if (p1) fireKiBlast(worldRef.current, p1);
+		}
+	}, [kiBlastTriggerTick]);
 	(0, import_react.useEffect)(() => {
 		if (overdriveTriggerTick > 0 && worldRef.current) triggerOverdrive(worldRef.current);
 	}, [overdriveTriggerTick]);
@@ -29821,7 +30508,9 @@ var GameCanvas = ({ mode, gameState, aimStyle, runId, replaySkipTick, introSkipT
 			replayPlayback: null,
 			introCutscene: null
 		};
-		if (gameStateRef.current === "INTRO_CUTSCENE") startIntroCutscene(worldRef.current, avCfg.name);
+		if (gameStateRef.current === "INTRO_CUTSCENE") {
+			startIntroCutscene(worldRef.current, avCfg.name);
+		}
 		if (waveTimeoutRef.current !== null) {
 			window.clearTimeout(waveTimeoutRef.current);
 			waveTimeoutRef.current = null;
@@ -29877,8 +30566,12 @@ var GameCanvas = ({ mode, gameState, aimStyle, runId, replaySkipTick, introSkipT
 			}
 			if (code === "KeyQ") cycleArrow(-1);
 			if (code === "KeyE") cycleArrow(1);
-			if (mode === "solo" && code === "KeyR" && world) triggerHeroSpecial(world);
-			if (mode === "solo" && (code === "KeyF" || code === "ShiftLeft") && world) triggerOverdrive(world);
+			const p1 = world?.archers.find((a) => a.team === "player" && !a.isAlly && a.alive);
+			if (mode !== "duel" && code === "KeyR" && world) triggerHeroSpecial(world);
+			if (mode === "solo" && code === "ShiftLeft" && world) triggerOverdrive(world);
+			if (mode !== "duel" && code === "KeyF" && world) triggerOverdrive(world);
+			if (mode !== "duel" && code === "KeyJ" && world && p1) performMeleeAttack(world, p1, false, .75);
+			if (mode !== "duel" && code === "KeyK" && world && p1) fireKiBlast(world, p1);
 			if (mode === "duel" && (code === "KeyM" || code === "Slash")) {
 				const p2 = world?.archers.find((a) => a.team === "p2");
 				if (p2) p2.activeArrowType = ARROW_ORDER[(ARROW_ORDER.indexOf(p2.activeArrowType) + 1) % ARROW_ORDER.length];
@@ -30001,12 +30694,13 @@ var GameCanvas = ({ mode, gameState, aimStyle, runId, replaySkipTick, introSkipT
 			} else if (gameStateRef.current === "PLAYING") {
 				if (waveBannerRef.current > 0 && !world.replayPlayback) waveBannerRef.current = Math.max(0, waveBannerRef.current - dt);
 				const keys = keysRef.current;
-				const p1 = world.archers.find((a) => a.team === "player");
+				const p1 = world.archers.find((a) => a.team === "player" && !a.isAlly) ?? world.archers.find((a) => a.team === "player");
 				const p2 = world.archers.find((a) => a.team === "p2");
 				let p1MoveX = 0;
 				if (keys.has("KeyA") || mode === "solo" && keys.has("ArrowLeft")) p1MoveX -= 1;
 				if (keys.has("KeyD") || mode === "solo" && keys.has("ArrowRight")) p1MoveX += 1;
 				const p1Jump = keys.has("KeyW") || mode === "solo" && keys.has("Space");
+				const p1Drop = keys.has("KeyS") || mode === "solo" && keys.has("ArrowDown");
 				let p2MoveX = 0;
 				let p2Jump = false;
 				if (mode === "duel" && p2 && p2.alive) {
@@ -30021,7 +30715,7 @@ var GameCanvas = ({ mode, gameState, aimStyle, runId, replaySkipTick, introSkipT
 						p2.drawPower = Math.min(1, p2.drawPower + dt * 1.25);
 					}
 				}
-				if (!world.replayPlayback && p1 && p1.alive && (p1.biteLockTimer || 0) <= 0 && (p1.stunTimer || 0) <= 0 && dragRef.current.active) {
+				if (!world.replayPlayback && p1 && p1.alive && !isMeleeWeapon(p1.activeArrowType) && (p1.biteLockTimer || 0) <= 0 && (p1.stunTimer || 0) <= 0 && dragRef.current.active) {
 					const drag = dragRef.current;
 					const drawMult = world.drawSpeedMultiplier * (world.overdriveTimer > 0 ? 1.35 : 1);
 					if (aimStyleRef.current === "drag") {
@@ -30055,16 +30749,22 @@ var GameCanvas = ({ mode, gameState, aimStyle, runId, replaySkipTick, introSkipT
 						}
 					}
 				} else {
-					if (p1 && ((p1.biteLockTimer || 0) > 0 || (p1.stunTimer || 0) > 0)) {
-						dragRef.current.active = false;
-						p1.isDrawing = false;
-						p1.drawPower = 0;
+					if (p1 && ((p1.biteLockTimer || 0) > 0 || (p1.stunTimer || 0) > 0 || isMeleeWeapon(p1.activeArrowType))) {
+						if (isMeleeWeapon(p1.activeArrowType)) {
+							p1.isDrawing = false;
+							p1.drawPower = 0;
+						} else {
+							dragRef.current.active = false;
+							p1.isDrawing = false;
+							p1.drawPower = 0;
+						}
 					}
 					critCuePlayedRef.current = false;
 				}
 				stepPhysics(world, dt, {
 					p1MoveX,
 					p1Jump,
+					p1Drop,
 					p2MoveX,
 					p2Jump
 				});
@@ -30186,7 +30886,7 @@ var GameCanvas = ({ mode, gameState, aimStyle, runId, replaySkipTick, introSkipT
 			skipReplay(w);
 			return;
 		}
-		const p1Check = w?.archers.find((a) => a.team === "player" && a.alive);
+		const p1Check = w?.archers.find((a) => a.team === "player" && !a.isAlly && a.alive);
 		if (p1Check && ((p1Check.biteLockTimer || 0) > 0 || (p1Check.stunTimer || 0) > 0)) {
 			dragRef.current.active = false;
 			p1Check.isDrawing = false;
@@ -30195,8 +30895,25 @@ var GameCanvas = ({ mode, gameState, aimStyle, runId, replaySkipTick, introSkipT
 		}
 		const canvas = canvasRef.current;
 		if (!canvas) return;
-		canvas.setPointerCapture(e.pointerId);
 		const pos = screenToWorld(e.clientX, e.clientY, canvas.getBoundingClientRect(), w?.camZoom ?? 1, w?.camFocusX ?? 720, w?.camFocusY ?? 405);
+		if (e.button === 2 && mode !== "duel" && p1Check) {
+			e.preventDefault();
+			const hand = p1Check.nodes[4] || p1Check.nodes[0];
+			p1Check.aimAngle = Math.atan2(pos.y - hand.y, pos.x - hand.x);
+			p1Check.facing = Math.cos(p1Check.aimAngle) >= 0 ? 1 : -1;
+			fireKiBlast(w, p1Check);
+			return;
+		}
+		if (p1Check && isMeleeWeapon(p1Check.activeArrowType)) {
+			const hand = p1Check.nodes[4] || p1Check.nodes[0];
+			p1Check.aimAngle = Math.atan2(pos.y - hand.y, pos.x - hand.x);
+			p1Check.facing = Math.cos(p1Check.aimAngle) >= 0 ? 1 : -1;
+			p1Check.isDrawing = false;
+			p1Check.drawPower = 0;
+			performMeleeAttack(w, p1Check, false, .8);
+			return;
+		}
+		canvas.setPointerCapture(e.pointerId);
 		dragRef.current = {
 			active: true,
 			startX: pos.x,
@@ -30204,15 +30921,12 @@ var GameCanvas = ({ mode, gameState, aimStyle, runId, replaySkipTick, introSkipT
 			currX: pos.x,
 			currY: pos.y
 		};
-		if (aimStyle === "cursor") {
-			const p1 = w?.archers.find((a) => a.team === "player" && a.alive);
-			if (p1) {
-				const hand = p1.nodes[4] || p1.nodes[0];
-				p1.aimAngle = Math.atan2(pos.y - hand.y, pos.x - hand.x);
-				p1.facing = Math.cos(p1.aimAngle) >= 0 ? 1 : -1;
-				p1.isDrawing = true;
-				p1.drawPower = isGunWeapon(p1.activeArrowType) ? .94 : Math.max(.28, p1.drawPower);
-			}
+		if (aimStyle === "cursor" && p1Check) {
+			const hand = p1Check.nodes[4] || p1Check.nodes[0];
+			p1Check.aimAngle = Math.atan2(pos.y - hand.y, pos.x - hand.x);
+			p1Check.facing = Math.cos(p1Check.aimAngle) >= 0 ? 1 : -1;
+			p1Check.isDrawing = true;
+			p1Check.drawPower = isGunWeapon(p1Check.activeArrowType) ? .94 : Math.max(.28, p1Check.drawPower);
 		}
 	};
 	const handlePointerMove = (e) => {
@@ -30220,7 +30934,7 @@ var GameCanvas = ({ mode, gameState, aimStyle, runId, replaySkipTick, introSkipT
 		if (!canvas) return;
 		const w = worldRef.current;
 		if (w?.replayPlayback) return;
-		const p1Check = w?.archers.find((a) => a.team === "player" && a.alive);
+		const p1Check = w?.archers.find((a) => a.team === "player" && !a.isAlly && a.alive);
 		if (p1Check && ((p1Check.biteLockTimer || 0) > 0 || (p1Check.stunTimer || 0) > 0)) {
 			dragRef.current.active = false;
 			p1Check.isDrawing = false;
@@ -30231,13 +30945,10 @@ var GameCanvas = ({ mode, gameState, aimStyle, runId, replaySkipTick, introSkipT
 		if (dragRef.current.active) {
 			dragRef.current.currX = pos.x;
 			dragRef.current.currY = pos.y;
-		} else if (gameState === "PLAYING" && aimStyle === "cursor") {
-			const p1 = w?.archers.find((a) => a.team === "player" && a.alive);
-			if (p1) {
-				const hand = p1.nodes[4] || p1.nodes[0];
-				p1.aimAngle = Math.atan2(pos.y - hand.y, pos.x - hand.x);
-				p1.facing = Math.cos(p1.aimAngle) >= 0 ? 1 : -1;
-			}
+		} else if (gameState === "PLAYING" && p1Check && (aimStyle === "cursor" || isMeleeWeapon(p1Check.activeArrowType))) {
+			const hand = p1Check.nodes[4] || p1Check.nodes[0];
+			p1Check.aimAngle = Math.atan2(pos.y - hand.y, pos.x - hand.x);
+			p1Check.facing = Math.cos(p1Check.aimAngle) >= 0 ? 1 : -1;
 		}
 	};
 	const handlePointerUp = (e) => {
@@ -30246,9 +30957,9 @@ var GameCanvas = ({ mode, gameState, aimStyle, runId, replaySkipTick, introSkipT
 		if (canvas && canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
 		dragRef.current.active = false;
 		const world = worldRef.current;
-		const p1 = world?.archers.find((a) => a.team === "player" && a.alive);
+		const p1 = world?.archers.find((a) => a.team === "player" && !a.isAlly && a.alive);
 		if (world && p1 && gameState === "PLAYING" && !world.replayPlayback) {
-			if ((p1.biteLockTimer || 0) <= 0 && (p1.stunTimer || 0) <= 0 && p1.isDrawing && p1.drawPower >= .14) fireArrow(world, p1, p1.drawPower, p1.activeArrowType);
+			if (!isMeleeWeapon(p1.activeArrowType) && (p1.biteLockTimer || 0) <= 0 && (p1.stunTimer || 0) <= 0 && p1.isDrawing && p1.drawPower >= .14) fireArrow(world, p1, p1.drawPower, p1.activeArrowType);
 			p1.isDrawing = false;
 			p1.drawPower = 0;
 		}
@@ -30266,6 +30977,7 @@ var GameCanvas = ({ mode, gameState, aimStyle, runId, replaySkipTick, introSkipT
 		onPointerMove: handlePointerMove,
 		onPointerUp: handlePointerUp,
 		onPointerCancel: handlePointerUp,
+		onContextMenu: (e) => e.preventDefault(),
 		onWheel: handleWheel,
 		className: "block w-full h-full cursor-crosshair touch-none"
 	}, void 0, false, {
@@ -30275,11 +30987,13 @@ var GameCanvas = ({ mode, gameState, aimStyle, runId, replaySkipTick, introSkipT
 	}, void 0);
 };
 function buildSnapshot(world, savedSkulls, waveBannerTimer, duelWinner) {
-	const p1 = world.archers.find((a) => a.team === "player");
+	const p1 = world.archers.find((a) => a.team === "player" && !a.isAlly) ?? world.archers.find((a) => a.team === "player");
 	const p2 = world.archers.find((a) => a.team === "p2");
 	const enemiesRemaining = world.archers.filter((a) => a.team === "enemy" && a.alive).length;
-	const boss = world.archers.find((a) => a.team === "enemy" && (a.variant === "boss" || a.variant === "dragon_boss") && a.alive);
-	const bossName = boss ? boss.variant === "dragon_boss" ? world.arenaTheme === "frost" ? "GLACIAL FROST DRAGON" : world.arenaTheme === "ember" ? "IGNIS ELDER WYRM" : "APEX CITADEL DRAGON" : world.arenaTheme === "frost" ? "GLACIER WARLORD" : world.arenaTheme === "ember" ? "INFERNO TITAN" : "OBSIDIAN VALKYRIE" : "";
+	const alliesAlive = world.archers.filter((a) => a.team === "player" && a.isAlly && a.alive).length;
+	const boss = world.archers.find((a) => a.team === "enemy" && a.alive && (a.variant === "boss" || a.variant === "dragon_boss" || a.variant === "wolf_boss" || a.variant === "boar_boss" || a.variant === "eagle_boss" || a.variant === "rival_boss"));
+	const bossName = boss ? boss.bossName || (boss.variant === "dragon_boss" ? world.arenaTheme === "frost" ? "GLACIAL FROST DRAGON" : world.arenaTheme === "ember" ? "IGNIS ELDER WYRM" : "APEX CITADEL DRAGON" : world.arenaTheme === "frost" ? "GLACIER WARLORD" : world.arenaTheme === "ember" ? "INFERNO TITAN" : "OBSIDIAN VALKYRIE") : "";
+	const ic = world.introCutscene;
 	return {
 		hp: p1 ? Math.ceil(p1.hp) : 0,
 		maxHp: p1 ? p1.maxHp : 220,
@@ -30299,6 +31013,7 @@ function buildSnapshot(world, savedSkulls, waveBannerTimer, duelWinner) {
 		p2ActiveArrow: p2 ? p2.activeArrowType : "standard",
 		unlockedArrows: ["standard"],
 		enemiesRemaining,
+		alliesAlive,
 		waveBannerTimer,
 		duelWinner,
 		comboCount: world.comboCount,
@@ -30308,18 +31023,21 @@ function buildSnapshot(world, savedSkulls, waveBannerTimer, duelWinner) {
 		bossName,
 		bossHp: boss ? Math.ceil(boss.hp) : 0,
 		bossMaxHp: boss ? boss.maxHp : 0,
+		bossEnraged: !!boss?.enraged,
+		meleeCooldown: p1 ? Math.max(0, Number((p1.meleeCooldown || 0).toFixed(2))) : 0,
+		kiBlastCooldown: p1 ? Math.max(0, Number((p1.kiBlastCooldown || 0).toFixed(2))) : 0,
 		calloutText: world.calloutText,
 		calloutTimer: world.calloutTimer,
 		activePerks: [...world.activePerks],
 		rage: Math.round(world.rage),
 		overdriveTimer: world.overdriveTimer,
 		heroSpecialCooldown: Math.max(0, Number((world.heroSpecialCooldown || 0).toFixed(1))),
-		introActive: !!world.introCutscene?.active,
-		introPhase: world.introCutscene?.phase ?? "enemy",
-		introProgress: world.introCutscene ? world.introCutscene.phase === "enemy" ? .44 * Math.min(1, world.introCutscene.phaseElapsed / Math.max(1, world.introCutscene.enemyDur)) : world.introCutscene.phase === "player" ? .44 + .44 * Math.min(1, world.introCutscene.phaseElapsed / Math.max(1, world.introCutscene.playerDur)) : .88 + .12 * Math.min(1, world.introCutscene.phaseElapsed / 1.45) : 0,
-		introSpeaker: world.introCutscene ? world.introCutscene.phase === "enemy" ? world.introCutscene.enemyLabel : world.introCutscene.phase === "player" ? world.introCutscene.playerLabel : "आमने-सामने की टक्कर · FACE-OFF" : "",
-		introLineHi: world.introCutscene ? world.introCutscene.phase === "enemy" ? world.introCutscene.enemyLineHi : world.introCutscene.phase === "player" ? world.introCutscene.playerLineHi : "अब कोई रहम नहीं — युद्ध शुरू!" : "",
-		introLineRo: world.introCutscene ? world.introCutscene.phase === "enemy" ? world.introCutscene.enemyLineRo : world.introCutscene.phase === "player" ? world.introCutscene.playerLineRo : "Ab koi reham nahi — YUDDH SHURU!" : ""
+		introActive: !!ic?.active,
+		introPhase: ic?.phase ?? "enemy",
+		introProgress: ic ? ic.phase === "enemy" ? .44 * Math.min(1, ic.phaseElapsed / Math.max(1, ic.enemyDur)) : ic.phase === "player" ? .44 + .44 * Math.min(1, ic.phaseElapsed / Math.max(1, ic.playerDur)) : .88 + .12 * Math.min(1, ic.phaseElapsed / 1.45) : 0,
+		introSpeaker: ic ? ic.phase === "enemy" ? ic.enemyLabel : ic.phase === "player" ? ic.playerLabel : "आमने-सामने की टक्कर · FACE-OFF" : "",
+		introLineHi: ic ? ic.phase === "enemy" ? ic.enemyLineHi : ic.phase === "player" ? ic.playerLineHi : "अब कोई रहम नहीं — युद्ध शुरू!" : "",
+		introLineRo: ic ? ic.phase === "enemy" ? ic.enemyLineRo : ic.phase === "player" ? ic.playerLineRo : "Ab koi reham nahi — YUDDH SHURU!" : ""
 	};
 }
 // src/components/UpgradeModal.tsx
@@ -30364,6 +31082,14 @@ var STAT_DEFS = [
 ];
 function ArrowIcon({ id }) {
 	const cfg = ARROW_CONFIGS[id];
+	if (isMeleeWeapon(id)) return /* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)(Swords, {
+		className: "w-4 h-4 shrink-0",
+		style: { color: cfg.accentColor }
+	}, void 0, false, {
+		fileName: _jsxFileName$2,
+		lineNumber: 80,
+		columnNumber: 12
+	}, this);
 	if (isGunWeapon(id)) return /* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)(Crosshair, {
 		className: "w-4 h-4 shrink-0",
 		style: { color: cfg.accentColor }
@@ -30481,6 +31207,36 @@ function WeaponArtwork({ id }) {
 				h("polygon", { points: "94,30 110,36 94,42", fill: acc, stroke: "#fef9c3", strokeWidth: 0.8 })
 			))
 		);
+	} else if (id === "sword") {
+		inner = h("g", { transform: "translate(10,10) rotate(-14 60 32)" },
+			h("rect", { x: 14, y: 31, width: 22, height: 6, rx: 2, fill: "#451a03", stroke: "#b45309", strokeWidth: 1 }),
+			h("circle", { cx: 12, cy: 34, r: 4.5, fill: "#fbbf24" }),
+			h("rect", { x: 35, y: 20, width: 6, height: 28, rx: 2, fill: "#94a3b8", stroke: "#cbd5e1", strokeWidth: 1 }),
+			h("polygon", { points: "41,28 112,28 126,34 112,40 41,40", fill: "#e2e8f0", stroke: "#ffffff", strokeWidth: 1.3 }),
+			h("line", { x1: 44, y1: 34, x2: 112, y2: 34, stroke: "#64748b", strokeWidth: 1.8 })
+		);
+	} else if (id === "shadow_katana") {
+		inner = h("g", { transform: "translate(8,10) rotate(-10 62 32)" },
+			h("rect", { x: 12, y: 31, width: 24, height: 5.5, rx: 1.5, fill: "#1e1b4b", stroke: acc, strokeWidth: 1.1 }),
+			h("ellipse", { cx: 38, cy: 33.5, rx: 3.5, ry: 10, fill: "#fbbf24" }),
+			h("path", { d: "M40,29 Q82,25 124,29 L114,37 Q80,34 40,36 Z", fill: "#312e81", stroke: "#e9d5ff", strokeWidth: 1.3 }),
+			h("path", { d: "M46,31 Q86,28 117,31", fill: "none", stroke: "#c084fc", strokeWidth: 1.6 })
+		);
+	} else if (id === "storm_trident") {
+		inner = h("g", { transform: "translate(6,10) rotate(-12 64 32)" },
+			h("rect", { x: 10, y: 31.5, width: 76, height: 5, rx: 2, fill: "#0369a1", stroke: "#7dd3fc", strokeWidth: 1 }),
+			h("path", { d: "M84,34 Q96,17 116,17 L103,26", fill: "none", stroke: "#7dd3fc", strokeWidth: 3.2, strokeLinecap: "round" }),
+			h("path", { d: "M84,34 Q96,51 116,51 L103,42", fill: "none", stroke: "#7dd3fc", strokeWidth: 3.2, strokeLinecap: "round" }),
+			h("polygon", { points: "84,29 124,34 84,39", fill: "#e0f2fe", stroke: "#38bdf8", strokeWidth: 1.2 }),
+			h("circle", { cx: 85, cy: 34, r: 4.2, fill: "#fef08a" })
+		);
+	} else if (id === "dragonblade") {
+		inner = h("g", { transform: "translate(6,9) rotate(-12 64 33)" },
+			h("rect", { x: 12, y: 30, width: 24, height: 7, rx: 2, fill: "#450a0a", stroke: "#f59e0b", strokeWidth: 1.2 }),
+			h("polygon", { points: "35,17 45,25 45,42 35,50 40,34", fill: "#f59e0b", stroke: "#fef3c7", strokeWidth: 1.1 }),
+			h("polygon", { points: "44,24 114,22 128,34 114,45 44,43", fill: "#991b1b", stroke: "#fde047", strokeWidth: 1.5 }),
+			h("line", { x1: 48, y1: 34, x2: 118, y2: 34, stroke: "#fbbf24", strokeWidth: 2.2 })
+		);
 	} else if (id === "laser") {
 		inner = h("g", { transform: "translate(8,8)" },
 			h("line", { x1: 10, y1: 34, x2: 120, y2: 34, stroke: "#facc15", strokeWidth: 12, opacity: 0.28, strokeLinecap: "round" }),
@@ -30535,9 +31291,9 @@ function WeaponArtwork({ id }) {
 		h("span", {
 			className: "absolute top-1.5 left-2 px-1.5 py-0.5 rounded bg-[#140b06] border border-[#6e421f] text-[10px] font-mono-nums font-bold text-white"
 		}, cfg.key),
-		isGunWeapon(id) && h("span", {
+		(isGunWeapon(id) || isMeleeWeapon(id)) && h("span", {
 			className: "absolute top-1.5 right-2 text-[9px] font-bold uppercase tracking-wider text-white"
-		}, "Firearm")
+		}, isMeleeWeapon(id) ? "Blade" : "Firearm")
 	);
 }
 
@@ -30621,7 +31377,7 @@ var UpgradeModal = ({ skulls, upgrades, onUpgradeStat, onUnlockArrow, onSelectOr
 	const h = import_react.createElement;
 	const [tab, setTab] = (0, import_react.useState)("arrow");
 	const [weaponFilter, setWeaponFilter] = (0, import_react.useState)("all");
-	const filteredWeapons = ARROW_ORDER.filter((id) => weaponFilter === "all" ? true : weaponFilter === "guns" ? isGunWeapon(id) : !isGunWeapon(id));
+	const filteredWeapons = ARROW_ORDER.filter((id) => weaponFilter === "all" ? true : weaponFilter === "guns" ? isGunWeapon(id) : weaponFilter === "blades" ? isMeleeWeapon(id) : !isGunWeapon(id) && !isMeleeWeapon(id));
 	const equippedHelmCfg = HELMET_CONFIGS[upgrades.equippedHelmet || "none"] || HELMET_CONFIGS.none;
 	const equippedChestCfg = CHEST_CONFIGS[upgrades.equippedChest || "none"] || CHEST_CONFIGS.none;
 	const equippedArmCfg = ARM_CONFIGS[upgrades.equippedArms || "none"] || ARM_CONFIGS.none;
@@ -30715,8 +31471,9 @@ var UpgradeModal = ({ skulls, upgrades, onUpgradeStat, onUnlockArrow, onSelectOr
 					h("div", { className: "flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#5c371c]" },
 						h("div", { className: "flex flex-wrap items-center gap-2" },
 							[
-								{ id: "all", label: "All Weapons (16)" },
-								{ id: "arrows", label: "Arrows (12)" },
+								{ id: "all", label: "All Weapons (20)" },
+								{ id: "arrows", label: "Bows & Arrows (12)" },
+								{ id: "blades", label: "Blades & Trident (4)" },
 								{ id: "guns", label: "Military Guns (4)" }
 							].map((flt) => h("button", {
 								key: flt.id,
@@ -30944,6 +31701,9 @@ var INITIAL_HUD = {
 	bossName: "",
 	bossHp: 0,
 	bossMaxHp: 0,
+	bossEnraged: false,
+	meleeCooldown: 0,
+	kiBlastCooldown: 0,
 	calloutText: "",
 	calloutTimer: 0,
 	activePerks: [],
@@ -30959,6 +31719,14 @@ var INITIAL_HUD = {
 };
 function ArrowHotbarIcon({ id, active }) {
 	const color = active ? "#111827" : ARROW_CONFIGS[id].accentColor;
+	if (isMeleeWeapon(id)) return /* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)(Swords, {
+		className: "w-3.5 h-3.5 shrink-0",
+		style: { color }
+	}, void 0, false, {
+		fileName: _jsxFileName$1,
+		lineNumber: 89,
+		columnNumber: 12
+	}, this);
 	if (isGunWeapon(id)) return /* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)(Crosshair, {
 		className: "w-3.5 h-3.5 shrink-0",
 		style: { color }
@@ -31225,7 +31993,7 @@ function LeaderboardModal({
 								"div",
 								{ className: "py-12 text-center space-y-2" },
 								h("p", { className: "text-sm font-semibold", style: { color: "#e5e5e5" } }, "No ranked archers on the board yet."),
-								h("p", { className: "text-xs", style: { color: "#a3a3a3" } }, "Sign in with Google and finish a Solo Survival run to claim Rank #1.")
+								h("p", { className: "text-xs", style: { color: "#a3a3a3" } }, "Sign in with Google and finish an Infinity Castle run to claim Rank #1.")
 							)
 							: h(
 								"div",
@@ -31263,7 +32031,7 @@ function LeaderboardModal({
 												h(
 													"div",
 													{ className: "flex items-center gap-2 min-w-0" },
-													h("span", { className: "font-bold text-sm text-white truncate" }, entry.displayName),
+													h("span", { className: "font-bold text-sm text-white truncate" }, entry.username ? `@${entry.username}` : entry.displayName),
 													isMe ? h("span", { className: "text-[10px] font-bold uppercase tracking-wider shrink-0", style: { color: "#fcd34d" } }, "YOU") : null
 												),
 												h(
@@ -31271,13 +32039,19 @@ function LeaderboardModal({
 													{ className: "text-[11px] font-mono-nums flex items-center gap-1.5 mt-0.5", style: { color: "#a3a3a3" } },
 													h("span", { style: { color: avCfg.accentColor } }, avCfg.name),
 													h("span", { style: { color: "#525252" }, "aria-hidden": "true" }, "·"),
-													h("span", null, `ID ${formatShortPlayerId(entry.uid)}`)
+													h("span", null, entry.username ? entry.displayName : `ID ${formatShortPlayerId(entry.uid)}`)
 												)
 											)
 										),
 										h(
 											"div",
 											{ className: "flex items-center gap-4 shrink-0 font-mono-nums text-right" },
+											h(
+												"div",
+												{ className: "hidden sm:block", style: { color: "#a3a3a3" } },
+												h("div", { className: "text-[10px] uppercase tracking-wider" }, "Heads"),
+												h("div", { className: "text-xs font-bold", style: { color: "#7dd3fc" } }, entry.pvpHeads || 0)
+											),
 											h(
 												"div",
 												{ className: "hidden sm:block", style: { color: "#a3a3a3" } },
@@ -31308,6 +32082,8 @@ function LeaderboardModal({
 function App() {
 	const [progress, setProgress] = (0, import_react.useState)(() => loadProgress());
 	const [mode, setMode] = (0, import_react.useState)("solo");
+	const [meleeTriggerTick, setMeleeTriggerTick] = (0, import_react.useState)(0);
+	const [kiBlastTriggerTick, setKiBlastTriggerTick] = (0, import_react.useState)(0);
 	const [gameState, setGameState] = (0, import_react.useState)("LOGIN");
 	const [aimStyle, setAimStyle] = (0, import_react.useState)("drag");
 	const [selectedArrow, setSelectedArrow] = (0, import_react.useState)("standard");
@@ -31397,6 +32173,31 @@ function App() {
 		}, 1600);
 		return () => window.clearTimeout(timerId);
 	}, [progress, fbBridge, authUser]);
+	(0, import_react.useEffect)(() => {
+		window.__AVENGERS_PVP__?.sync({
+			authUser,
+			progress,
+			muted,
+			cloudHydrated: Boolean(authUser && hydratedCloudUidRef.current === authUser.uid)
+		});
+	}, [authUser, progress, muted, cloudStatus]);
+	(0, import_react.useEffect)(() => {
+		const onPvpProgress = (e) => {
+			if (e?.detail) {
+				setProgress(e.detail);
+				saveProgress(e.detail);
+			}
+		};
+		const onPvpSignIn = () => {
+			setGameState("LOGIN");
+		};
+		window.addEventListener("avengers-pvp-progress-updated", onPvpProgress);
+		window.addEventListener("avengers-pvp-request-signin", onPvpSignIn);
+		return () => {
+			window.removeEventListener("avengers-pvp-progress-updated", onPvpProgress);
+			window.removeEventListener("avengers-pvp-request-signin", onPvpSignIn);
+		};
+	}, []);
 	const refreshLeaderboard = (0, import_react.useCallback)(() => {
 		if (!fbBridge) return;
 		setLeaderboardLoading(true);
@@ -31629,6 +32430,8 @@ function App() {
 		children: [
 			/* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)(GameCanvas, {
 				mode,
+				meleeTriggerTick,
+				kiBlastTriggerTick,
 				gameState,
 				aimStyle,
 				runId,
@@ -31667,7 +32470,7 @@ function App() {
 						children: [
 							/* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("span", {
 								className: "text-amber-400 font-bold",
-								children: ["Wave ", hud.wave]
+								children: ["Castle Wave ", hud.wave]
 							}, void 0, true, {
 								fileName: _jsxFileName$1,
 								lineNumber: 361,
@@ -31784,7 +32587,29 @@ function App() {
 				}, this), /* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("div", {
 					className: "pointer-events-auto flex items-center gap-2",
 					children: [
-						mode === "solo" && gameState === "PLAYING" && /* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("button", {
+						mode !== "duel" && gameState === "PLAYING" && (0, import_react.createElement)(
+							"button",
+							{
+								disabled: hud.meleeCooldown > 0,
+								onClick: () => setMeleeTriggerTick((t) => t + 1),
+								title: "Close-range 3-Hit Blade Combo & Arrow Parry [Click / J]",
+								className: `flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-extrabold font-mono-nums whitespace-nowrap shrink-0 transition-all ${hud.meleeCooldown > 0 ? "bg-[#14161b]/88 border-white/15 text-white/75 cursor-not-allowed" : "bg-purple-600 hover:bg-purple-500 border-purple-300 text-white shadow-lg cursor-pointer"}`
+							},
+							(0, import_react.createElement)(Swords, { className: "w-3.5 h-3.5 shrink-0" }),
+							(0, import_react.createElement)("span", null, hud.meleeCooldown > 0 ? `${hud.meleeCooldown.toFixed(1)}s` : "SWORD [J]")
+						),
+						mode !== "duel" && gameState === "PLAYING" && (0, import_react.createElement)(
+							"button",
+							{
+								disabled: hud.kiBlastCooldown > 0,
+								onClick: () => setKiBlastTriggerTick((t) => t + 1),
+								title: "Fire Dragon Ball Ki Blast [K / Right-Click]",
+								className: `flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-extrabold font-mono-nums whitespace-nowrap shrink-0 transition-all ${hud.kiBlastCooldown > 0 ? "bg-[#14161b]/88 border-white/15 text-white/75 cursor-not-allowed" : "bg-amber-600 hover:bg-amber-500 border-amber-300 text-white shadow-lg cursor-pointer"}`
+							},
+							(0, import_react.createElement)(Zap, { className: "w-3.5 h-3.5 shrink-0" }),
+							(0, import_react.createElement)("span", null, hud.kiBlastCooldown > 0 ? `${hud.kiBlastCooldown.toFixed(1)}s` : "KI BLAST [K]")
+						),
+						mode !== "duel" && gameState === "PLAYING" && /* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("button", {
 							disabled: hud.heroSpecialCooldown > 0,
 							onClick: () => setSpecialTriggerTick((t) => t + 1),
 							title: "Trigger Hero Signature Special Attack [R]",
@@ -31803,7 +32628,7 @@ function App() {
 							lineNumber: 389,
 							columnNumber: 17
 						}, this),
-						mode === "solo" && gameState === "PLAYING" && (hud.overdriveTimer > 0 ? /* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("div", {
+						mode !== "duel" && gameState === "PLAYING" && (hud.overdriveTimer > 0 ? /* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("div", {
 							className: "flex items-center gap-1.5 px-3 py-2 rounded-lg bg-gradient-to-r from-red-600/90 to-amber-500/90 border border-amber-300/60 text-white text-xs font-extrabold font-mono-nums whitespace-nowrap shrink-0 shadow-lg shadow-amber-500/20",
 							children: [/* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)(Flame, { className: "w-3.5 h-3.5 text-yellow-200 shrink-0" }, void 0, false, {
 								fileName: _jsxFileName$1,
@@ -31876,7 +32701,7 @@ function App() {
 							lineNumber: 404,
 							columnNumber: 17
 						}, this)),
-						mode === "solo" && /* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)(import_jsx_dev_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("div", {
+						mode !== "duel" && /* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)(import_jsx_dev_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("div", {
 							className: "flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#14161b]/88 backdrop-blur-md border border-white/10 text-amber-400 font-mono-nums text-xs font-bold whitespace-nowrap",
 							children: [/* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)(Skull, { className: "w-3.5 h-3.5" }, void 0, false, {
 								fileName: _jsxFileName$1,
@@ -31969,15 +32794,15 @@ function App() {
 				lineNumber: 354,
 				columnNumber: 9
 			}, this),
-			gameState === "PLAYING" && mode === "solo" && !hud.isReplaying && /* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("div", {
+			gameState === "PLAYING" && mode !== "duel" && !hud.isReplaying && /* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("div", {
 				className: "pointer-events-none fixed top-16 inset-x-0 z-10 flex flex-col items-center gap-2 px-4",
 				children: [hud.bossHp > 0 && hud.bossMaxHp > 0 && /* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("div", {
-					className: "w-full max-w-md bg-[#14161b]/90 border border-amber-500/40 rounded-lg px-3.5 py-2 shadow-xl",
+					className: `w-full max-w-md bg-[#14161b]/90 border rounded-lg px-3.5 py-2 shadow-xl ${hud.bossEnraged ? "border-red-500/75" : "border-amber-500/40"}`,
 					children: [/* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("div", {
 						className: "flex items-center justify-between text-[11px] font-bold tracking-wider mb-1",
 						children: [/* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("span", {
-							className: "text-amber-400 font-display text-sm",
-							children: hud.bossName
+							className: `font-display text-sm ${hud.bossEnraged ? "text-red-400" : "text-amber-400"}`,
+							children: hud.bossEnraged ? `${hud.bossName} · ENRAGED PHASE 2` : hud.bossName
 						}, void 0, false, {
 							fileName: _jsxFileName$1,
 							lineNumber: 472,
@@ -32001,7 +32826,7 @@ function App() {
 					}, this), /* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("div", {
 						className: "h-2 w-full rounded-sm bg-neutral-800 overflow-hidden",
 						children: /* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("div", {
-							className: "h-full bg-gradient-to-r from-red-600 to-amber-500 transition-all duration-100",
+							className: `h-full transition-all duration-100 ${hud.bossEnraged ? "bg-gradient-to-r from-rose-700 to-red-400" : "bg-gradient-to-r from-red-600 to-amber-500"}`,
 							style: { width: `${Math.max(0, Math.min(100, hud.bossHp / hud.bossMaxHp * 100))}%` }
 						}, void 0, false, {
 							fileName: _jsxFileName$1,
@@ -32087,7 +32912,7 @@ function App() {
 								}, this),
 								/* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("span", {
 									className: "hidden sm:inline text-xs font-mono-nums text-neutral-400",
-									children: mode === "duel" ? "2P LOCAL DUEL" : `WAVE ${hud.wave} · ${ARENA_THEME_LABELS[hud.arenaTheme]}`
+									children: mode === "duel" ? "2P LOCAL DUEL" : `CASTLE WAVE ${hud.wave} · ${ARENA_THEME_LABELS[hud.arenaTheme]}`
 								}, void 0, false, {
 									fileName: _jsxFileName$1,
 									lineNumber: 518,
@@ -32282,13 +33107,13 @@ function App() {
 				lineNumber: 608,
 				columnNumber: 9
 			}, this),
-			gameState === "PLAYING" && mode === "solo" && hud.waveBannerTimer > 0 && !hud.isReplaying && /* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("div", {
+			gameState === "PLAYING" && mode !== "duel" && hud.waveBannerTimer > 0 && !hud.isReplaying && /* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("div", {
 				className: "pointer-events-none fixed top-24 inset-x-0 z-10 flex justify-center",
 				children: /* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("div", {
 					className: "px-7 py-2.5 rounded-xl bg-[#14161b]/88 border border-amber-400/35 text-center shadow-xl",
 					children: [/* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("p", {
 						className: "font-display text-3xl font-extrabold tracking-wider text-amber-400",
-						children: ["WAVE ", hud.wave]
+						children: ["CASTLE WAVE ", hud.wave]
 					}, void 0, true, {
 						fileName: _jsxFileName$1,
 						lineNumber: 634,
@@ -32329,7 +33154,7 @@ function App() {
 									setSelectedArrow(arrId);
 								}
 							},
-							className: `flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition-all whitespace-nowrap shrink-0 ${!unlocked ? "opacity-30 text-neutral-500 cursor-not-allowed" : active ? "bg-amber-500 text-neutral-950 shadow-sm cursor-pointer" : isGunWeapon(arrId) ? "bg-white/6 text-amber-200 hover:bg-white/14 cursor-pointer" : hasStamina ? "text-neutral-200 hover:bg-white/10 cursor-pointer" : "text-neutral-500 hover:bg-white/5 cursor-pointer"}`,
+							className: `flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold transition-all whitespace-nowrap shrink-0 ${!unlocked ? "opacity-30 text-neutral-500 cursor-not-allowed" : active ? "bg-amber-500 text-neutral-950 shadow-sm cursor-pointer" : isMeleeWeapon(arrId) ? "bg-purple-500/18 text-purple-200 hover:bg-purple-500/30 cursor-pointer" : isGunWeapon(arrId) ? "bg-white/6 text-amber-200 hover:bg-white/14 cursor-pointer" : hasStamina ? "text-neutral-200 hover:bg-white/10 cursor-pointer" : "text-neutral-500 hover:bg-white/5 cursor-pointer"}`,
 							children: [
 								/* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("span", {
 									className: "font-mono-nums opacity-70",
@@ -32374,8 +33199,8 @@ function App() {
 					lineNumber: 685,
 					columnNumber: 13
 				}, this) : /* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("p", {
-					className: "text-[11px] text-neutral-400/80 hidden md:block",
-					children: "1–= Arrows · Z/X/C/V Military Guns · Q/E/Scroll Cycle · [R] Hero Special · [F] Overdrive at 100% Fury"
+					className: "text-[11px] text-neutral-400/85 hidden md:block",
+					children: "1–= Arrows · G/H/B/N Blades · Z/X/C/V Guns · [J] Sword · [K] Ki Blast · Q/E Cycle · [R] Skill · [F] Overdrive"
 				}, void 0, false, {
 					fileName: _jsxFileName$1,
 					lineNumber: 689,
@@ -32512,7 +33337,7 @@ function App() {
 								columnNumber: 19
 							}, this), /* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("p", {
 								className: "text-[11px] text-neutral-400 mt-1",
-								children: "12 Elemental Arrows & 4 Tactical Guns · 5 Heroes · Boss Waves & Instant Replays"
+								children: "Infinity Castle & 2P Duel · 20 Weapons (Bows, Blades & Guns) · 7 Heroes"
 							}, void 0, false, {
 								fileName: _jsxFileName$1,
 								lineNumber: 710,
@@ -32630,7 +33455,9 @@ function App() {
 									import_react.Fragment,
 									null,
 									(0, import_react.createElement)(CloudIcon, { className: "w-3.5 h-3.5", style: { color: cloudStatus === "synced" ? "#34d399" : "#fbbf24" } }),
-									(0, import_react.createElement)("span", { className: "font-bold text-white" }, authUser.displayName),
+									(0, import_react.createElement)("span", { className: "font-bold text-white" }, progress.username ? `@${progress.username}` : authUser.displayName),
+									(0, import_react.createElement)("span", { style: { color: "#525252" }, "aria-hidden": "true" }, "·"),
+									(0, import_react.createElement)("span", { style: { color: "#7dd3fc" } }, `${progress.pvpHeads || 0} PvP Heads`),
 									(0, import_react.createElement)("span", { style: { color: "#525252" }, "aria-hidden": "true" }, "·"),
 									(0, import_react.createElement)(
 										"button",
@@ -32785,7 +33612,7 @@ function App() {
 									lineNumber: 771,
 									columnNumber: 19
 								}, this), /* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("div", {
-									className: "grid grid-cols-5 gap-1.5",
+									className: "grid grid-cols-4 sm:grid-cols-7 gap-1.5",
 									children: AVATAR_ORDER.map((avId) => {
 										const av = AVATAR_CONFIGS[avId];
 										const unlocked = progress.upgrades.unlockedAvatars.includes(avId);
@@ -32851,91 +33678,80 @@ function App() {
 							children: [/* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("div", {
 								className: "space-y-4",
 								children: [
-									/* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("div", { children: [/* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("p", {
-										className: "text-[11px] uppercase tracking-wider font-semibold text-neutral-400 mb-2",
-										children: "Battle Mode"
-									}, void 0, false, {
-										fileName: _jsxFileName$1,
-										lineNumber: 821,
-										columnNumber: 21
-									}, this), /* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("div", {
-										className: "grid grid-cols-2 gap-3",
-										children: [/* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("button", {
-											onClick: () => {
-												soundFX.playUiClick();
-												setMode("solo");
-											},
-											className: `flex items-center gap-3 p-3.5 rounded-xl border text-left transition-colors cursor-pointer ${mode === "solo" ? "bg-amber-500/18 border-amber-400 text-white" : "bg-[#1e2129] border-white/8 text-neutral-300 hover:bg-[#272b36]"}`,
-											children: [/* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)(Swords, { className: "w-5 h-5 text-amber-400 shrink-0" }, void 0, false, {
-												fileName: _jsxFileName$1,
-												lineNumber: 836,
-												columnNumber: 25
-											}, this), /* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("div", { children: [/* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("div", {
-												className: "text-sm font-bold whitespace-nowrap",
-												children: "Solo Survival"
-											}, void 0, false, {
-												fileName: _jsxFileName$1,
-												lineNumber: 838,
-												columnNumber: 27
-											}, this), /* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("div", {
-												className: "text-xs text-neutral-400",
-												children: "Boss waves & perk drafts"
-											}, void 0, false, {
-												fileName: _jsxFileName$1,
-												lineNumber: 839,
-												columnNumber: 27
-											}, this)] }, void 0, true, {
-												fileName: _jsxFileName$1,
-												lineNumber: 837,
-												columnNumber: 25
-											}, this)]
-										}, void 0, true, {
-											fileName: _jsxFileName$1,
-											lineNumber: 825,
-											columnNumber: 23
-										}, this), /* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("button", {
-											onClick: () => {
-												soundFX.playUiClick();
-												setMode("duel");
-											},
-											className: `flex items-center gap-3 p-3.5 rounded-xl border text-left transition-colors cursor-pointer ${mode === "duel" ? "bg-amber-500/18 border-amber-400 text-white" : "bg-[#1e2129] border-white/8 text-neutral-300 hover:bg-[#272b36]"}`,
-											children: [/* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)(Users, { className: "w-5 h-5 text-sky-400 shrink-0" }, void 0, false, {
-												fileName: _jsxFileName$1,
-												lineNumber: 856,
-												columnNumber: 25
-											}, this), /* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("div", { children: [/* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("div", {
-												className: "text-sm font-bold whitespace-nowrap",
-												children: "2P Local Duel"
-											}, void 0, false, {
-												fileName: _jsxFileName$1,
-												lineNumber: 858,
-												columnNumber: 27
-											}, this), /* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("div", {
-												className: "text-xs text-neutral-400",
-												children: "Mouse vs Keyboard PvP"
-											}, void 0, false, {
-												fileName: _jsxFileName$1,
-												lineNumber: 859,
-												columnNumber: 27
-											}, this)] }, void 0, true, {
-												fileName: _jsxFileName$1,
-												lineNumber: 857,
-												columnNumber: 25
-											}, this)]
-										}, void 0, true, {
-											fileName: _jsxFileName$1,
-											lineNumber: 845,
-											columnNumber: 23
-										}, this)]
-									}, void 0, true, {
-										fileName: _jsxFileName$1,
-										lineNumber: 824,
-										columnNumber: 21
-									}, this)] }, void 0, true, {
-										fileName: _jsxFileName$1,
-										lineNumber: 820,
-										columnNumber: 19
-									}, this),
+									(0, import_react.createElement)(
+										"div",
+										{ className: "space-y-3" },
+										(0, import_react.createElement)(
+											"div",
+											null,
+											(0, import_react.createElement)("p", { className: "text-[11px] uppercase tracking-wider font-semibold text-amber-400 mb-1.5" }, "Single Player"),
+											(0, import_react.createElement)(
+												"div",
+												{ className: "grid grid-cols-1 gap-2.5" },
+												(0, import_react.createElement)(
+													"button",
+													{
+														onClick: () => {
+															soundFX.playUiClick();
+															setMode("solo");
+														},
+														className: `flex items-center gap-3 p-3.5 rounded-xl border text-left transition-colors cursor-pointer ${mode === "solo" ? "bg-amber-500/20 border-amber-400 text-white" : "bg-[#1e2129] border-white/10 text-neutral-200 hover:bg-[#272b36]"}`
+													},
+													(0, import_react.createElement)(Swords, { className: "w-5 h-5 text-orange-400 shrink-0" }),
+													(0, import_react.createElement)(
+														"div",
+														{ className: "min-w-0" },
+														(0, import_react.createElement)("div", { className: "text-sm font-bold whitespace-nowrap" }, "Infinity Castle"),
+														(0, import_react.createElement)("div", { className: "text-[11px] text-neutral-400" }, "Endless waves, perks & global ranks")
+													)
+												)
+											)
+										),
+										(0, import_react.createElement)(
+											"div",
+											null,
+											(0, import_react.createElement)("p", { className: "text-[11px] uppercase tracking-wider font-semibold text-sky-400 mb-1.5" }, "Multiplayer"),
+											(0, import_react.createElement)(
+												"div",
+												{ className: "grid grid-cols-1 sm:grid-cols-2 gap-2.5" },
+												(0, import_react.createElement)(
+													"button",
+													{
+														onClick: () => {
+															soundFX.playUiClick();
+															setMode("duel");
+														},
+														className: `flex items-center gap-3 p-3.5 rounded-xl border text-left transition-colors cursor-pointer ${mode === "duel" ? "bg-sky-500/20 border-sky-400 text-white" : "bg-[#1e2129] border-white/10 text-neutral-200 hover:bg-[#272b36]"}`
+													},
+													(0, import_react.createElement)(Users, { className: "w-5 h-5 text-sky-400 shrink-0" }),
+													(0, import_react.createElement)(
+														"div",
+														{ className: "min-w-0" },
+														(0, import_react.createElement)("div", { className: "text-sm font-bold whitespace-nowrap" }, "2P Local Duel"),
+														(0, import_react.createElement)("div", { className: "text-[11px] text-neutral-400" }, "Mouse vs Keyboard PvP")
+													)
+												),
+												(0, import_react.createElement)(
+													"button",
+													{
+														onClick: () => {
+															soundFX.playUiClick();
+															window.__AVENGERS_PVP__?.sync({ authUser, progress, muted });
+															window.__AVENGERS_PVP__?.openLobby();
+														},
+														className: "flex items-center gap-3 p-3.5 rounded-xl border text-left transition-colors cursor-pointer bg-sky-500/15 hover:bg-sky-500/25 border-sky-400/60 text-white"
+													},
+													(0, import_react.createElement)(GlobeIcon, { className: "w-5 h-5 text-sky-400 shrink-0" }),
+													(0, import_react.createElement)(
+														"div",
+														{ className: "min-w-0" },
+														(0, import_react.createElement)("div", { className: "text-sm font-bold whitespace-nowrap" }, "Online PvP · Avengers"),
+														(0, import_react.createElement)("div", { className: "text-[11px] text-sky-200/80" }, "Invite friend or Random match")
+													)
+												)
+											)
+										)
+									),
 									/* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("div", {
 										className: "grid grid-cols-1 sm:grid-cols-2 gap-3",
 										children: [/* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("button", {
@@ -33041,7 +33857,7 @@ function App() {
 											className: "flex items-center justify-between mb-1.5",
 											children: [/* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("span", {
 												className: "text-xs font-bold text-white",
-												children: "16 Weapons · Bows & Military Firearms"
+												children: "20 Weapons · Bows, Blades & Guns"
 											}, void 0, false, {
 												fileName: _jsxFileName$1,
 												lineNumber: 914,
@@ -33110,7 +33926,7 @@ function App() {
 								children: [/* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("button", {
 									onClick: () => handleStartGame(mode),
 									className: "flex-1 py-3.5 px-6 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-display text-2xl font-extrabold tracking-wide transition-colors cursor-pointer shadow-lg shadow-amber-500/20 whitespace-nowrap",
-									children: "ENTER ARENA"
+									children: mode === "duel" ? "START 2P DUEL" : "ENTER INFINITY CASTLE"
 								}, void 0, false, {
 									fileName: _jsxFileName$1,
 									lineNumber: 944,
@@ -33292,7 +34108,7 @@ function App() {
 								lineNumber: 1021,
 								columnNumber: 15
 							}, this),
-							mode === "solo" && /* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("button", {
+							mode !== "duel" && /* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("button", {
 								onClick: handleOpenShop,
 								className: "w-full py-2.5 px-4 rounded-xl bg-[#2f323b] hover:bg-[#3a3e49] text-white font-semibold text-sm border border-white/10 transition-colors cursor-pointer",
 								children: [
@@ -33521,7 +34337,7 @@ function App() {
 								lineNumber: 1118,
 								columnNumber: 15
 							}, this),
-							mode === "solo" && /* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("button", {
+							mode !== "duel" && /* @__PURE__ */ (0, import_jsx_dev_runtime.jsxDEV)("button", {
 								onClick: () => {
 									setReturnStateAfterShop("GAME_OVER");
 									setGameState("UPGRADE_SHOP");

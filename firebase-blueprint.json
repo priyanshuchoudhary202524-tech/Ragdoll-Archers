@@ -2,7 +2,7 @@
   "entities": {
     "PlayerProfile": {
       "title": "PlayerProfile",
-      "description": "Authenticated player cloud save keyed by Firebase Auth UID, storing progression, currency, and loadout upgrades.",
+      "description": "Authenticated player cloud save keyed by Firebase Auth UID, storing progression, currency, PvP heads, unique username, and loadout upgrades.",
       "type": "object",
       "properties": {
         "uid": {
@@ -16,6 +16,12 @@
           "minLength": 1,
           "maxLength": 48,
           "description": "Sanitized player display name."
+        },
+        "username": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 20,
+          "description": "Unique lowercase PvP handle (3-20 chars [a-z0-9_], or empty before claimed)."
         },
         "skulls": {
           "type": "integer",
@@ -40,6 +46,24 @@
           "minimum": 0,
           "maximum": 99999999,
           "description": "Cumulative solo enemies defeated."
+        },
+        "pvpHeads": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 999999,
+          "description": "Player heads earned from Online PvP victories."
+        },
+        "pvpWins": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 999999,
+          "description": "Total Online PvP match wins."
+        },
+        "pvpMatches": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 999999,
+          "description": "Total Online PvP matches completed."
         },
         "upgrades": {
           "type": "object",
@@ -106,10 +130,14 @@
       "required": [
         "uid",
         "displayName",
+        "username",
         "skulls",
         "highScore",
         "bestWave",
         "totalKills",
+        "pvpHeads",
+        "pvpWins",
+        "pvpMatches",
         "upgrades",
         "createdAt",
         "updatedAt"
@@ -117,51 +145,74 @@
     },
     "LeaderboardEntry": {
       "title": "LeaderboardEntry",
-      "description": "Public non-PII leaderboard summary per registered player, used for Top 25 rankings and global player count.",
+      "description": "Public non-PII leaderboard summary per registered player, used for Top 25 rankings, PvP heads tally, and global player count.",
       "type": "object",
       "properties": {
-        "uid": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128
-        },
-        "displayName": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 48
-        },
-        "selectedAvatar": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 32
-        },
-        "highScore": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 999999999
-        },
-        "bestWave": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 9999
-        },
-        "totalKills": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 99999999
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 48 },
+        "username": { "type": "string", "minLength": 0, "maxLength": 20 },
+        "selectedAvatar": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "highScore": { "type": "integer", "minimum": 0, "maximum": 999999999 },
+        "bestWave": { "type": "integer", "minimum": 1, "maximum": 9999 },
+        "totalKills": { "type": "integer", "minimum": 0, "maximum": 99999999 },
+        "pvpHeads": { "type": "integer", "minimum": 0, "maximum": 999999 },
+        "pvpWins": { "type": "integer", "minimum": 0, "maximum": 999999 },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
         "uid",
         "displayName",
+        "username",
         "selectedAvatar",
         "highScore",
         "bestWave",
         "totalKills",
+        "pvpHeads",
+        "pvpWins",
+        "updatedAt"
+      ]
+    },
+    "UsernameLookup": {
+      "title": "UsernameLookup",
+      "description": "Unique lowercase username reservation mapping to a player UID and non-PII battle card for PvP invites.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "username": { "type": "string", "minLength": 3, "maxLength": 20 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 48 },
+        "selectedAvatar": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "pvpHeads": { "type": "integer", "minimum": 0, "maximum": 999999 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "displayName", "selectedAvatar", "pvpHeads", "updatedAt"]
+    },
+    "PvpInvite": {
+      "title": "PvpInvite",
+      "description": "Online PvP direct challenge invite sent from one authenticated player to another by username.",
+      "type": "object",
+      "properties": {
+        "fromUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "fromUsername": { "type": "string", "minLength": 3, "maxLength": 20 },
+        "toUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "toUsername": { "type": "string", "minLength": 3, "maxLength": 20 },
+        "roomId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "heroId": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "accepted", "declined", "cancelled"]
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "fromUid",
+        "fromUsername",
+        "toUid",
+        "toUsername",
+        "roomId",
+        "heroId",
+        "status",
+        "createdAt",
         "updatedAt"
       ]
     }
@@ -177,6 +228,14 @@
     "/leaderboard/{playerId}": {
       "schema": { "$ref": "#/entities/LeaderboardEntry" },
       "description": "Public leaderboard ranking and registered player count entry keyed by Firebase Auth UID (zero PII)."
+    },
+    "/usernames/{username}": {
+      "schema": { "$ref": "#/entities/UsernameLookup" },
+      "description": "Unique username reservation index for PvP invite lookup."
+    },
+    "/pvpInvites/{inviteId}": {
+      "schema": { "$ref": "#/entities/PvpInvite" },
+      "description": "Direct PvP duel invites scoped to sender and recipient."
     }
   }
 }

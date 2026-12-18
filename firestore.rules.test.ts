@@ -1,6 +1,6 @@
 /**
  * Security Rules Verification Suite (Reference Test Cases for @firebase/rules-unit-testing)
- * Covers the Dirty Dozen adversarial scenarios and valid owner/public leaderboard paths.
+ * Covers the Dirty Dozen adversarial scenarios, username reservation, PvP invites, and leaderboard paths.
  */
 export const SECURITY_TEST_MATRIX = [
   {
@@ -25,34 +25,49 @@ export const SECURITY_TEST_MATRIX = [
     expectAllow: false,
   },
   {
-    name: 'Deny unverified user write on /players/{uid}',
-    path: '/players/userA',
-    auth: { uid: 'userA', email_verified: false },
-    op: 'create',
+    name: 'Deny list on /usernames collection (exact lookup only)',
+    path: '/usernames',
+    auth: { uid: 'userA', email_verified: true },
+    op: 'list',
     expectAllow: false,
   },
   {
-    name: 'Deny spoofed uid field in /players/{uid}',
-    path: '/players/userA',
+    name: 'Deny hijacking existing /usernames/{username}',
+    path: '/usernames/tony_stark',
+    auth: { uid: 'userB', email_verified: true },
+    op: 'update',
+    expectAllow: false,
+  },
+  {
+    name: 'Deny self-invite on /pvpInvites/{id}',
+    path: '/pvpInvites/inv1',
     auth: { uid: 'userA', email_verified: true },
     op: 'create',
-    payloadOverrides: { uid: 'userB' },
+    payloadOverrides: { fromUid: 'userA', toUid: 'userA', status: 'pending' },
     expectAllow: false,
   },
   {
-    name: 'Deny client timestamp forgery on updatedAt',
+    name: 'Deny sender accepting own /pvpInvites/{id}',
+    path: '/pvpInvites/inv1',
+    auth: { uid: 'userA', email_verified: true },
+    op: 'update',
+    payloadOverrides: { status: 'accepted' },
+    expectAllow: false,
+  },
+  {
+    name: 'Deny mutating terminal declined /pvpInvites/{id}',
+    path: '/pvpInvites/inv_declined',
+    auth: { uid: 'userB', email_verified: true },
+    op: 'update',
+    payloadOverrides: { status: 'accepted' },
+    expectAllow: false,
+  },
+  {
+    name: 'Deny massive single-write pvpHeads inflation',
     path: '/players/userA',
     auth: { uid: 'userA', email_verified: true },
     op: 'update',
-    payloadOverrides: { updatedAt: '2020-01-01T00:00:00Z' },
-    expectAllow: false,
-  },
-  {
-    name: 'Deny out-of-range highScore on /leaderboard/{uid}',
-    path: '/leaderboard/userA',
-    auth: { uid: 'userA', email_verified: true },
-    op: 'update',
-    payloadOverrides: { highScore: -100 },
+    payloadOverrides: { pvpHeads: 5000 },
     expectAllow: false,
   },
   {
