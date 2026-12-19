@@ -12,6 +12,10 @@ import {
   PVP_ROUND_SAWS,
   PVP_ROUND_SPIKES,
   PVP_TOTAL_ROUNDS,
+  PVP_WEAPON_SELECT_SEC,
+  TIER_WEAPON_POOL,
+  getDefaultLoadout,
+  getWeaponById,
   tierForRound,
   type ArenaPlatform,
   type AvengerHeroId,
@@ -40,7 +44,13 @@ export interface SimFighter extends PvpFighterNet {
   recoil: number;
   lastHitDir: number;
   activeGunStyle: GunStyle;
+  tertiaryCd: number;
+  selectedWeaponIds: string[];
+  weaponsConfirmed: boolean;
+  activeSlot: 0 | 1 | 2;
   hazardCooldown: number;
+  fireBufferTimer?: number;
+  secBufferTimer?: number;
   input: PvpInputState;
 }
 
@@ -94,12 +104,15 @@ export function defaultInput(facing: 1 | -1): PvpInputState {
     firePrimary: false,
     fireSecondary: false,
     special: false,
+    activeSlot: 0,
     seq: 0,
   };
 }
 
 export function sanitizeInput(raw: Partial<PvpInputState> | null | undefined, fighter: SimFighter): PvpInputState {
   if (!raw || typeof raw !== 'object') return fighter.input;
+  const rawSlot = raw.activeSlot;
+  const activeSlot: 0 | 1 | 2 = rawSlot === 1 ? 1 : rawSlot === 2 ? 2 : 0;
   return {
     left: Boolean(raw.left),
     right: Boolean(raw.right),
@@ -110,6 +123,7 @@ export function sanitizeInput(raw: Partial<PvpInputState> | null | undefined, fi
     firePrimary: Boolean(raw.firePrimary),
     fireSecondary: Boolean(raw.fireSecondary),
     special: Boolean(raw.special),
+    activeSlot,
     seq: typeof raw.seq === 'number' && Number.isFinite(raw.seq) ? raw.seq : 0,
   };
 }
@@ -119,12 +133,15 @@ export function createSimFighter(
   username: string,
   heroId: AvengerHeroId,
   slotIndex: 0 | 1,
-  preserveScore?: { roundWins: number; damageDealt: number }
+  preserveScore?: { roundWins: number; damageDealt: number },
+  tier: WeaponTier = 1
 ): SimFighter {
   const hero = AVENGER_HEROES[heroId];
   const x = slotIndex === 0 ? 240 : PVP_ARENA_WIDTH - 240;
   const y = FLOOR_Y;
   const facing: 1 | -1 = slotIndex === 0 ? 1 : -1;
+  const defaultIds = getDefaultLoadout(tier);
+  const firstWeapon = getWeaponById(defaultIds[0], tier);
   return {
     uid,
     username,
@@ -145,6 +162,7 @@ export function createSimFighter(
     specialCd: 0,
     primaryCd: 0,
     secondaryCd: 0,
+    tertiaryCd: 0,
     invulnTimer: 0,
     roundWins: preserveScore?.roundWins ?? 0,
     damageDealt: preserveScore?.damageDealt ?? 0,
@@ -157,10 +175,69 @@ export function createSimFighter(
     hitStun: 0,
     recoil: 0,
     lastHitDir: 1,
-    activeGunStyle: hero.weapons[1][0].gunStyle,
+    activeGunStyle: firstWeapon.gunStyle,
+    selectedWeaponIds: [...defaultIds],
+    weaponsConfirmed: false,
+    activeSlot: 0,
     hazardCooldown: 0,
+    fireBufferTimer: 0,
+    secBufferTimer: 0,
     input: defaultInput(facing),
   };
+}
+
+export function applyWeaponSelection(
+  room: SimRoom,
+  fighter: SimFighter,
+  weaponIds: unknown,
+  confirm = false
+): void {
+  if (room.phase !== 'WEAPON_SELECT') return;
+  const allowedIds = new Set(TIER_WEAPON_POOL[room.tier].map((w) => w.id));
+  const picked: string[] = [];
+  if (Array.isArray(weaponIds)) {
+    for (const raw of weaponIds) {
+      if (typeof raw === 'string' && allowedIds.has(raw) && !picked.includes(raw)) {
+        picked.push(raw);
+        if (picked.length >= 3) break;
+      }
+    }
+  }
+  if (confirm) {
+    for (const defId of getDefaultLoadout(room.tier)) {
+      if (picked.length >= 3) break;
+      if (!picked.includes(defId)) picked.push(defId);
+    }
+    for (const w of TIER_WEAPON_POOL[room.tier]) {
+      if (picked.length >= 3) break;
+      if (!picked.includes(w.id)) picked.push(w.id);
+    }
+    fighter.weaponsConfirmed = true;
+  } else {
+    fighter.weaponsConfirmed = false;
+  }
+  if (picked.length > 0) {
+    fighter.selectedWeaponIds = picked;
+    fighter.activeSlot = 0;
+    fighter.activeGunStyle = getWeaponById(picked[0], room.tier).gunStyle;
+  }
+}
+
+function finalizeFighterLoadout(fighter: SimFighter, tier: WeaponTier): void {
+  const allowedIds = new Set(TIER_WEAPON_POOL[tier].map((w) => w.id));
+  const next: string[] = [];
+  for (const id of fighter.selectedWeaponIds) {
+    if (allowedIds.has(id) && !next.includes(id)) next.push(id);
+    if (next.length >= 3) break;
+  }
+  for (const defId of getDefaultLoadout(tier)) {
+    if (next.length >= 3) break;
+    if (!next.includes(defId)) next.push(defId);
+  }
+  fighter.selectedWeaponIds = next;
+  fighter.weaponsConfirmed = true;
+  fighter.activeSlot = 0;
+  fighter.activeGunStyle = getWeaponById(next[0], tier).gunStyle;
 }
 
 export function createRoundBarrels(): PvpBarrelNet[] {
@@ -175,18 +252,19 @@ export function createSimRoom(
   host: { uid: string; username: string; heroId: AvengerHeroId },
   guest: { uid: string; username: string; heroId: AvengerHeroId }
 ): SimRoom {
+  const tier = tierForRound(1);
   return {
     id,
-    phase: 'COUNTDOWN',
+    phase: 'WEAPON_SELECT',
     round: 1,
-    tier: tierForRound(1),
-    phaseTimer: 2.4,
+    tier,
+    phaseTimer: PVP_WEAPON_SELECT_SEC,
     roundWinnerUid: null,
     matchWinnerUid: null,
     winReason: null,
     fighters: [
-      createSimFighter(host.uid, host.username, host.heroId, 0),
-      createSimFighter(guest.uid, guest.username, guest.heroId, 1),
+      createSimFighter(host.uid, host.username, host.heroId, 0, undefined, tier),
+      createSimFighter(guest.uid, guest.username, guest.heroId, 1, undefined, tier),
     ],
     projectiles: [],
     pickups: [{ id: 9001, x: 774, y: FLOOR_Y - 166, kind: 'arc_core' }],
@@ -471,15 +549,28 @@ function spawnWeaponProjectiles(
   weapon: AvengerWeaponDef
 ): void {
   const angle = shooter.aimAngle;
-  const muzzleX = shooter.x + Math.cos(angle) * 62;
-  const muzzleY = shooter.y - 76 + Math.sin(angle) * 44;
+  const originX = shooter.x;
+  const originY = shooter.y - 76;
+  let muzzleX = clamp(originX + Math.cos(angle) * 58, ARENA_LEFT + 10, ARENA_RIGHT - 10);
+  let muzzleY = clamp(originY + Math.sin(angle) * 44, 24, FLOOR_Y - 12);
+
+  // Pull muzzle back if a solid crate or wall sits between shoulder and barrel tip
+  for (const plat of PVP_PLATFORMS) {
+    if (plat.oneWay) continue;
+    const hit = intersectSegmentAABB(originX, originY, muzzleX, muzzleY, plat, 2);
+    if (hit && hit.t > 0.01 && hit.t < 1) {
+      muzzleX = originX + (muzzleX - originX) * Math.max(0.05, hit.t - 0.12);
+      muzzleY = originY + (muzzleY - originY) * Math.max(0.05, hit.t - 0.12);
+    }
+  }
   shooter.activeGunStyle = weapon.gunStyle;
 
   // Physical recoil impulse on heavy weapons
   const recoilKick =
     weapon.behavior === 'unibeam' ? 220 :
     weapon.behavior === 'rocket' ? 155 :
-    weapon.behavior === 'homing_missile' ? 96 : 46;
+    weapon.behavior === 'homing_missile' || weapon.behavior === 'pixel_drone' ? 96 :
+    weapon.behavior === 'frost_orb' ? 110 : 46;
   shooter.vx = clamp(shooter.vx - Math.cos(angle) * recoilKick, -900, 900);
   shooter.vy = clamp(shooter.vy - Math.sin(angle) * recoilKick * 0.35, -750, 750);
   shooter.recoil = 1.0;
@@ -728,6 +819,7 @@ function stepFighter(room: SimRoom, f: SimFighter, enemy: SimFighter, dt: number
 
   f.primaryCd = Math.max(0, f.primaryCd - dt);
   f.secondaryCd = Math.max(0, f.secondaryCd - dt);
+  f.tertiaryCd = Math.max(0, f.tertiaryCd - dt);
   f.specialCd = Math.max(0, f.specialCd - dt);
   f.invulnTimer = Math.max(0, f.invulnTimer - dt);
   f.dropThroughTimer = Math.max(0, f.dropThroughTimer - dt);
@@ -941,15 +1033,50 @@ function stepFighter(room: SimRoom, f: SimFighter, enemy: SimFighter, dt: number
   }
   f.prevSpecial = inp.special;
 
-  const [w1, w2] = hero.weapons[room.tier];
-  if (inp.firePrimary && f.primaryCd <= 0 && f.energy >= w1.energyCost) {
-    f.energy -= w1.energyCost;
-    f.primaryCd = w1.cooldownSec;
-    spawnWeaponProjectiles(room, f, enemy, w1);
-  } else if (inp.fireSecondary && f.secondaryCd <= 0 && f.energy >= w2.energyCost) {
-    f.energy -= w2.energyCost;
-    f.secondaryCd = w2.cooldownSec;
-    spawnWeaponProjectiles(room, f, enemy, w2);
+  const reqSlot: 0 | 1 | 2 = inp.activeSlot === 1 ? 1 : inp.activeSlot === 2 ? 2 : 0;
+  if (f.activeSlot !== reqSlot) {
+    f.activeSlot = reqSlot;
+    const swId = f.selectedWeaponIds[reqSlot] ?? getDefaultLoadout(room.tier)[reqSlot];
+    f.activeGunStyle = getWeaponById(swId, room.tier).gunStyle;
+  }
+
+  const getSlotCd = (slot: 0 | 1 | 2): number =>
+    slot === 0 ? f.primaryCd : slot === 1 ? f.secondaryCd : f.tertiaryCd;
+  const setSlotCd = (slot: 0 | 1 | 2, val: number): void => {
+    if (slot === 0) f.primaryCd = val;
+    else if (slot === 1) f.secondaryCd = val;
+    else f.tertiaryCd = val;
+  };
+
+  // Input buffering guarantees even rapid taps or firing right as cooldown finishes ALWAYS shoot!
+  f.fireBufferTimer = inp.firePrimary ? 0.14 : Math.max(0, (f.fireBufferTimer ?? 0) - dt);
+  f.secBufferTimer = inp.fireSecondary ? 0.14 : Math.max(0, (f.secBufferTimer ?? 0) - dt);
+
+  const wantsPrimary = inp.firePrimary || (f.fireBufferTimer ?? 0) > 0;
+  const wantsSecondary = inp.fireSecondary || (f.secBufferTimer ?? 0) > 0;
+
+  if (wantsPrimary) {
+    const slot = f.activeSlot;
+    const wid = f.selectedWeaponIds[slot] ?? getDefaultLoadout(room.tier)[slot];
+    const w = getWeaponById(wid, room.tier);
+    const affordable = f.energy >= w.energyCost || f.energy >= Math.min(w.energyCost, 4);
+    if (getSlotCd(slot) <= 0 && affordable) {
+      f.energy = Math.max(0, f.energy - w.energyCost);
+      setSlotCd(slot, w.cooldownSec);
+      f.fireBufferTimer = 0;
+      spawnWeaponProjectiles(room, f, enemy, w);
+    }
+  } else if (wantsSecondary) {
+    const slot = ((f.activeSlot + 1) % 3) as 0 | 1 | 2;
+    const wid = f.selectedWeaponIds[slot] ?? getDefaultLoadout(room.tier)[slot];
+    const w = getWeaponById(wid, room.tier);
+    const affordable = f.energy >= w.energyCost || f.energy >= Math.min(w.energyCost, 4);
+    if (getSlotCd(slot) <= 0 && affordable) {
+      f.energy = Math.max(0, f.energy - w.energyCost);
+      setSlotCd(slot, w.cooldownSec);
+      f.secBufferTimer = 0;
+      spawnWeaponProjectiles(room, f, enemy, w);
+    }
   }
 }
 
@@ -1013,13 +1140,14 @@ function stepProjectiles(room: SimRoom, f0: SimFighter, f1: SimFighter, dt: numb
         p.vx = Math.cos(nextAng) * spd;
         p.vy = Math.sin(nextAng) * spd;
       }
-    } else if (p.homingTurnRate > 0 && enemy.alive && p.age > 0.08) {
+    } else if ((p.homingTurnRate > 0 || p.behavior === 'pixel_drone') && enemy.alive && p.age > 0.08) {
+      const turnRate = p.homingTurnRate > 0 ? p.homingTurnRate : 5.2;
       const desired = Math.atan2(enemy.y - 48 - p.y, enemy.x - p.x);
       const cur = Math.atan2(p.vy, p.vx);
       let diff = desired - cur;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
-      const nextAng = cur + clamp(diff, -p.homingTurnRate * dt, p.homingTurnRate * dt);
+      const nextAng = cur + clamp(diff, -turnRate * dt, turnRate * dt);
       const spd = Math.hypot(p.vx, p.vy);
       p.vx = Math.cos(nextAng) * spd;
       p.vy = Math.sin(nextAng) * spd;
@@ -1189,14 +1317,22 @@ export function resetSimFightersForRound(room: SimRoom): void {
   const f0 = room.fighters[0];
   const f1 = room.fighters[1];
   if (!f1) return;
-  room.fighters[0] = createSimFighter(f0.uid, f0.username, f0.heroId, 0, {
-    roundWins: f0.roundWins,
-    damageDealt: f0.damageDealt,
-  });
-  room.fighters[1] = createSimFighter(f1.uid, f1.username, f1.heroId, 1, {
-    roundWins: f1.roundWins,
-    damageDealt: f1.damageDealt,
-  });
+  room.fighters[0] = createSimFighter(
+    f0.uid,
+    f0.username,
+    f0.heroId,
+    0,
+    { roundWins: f0.roundWins, damageDealt: f0.damageDealt },
+    room.tier
+  );
+  room.fighters[1] = createSimFighter(
+    f1.uid,
+    f1.username,
+    f1.heroId,
+    1,
+    { roundWins: f1.roundWins, damageDealt: f1.damageDealt },
+    room.tier
+  );
   room.projectiles = [];
   room.pickups = [{ id: room.nextEntityId++, x: 774, y: FLOOR_Y - 166, kind: 'arc_core' }];
   room.barrels = createRoundBarrels();
@@ -1209,6 +1345,17 @@ export function stepSimRoom(room: SimRoom, dt: number): { matchEnded: boolean } 
   const a = room.fighters[0];
   const b = room.fighters[1];
   if (!b) return { matchEnded: false };
+
+  if (room.phase === 'WEAPON_SELECT') {
+    room.phaseTimer -= dt;
+    if ((a.weaponsConfirmed && b.weaponsConfirmed) || room.phaseTimer <= 0) {
+      finalizeFighterLoadout(a, room.tier);
+      finalizeFighterLoadout(b, room.tier);
+      room.phase = 'COUNTDOWN';
+      room.phaseTimer = 1.8;
+    }
+    return { matchEnded: false };
+  }
 
   if (room.phase === 'COUNTDOWN') {
     room.phaseTimer -= dt;
@@ -1291,8 +1438,8 @@ export function stepSimRoom(room: SimRoom, dt: number): { matchEnded: boolean } 
       room.round += 1;
       room.tier = tierForRound(room.round);
       resetSimFightersForRound(room);
-      room.phase = 'COUNTDOWN';
-      room.phaseTimer = 2.4;
+      room.phase = 'WEAPON_SELECT';
+      room.phaseTimer = PVP_WEAPON_SELECT_SEC;
     }
   }
   return { matchEnded: false };
@@ -1331,6 +1478,7 @@ export function buildSimSnapshot(room: SimRoom): PvpSnapshot {
       specialCd: Number(f.specialCd.toFixed(2)),
       primaryCd: Number(f.primaryCd.toFixed(2)),
       secondaryCd: Number(f.secondaryCd.toFixed(2)),
+      tertiaryCd: Number((f.tertiaryCd ?? 0).toFixed(2)),
       invulnTimer: Number(f.invulnTimer.toFixed(2)),
       roundWins: f.roundWins,
       damageDealt: f.damageDealt,
@@ -1340,6 +1488,9 @@ export function buildSimSnapshot(room: SimRoom): PvpSnapshot {
       recoil: Number((f.recoil ?? 0).toFixed(2)),
       lastHitDir: f.lastHitDir ?? 1,
       activeGunStyle: f.activeGunStyle,
+      selectedWeaponIds: [...f.selectedWeaponIds],
+      weaponsConfirmed: f.weaponsConfirmed,
+      activeSlot: f.activeSlot,
     })) as [PvpFighterNet, PvpFighterNet],
     projectiles: room.projectiles.map((p) => ({
       id: p.id,

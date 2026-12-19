@@ -1,6 +1,7 @@
 import type { PvpPresenceRecord, PvpRoomSignalRecord } from '../firebaseBridge';
 import { isAvengerHeroId, type AvengerHeroId } from './avengersConfig';
 import {
+  applyWeaponSelection,
   buildSimSnapshot,
   createSimRoom,
   sanitizeInput,
@@ -230,6 +231,21 @@ export class FirebaseWebRtcPvpClient {
       return;
     }
 
+    if (msg.type === 'SELECT_WEAPONS') {
+      if (!this.simRoom && !this.dc) return;
+      if (this.isHost && this.simRoom) {
+        const me = this.simRoom.fighters[0];
+        applyWeaponSelection(this.simRoom, me, msg.weaponIds, Boolean(msg.confirm));
+      } else if (!this.isHost && this.dc && this.dc.readyState === 'open') {
+        try {
+          this.dc.send(JSON.stringify(msg));
+        } catch {
+          // Ignore transient send failures
+        }
+      }
+      return;
+    }
+
     if (msg.type === 'LEAVE_ROOM') {
       this.cleanupRoom(true);
     }
@@ -339,6 +355,13 @@ export class FirebaseWebRtcPvpClient {
       if (this.isHost && msg.type === 'INPUT' && this.simRoom?.fighters[1]) {
         const guest = this.simRoom.fighters[1];
         guest.input = sanitizeInput(msg.input as Parameters<typeof sanitizeInput>[0], guest);
+      } else if (this.isHost && msg.type === 'SELECT_WEAPONS' && this.simRoom?.fighters[1]) {
+        applyWeaponSelection(
+          this.simRoom,
+          this.simRoom.fighters[1],
+          msg.weaponIds,
+          Boolean(msg.confirm)
+        );
       } else if (!this.isHost) {
         if (msg.type === 'MATCH_FOUND' || msg.type === 'STATE' || msg.type === 'MATCH_RESULT') {
           this.matchFoundEmitted = true;

@@ -10,10 +10,12 @@ import { WebSocket, WebSocketServer } from 'ws';
 import {
   isAvengerHeroId,
   PVP_FLOOR_Y,
+  PVP_WEAPON_SELECT_SEC,
   tierForRound,
   type AvengerHeroId,
 } from './src/pvp/avengersConfig';
 import {
+  applyWeaponSelection,
   buildSimSnapshot,
   createRoundBarrels,
   createSimFighter,
@@ -210,10 +212,10 @@ function startRoomSimulation(room: MatchRoom): void {
     opponentHero: f0.heroId,
   });
 
-  room.phase = 'COUNTDOWN';
+  room.phase = 'WEAPON_SELECT';
   room.round = 1;
   room.tier = tierForRound(1);
-  room.phaseTimer = 2.4;
+  room.phaseTimer = PVP_WEAPON_SELECT_SEC;
 
   const dt = 1 / 30;
   room.tickInterval = setInterval(() => {
@@ -268,10 +270,10 @@ function tryPairRandomQueue(): void {
       id: roomId,
       kind: 'random',
       hostUid: uidA,
-      phase: 'COUNTDOWN',
+      phase: 'WEAPON_SELECT',
       round: 1,
       tier: 1,
-      phaseTimer: 2.6,
+      phaseTimer: PVP_WEAPON_SELECT_SEC,
       roundWinnerUid: null,
       matchWinnerUid: null,
       winReason: null,
@@ -505,6 +507,21 @@ async function handleClientMessage(
           : null;
     if (!fighter) return;
     fighter.input = sanitizeInput(msg.input, fighter);
+    return;
+  }
+
+  if (msg.type === 'SELECT_WEAPONS' && session.roomId) {
+    const room = rooms.get(session.roomId);
+    if (!room) return;
+    const fighter =
+      room.fighters[0].uid === session.uid
+        ? room.fighters[0]
+        : room.fighters[1]?.uid === session.uid
+          ? room.fighters[1]
+          : null;
+    if (!fighter) return;
+    applyWeaponSelection(room, fighter, msg.weaponIds, Boolean(msg.confirm));
+    broadcastRoomState(room);
     return;
   }
 

@@ -1,9 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bot,
-  Crosshair,
   Crown,
-  Flame,
   Globe,
   LogIn,
   Plane,
@@ -31,6 +29,9 @@ import {
   AVENGER_HEROES,
   PVP_ARENA_HEIGHT,
   PVP_ARENA_WIDTH,
+  getDefaultLoadout,
+  getTierWeapons,
+  getWeaponById,
   type AvengerHeroId,
   type WeaponTier,
 } from './avengersConfig';
@@ -44,6 +45,7 @@ import {
 } from './pvpAi';
 import { pvpSound } from './pvpAudio';
 import {
+  applyWeaponSelection,
   buildSimSnapshot,
   createSimRoom,
   sanitizeInput,
@@ -51,6 +53,7 @@ import {
   type SimRoom,
 } from './pvpSimulation';
 import { FirebaseWebRtcPvpClient } from './webrtcPvpClient';
+import { WeaponDraftModal, WeaponIllustration } from './WeaponArtwork';
 import type {
   ClientToServerMsg,
   PvpInputState,
@@ -76,7 +79,7 @@ interface PvpOverlayProps {
 
 type LobbyView = 'MENU' | 'QUEUEING' | 'WAITING_INVITE' | 'BATTLE';
 
-const ARENA_ROUND_LABELS = ['MUSHROOM FOREST', 'RED PLANET BASE', 'STAR DECK HULL'];
+const ARENA_ROUND_LABELS = ['MUSHROOM FOREST', 'SKY-TECH BRIDGE', 'STAR DECK HULL'];
 
 const BrawlerAvatar: React.FC<{ heroId: AvengerHeroId; size?: number; flip?: boolean }> = React.memo(({
   heroId,
@@ -94,52 +97,102 @@ const BrawlerAvatar: React.FC<{ heroId: AvengerHeroId; size?: number; flip?: boo
         className="w-full h-full"
         style={flip ? { transform: 'scaleX(-1)' } : undefined}
       >
-        {/* Shoulders / Torso */}
-        <rect x="-24" y="2" width="48" height="28" rx="10" fill={h.primaryColor} stroke="#0f172a" strokeWidth="3" />
+        {/* Shoulders / Torso (borderless flat-vector) */}
+        <rect x="-24" y="2" width="48" height="28" rx="10" fill={heroId === 'thor' ? '#fde047' : h.primaryColor} />
+        <rect x="6" y="4" width="14" height="24" rx="5" fill="#ffffff" opacity="0.16" />
         {heroId === 'ironman' && (
           <>
-            <rect x="-22" y="-26" width="44" height="34" rx="12" fill={h.skinColor} stroke="#0f172a" strokeWidth="3" />
-            <polygon points="-28,-20 0,-44 28,-20" fill="#64748b" stroke="#0f172a" strokeWidth="3" />
-            <circle cx="-18" cy="-24" r="9" fill="#64748b" stroke="#0f172a" strokeWidth="2.5" />
-            <circle cx="18" cy="-24" r="9" fill="#64748b" stroke="#0f172a" strokeWidth="2.5" />
-            <circle cx="-18" cy="-24" r="4.5" fill="#f87171" />
-            <circle cx="18" cy="-24" r="4.5" fill="#f87171" />
-            <circle cx="0" cy="-10" r="6" fill="#fff" />
-            <circle cx="12" cy="-10" r="5" fill="#fff" />
-            <circle cx="2" cy="-10" r="2.8" fill="#0f172a" />
-            <circle cx="13" cy="-10" r="2.4" fill="#0f172a" />
-            <rect x="-4" y="-1" width="18" height="7" rx="3" fill="#0f172a" />
-            <rect x="-2" y="0" width="14" height="3" fill="#fff" />
+            {/* Glossy red shoulder pauldrons & curved rib stripes */}
+            <circle cx="-22" cy="8" r="9" fill="#ef4444" />
+            <circle cx="22" cy="8" r="9" fill="#ef4444" />
+            <circle cx="-20" cy="5.5" r="3" fill="#fca5a5" opacity="0.7" />
+            <circle cx="24" cy="5.5" r="3" fill="#fca5a5" opacity="0.7" />
+            <rect x="-15" y="10" width="30" height="4" rx="2" fill="#ef4444" />
+            <rect x="-13" y="18" width="26" height="4" rx="2" fill="#ef4444" />
+            {/* Lime pickle head */}
+            <rect x="-18" y="-26" width="36" height="34" rx="14" fill="#84cc16" />
+            <rect x="4" y="-22" width="9" height="24" rx="4.5" fill="#bef264" opacity="0.55" />
+            {/* Round grey rat ears with pink inner */}
+            <circle cx="-19" cy="-26" r="10" fill="#64748b" />
+            <circle cx="19" cy="-26" r="10" fill="#64748b" />
+            <circle cx="-19" cy="-26" r="5" fill="#f9a8d4" />
+            <circle cx="19" cy="-26" r="5" fill="#f9a8d4" />
+            {/* Pointed grey rat hat with brim, nose dot & X mark */}
+            <polygon points="-24,-20 0,-44 24,-20" fill="#64748b" />
+            <polygon points="-2,-42 22,-20 4,-20" fill="#94a3b8" opacity="0.5" />
+            <circle cx="0" cy="-42" r="3" fill="#1e293b" />
+            <path d="M -4 -31 L 4 -23 M 4 -31 L -4 -23" stroke="#1e293b" strokeWidth="2.5" strokeLinecap="round" />
+            {/* Bright cyan angry eyebrows + bulging white eyes + buck-tooth grin */}
+            <rect x="-9" y="-19" width="12" height="3.5" rx="1.5" fill="#22d3ee" transform="rotate(14 -3 -17)" />
+            <rect x="4" y="-19" width="11" height="3.5" rx="1.5" fill="#22d3ee" transform="rotate(-14 9 -17)" />
+            <circle cx="-2" cy="-10" r="6" fill="#fff" />
+            <circle cx="11" cy="-10" r="5.5" fill="#fff" />
+            <circle cx="0" cy="-10" r="2.6" fill="#0f172a" />
+            <circle cx="12" cy="-10" r="2.3" fill="#0f172a" />
+            <rect x="-6" y="-1" width="20" height="7" rx="3" fill="#1e293b" />
+            <rect x="-3" y="0" width="4" height="3.5" fill="#fff" />
+            <rect x="2" y="0" width="4" height="3.5" fill="#fff" />
+            <rect x="7" y="0" width="4" height="3.5" fill="#fff" />
           </>
         )}
         {heroId === 'thor' && (
           <>
-            <rect x="-21" y="-28" width="42" height="38" rx="12" fill="#ef4444" stroke="#0f172a" strokeWidth="3" />
+            {/* Crossed katana hilts w/ white diamond grip wrap dots */}
+            <line x1="-24" y1="-8" x2="-12" y2="8" stroke="#1e293b" strokeWidth="5.5" strokeLinecap="round" />
+            <line x1="24" y1="-8" x2="12" y2="8" stroke="#1e293b" strokeWidth="5.5" strokeLinecap="round" />
+            <circle cx="-21" cy="-4" r="1.6" fill="#ffffff" />
+            <circle cx="-17" cy="1" r="1.6" fill="#ffffff" />
+            <circle cx="21" cy="-4" r="1.6" fill="#ffffff" />
+            <circle cx="17" cy="1" r="1.6" fill="#ffffff" />
+            <circle cx="-25" cy="-9" r="3.5" fill="#f8fafc" />
+            <circle cx="25" cy="-9" r="3.5" fill="#f8fafc" />
+            {/* Crimson mask knot tails */}
+            <polygon points="-16,-22 -30,-30 -26,-17" fill="#ef4444" />
+            <polygon points="-16,-16 -29,-12 -24,-22" fill="#dc2626" />
+            {/* Crimson mask */}
+            <rect x="-20" y="-28" width="40" height="36" rx="12" fill="#ef4444" />
+            <rect x="4" y="-24" width="11" height="28" rx="5" fill="#f87171" opacity="0.4" />
             <ellipse cx="-6" cy="-10" rx="8" ry="11" fill="#0f172a" />
             <ellipse cx="11" cy="-10" rx="7" ry="10" fill="#0f172a" />
-            <polygon points="-11,-13 0,-9 -8,-6" fill="#fff" />
-            <polygon points="16,-13 6,-9 14,-6" fill="#fff" />
+            <polygon points="-11,-14 0,-9 -8,-6" fill="#fff" />
+            <polygon points="16,-14 6,-9 14,-6" fill="#fff" />
           </>
         )}
         {heroId === 'cap' && (
           <>
-            <ellipse cx="-20" cy="-4" rx="10" ry="18" fill="#451a03" stroke="#0f172a" strokeWidth="2.5" />
-            <circle cx="0" cy="-10" r="20" fill={h.skinColor} stroke="#0f172a" strokeWidth="3" />
+            <ellipse cx="-20" cy="-4" rx="10" ry="18" fill="#451a03" />
+            <circle cx="0" cy="-10" r="20" fill={h.skinColor} />
             <path d="M -20 -12 A 20 20 0 0 1 20 -12 Z" fill="#451a03" />
             <rect x="-19" y="-20" width="38" height="7" fill="#facc15" />
-            <circle cx="0" cy="-16.5" r="3" fill="#ef4444" />
+            <circle cx="0" cy="-16.5" r="3.5" fill="#ef4444" />
             <circle cx="5" cy="-6" r="3" fill="#0f172a" />
             <circle cx="14" cy="-6" r="2.5" fill="#0f172a" />
+            <circle cx="2" cy="-1" r="2.6" fill="#fb7185" opacity="0.65" />
+            <circle cx="16" cy="-1" r="2.6" fill="#fb7185" opacity="0.65" />
+            <path d="M 4 2 Q 9 6 14 2" fill="none" stroke="#dc2626" strokeWidth="2.5" strokeLinecap="round" />
           </>
         )}
         {heroId === 'hawkeye' && (
           <>
-            <ellipse cx="-19" cy="-8" rx="12" ry="20" fill="#f43f5e" stroke="#0f172a" strokeWidth="2.5" />
-            <circle cx="0" cy="-10" r="20" fill={h.skinColor} stroke="#0f172a" strokeWidth="3" />
-            <path d="M -20 -12 A 20 20 0 0 1 20 -12 Z" fill="#f43f5e" />
-            <circle cx="-8" cy="-26" r="7" fill="#fde047" />
+            {/* Lime crop vest + hot-pink heart */}
+            <rect x="-22" y="2" width="44" height="22" rx="8" fill="#a3e635" />
+            <circle cx="-3" cy="12" r="3.5" fill="#f43f5e" />
+            <circle cx="3" cy="12" r="3.5" fill="#f43f5e" />
+            <polygon points="-6,13 0,20 6,13" fill="#f43f5e" />
+            {/* Hot-pink curved teardrop side ponytail */}
+            <path d="M -12 -24 C -34 -32 -32 8 -18 12 C -12 12 -14 -8 -10 -16 Z" fill="#f43f5e" />
+            <path d="M -16 -20 C -26 -24 -25 2 -19 4" fill="none" stroke="#fda4af" strokeWidth="2.5" strokeLinecap="round" opacity="0.7" />
+            <circle cx="0" cy="-10" r="19" fill={h.skinColor} />
+            <path d="M -19 -12 A 19 19 0 0 1 19 -12 Z" fill="#f43f5e" />
+            {/* Yellow bow */}
+            <polygon points="-14,-28 -4,-24 -14,-19" fill="#fde047" />
+            <polygon points="4,-28 -4,-24 4,-19" fill="#fde047" />
+            <circle cx="-4" cy="-24" r="3" fill="#f59e0b" />
             <circle cx="5" cy="-6" r="3" fill="#0f172a" />
-            <circle cx="14" cy="-6" r="2.5" fill="#0f172a" />
+            <circle cx="13" cy="-6" r="2.6" fill="#0f172a" />
+            <circle cx="2" cy="-1" r="2.6" fill="#fb7185" opacity="0.65" />
+            <circle cx="16" cy="-1" r="2.6" fill="#fb7185" opacity="0.65" />
+            <path d="M 4 1 Q 9 5 14 1" fill="none" stroke="#e11d48" strokeWidth="2.5" strokeLinecap="round" />
           </>
         )}
       </svg>
@@ -201,9 +254,11 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
   const rendererRef = useRef<PvpArenaRenderer>(new PvpArenaRenderer());
   const snapshotRef = useRef<PvpSnapshot | null>(null);
   const aiRoomRef = useRef<SimRoom | null>(null);
-  const aiTimerRef = useRef<number | null>(null);
+  const aiDiffRef = useRef<AiDifficulty>('normal');
+  const aiMatchEndedRef = useRef<boolean>(false);
   const aiBrainRef = useRef<AiBrainState>(createAiBrainState());
   const aiPlayerUidRef = useRef<string>('local_player');
+  const canvasRectRef = useRef<DOMRect | null>(null);
   const progressRef = useRef<PlayerProgress>(progress);
   progressRef.current = progress;
   const lobbyOpenRef = useRef(lobbyOpen);
@@ -219,9 +274,11 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
     firePrimary: false,
     fireSecondary: false,
     special: false,
+    activeSlot: 0,
     seq: 0,
   });
-  const activeSlotRef = useRef<1 | 2>(1);
+  const activeSlotRef = useRef<0 | 1 | 2>(0);
+  const [activeSlotUi, setActiveSlotUi] = useState<0 | 1 | 2>(0);
   const recordedRoomsRef = useRef<Set<string>>(new Set());
   const playedEventIdsRef = useRef<Set<number>>(new Set());
   const lastHudPushRef = useRef<number>(0);
@@ -231,9 +288,13 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
     snapshotRef.current = next;
     const f0 = next.fighters[0];
     const f1 = next.fighters[1];
-    const sig = `${next.phase}|${next.round}|${f0.hp}|${f1.hp}|${f0.roundWins}|${f1.roundWins}|${f0.alive}|${f1.alive}`;
+    const draftSig =
+      next.phase === 'WEAPON_SELECT'
+        ? `|${Math.ceil(next.phaseTimer)}|${f0.weaponsConfirmed ? 1 : 0}${f1.weaponsConfirmed ? 1 : 0}|${(f0.selectedWeaponIds || []).join(',')}|${(f1.selectedWeaponIds || []).join(',')}`
+        : '';
+    const sig = `${next.phase}|${next.round}|${f0.hp}|${f1.hp}|${f0.roundWins}|${f1.roundWins}|${f0.alive}|${f1.alive}${draftSig}`;
     const now = performance.now();
-    if (force || sig !== lastHudSigRef.current || now - lastHudPushRef.current >= 110) {
+    if (force || sig !== lastHudSigRef.current || now - lastHudPushRef.current >= 180) {
       lastHudSigRef.current = sig;
       lastHudPushRef.current = now;
       setSnapshot(next);
@@ -253,21 +314,15 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
   }, [muted]);
 
   const stopAiMatch = useCallback(() => {
-    if (aiTimerRef.current) {
-      clearInterval(aiTimerRef.current);
-      aiTimerRef.current = null;
-    }
     aiRoomRef.current = null;
+    aiMatchEndedRef.current = false;
     setIsAiMatch(false);
   }, []);
 
   useEffect(() => {
     return () => {
-      if (aiTimerRef.current) {
-        clearInterval(aiTimerRef.current);
-        aiTimerRef.current = null;
-      }
       aiRoomRef.current = null;
+      aiMatchEndedRef.current = false;
     };
   }, []);
 
@@ -276,6 +331,10 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
       if (msg.type === 'INPUT') {
         const meFighter = aiRoomRef.current.fighters[0];
         meFighter.input = sanitizeInput(msg.input, meFighter);
+      } else if (msg.type === 'SELECT_WEAPONS') {
+        const cur = aiRoomRef.current;
+        applyWeaponSelection(cur, cur.fighters[0], msg.weaponIds, Boolean(msg.confirm));
+        pushSnapshot(buildSimSnapshot(cur), true);
       } else if (msg.type === 'LEAVE_ROOM') {
         stopAiMatch();
       }
@@ -296,7 +355,22 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
         body: JSON.stringify({ sessionId: httpSessionIdRef.current, msg }),
       }).catch(() => {});
     }
-  }, [stopAiMatch]);
+  }, [pushSnapshot, stopAiMatch]);
+
+  const flushInput = useCallback(() => {
+    const ph = snapshotRef.current?.phase;
+    if (ph !== 'ROUND_ACTIVE' && ph !== 'COUNTDOWN') return;
+    inputRef.current.activeSlot = activeSlotRef.current;
+    inputRef.current.seq += 1;
+    sendWs({ type: 'INPUT', input: inputRef.current });
+  }, [sendWs]);
+
+  const selectWeaponSlot = useCallback((slot: 0 | 1 | 2) => {
+    activeSlotRef.current = slot;
+    inputRef.current.activeSlot = slot;
+    setActiveSlotUi(slot);
+    flushInput();
+  }, [flushInput]);
 
   // Subscribe to persistent incoming Firestore invites
   useEffect(() => {
@@ -377,7 +451,7 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
         setMatchResultBanner(null);
         setSnapshot(null);
         snapshotRef.current = null;
-        rendererRef.current = new PvpArenaRenderer();
+        rendererRef.current.reset();
         playedEventIdsRef.current.clear();
         setLobbyView('BATTLE');
         setRoomError('');
@@ -750,16 +824,37 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
       if (e.code === 'KeyD' || e.code === 'ArrowRight') inputRef.current.right = true;
       if (e.code === 'KeyW' || e.code === 'ArrowUp' || e.code === 'Space') inputRef.current.up = true;
       if (e.code === 'KeyS' || e.code === 'ArrowDown') inputRef.current.down = true;
-      if (e.code === 'Digit1') activeSlotRef.current = 1;
-      if (e.code === 'Digit2') activeSlotRef.current = 2;
+      if (e.code === 'Digit1') selectWeaponSlot(0);
+      if (e.code === 'Digit2') selectWeaponSlot(1);
+      if (e.code === 'Digit3') selectWeaponSlot(2);
       if (e.code === 'KeyQ') {
-        activeSlotRef.current = activeSlotRef.current === 1 ? 2 : 1;
+        selectWeaponSlot(((activeSlotRef.current + 1) % 3) as 0 | 1 | 2);
       }
       if (e.code === 'KeyE' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
-        inputRef.current.special = true;
+        if (!inputRef.current.special) {
+          inputRef.current.special = true;
+          flushInput();
+        }
       }
-      if (e.code === 'KeyJ') inputRef.current.firePrimary = true;
-      if (e.code === 'KeyK') inputRef.current.fireSecondary = true;
+      if (e.code === 'KeyJ') {
+        if (!inputRef.current.firePrimary) {
+          inputRef.current.firePrimary = true;
+          flushInput();
+        }
+      }
+      if (e.code === 'KeyK') {
+        if (!inputRef.current.fireSecondary) {
+          inputRef.current.fireSecondary = true;
+          flushInput();
+        }
+      }
+    };
+
+    const onWheel = (e: WheelEvent) => {
+      if (snapshotRef.current?.phase === 'WEAPON_SELECT') return;
+      if (Math.abs(e.deltaY) < 4) return;
+      const dir = e.deltaY > 0 ? 1 : 2;
+      selectWeaponSlot(((activeSlotRef.current + dir) % 3) as 0 | 1 | 2);
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
@@ -769,9 +864,30 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
       if (e.code === 'KeyS' || e.code === 'ArrowDown') inputRef.current.down = false;
       if (e.code === 'KeyE' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
         inputRef.current.special = false;
+        flushInput();
       }
-      if (e.code === 'KeyJ') inputRef.current.firePrimary = false;
-      if (e.code === 'KeyK') inputRef.current.fireSecondary = false;
+      if (e.code === 'KeyJ') {
+        inputRef.current.firePrimary = false;
+        flushInput();
+      }
+      if (e.code === 'KeyK') {
+        inputRef.current.fireSecondary = false;
+        flushInput();
+      }
+    };
+
+    const onWindowPointerUp = (e: PointerEvent | MouseEvent) => {
+      if (e.button === 2) {
+        if (inputRef.current.fireSecondary) {
+          inputRef.current.fireSecondary = false;
+          flushInput();
+        }
+      } else if (e.button === 0 || (e.type === 'pointerup' && (e as PointerEvent).pointerType === 'touch')) {
+        if (inputRef.current.firePrimary) {
+          inputRef.current.firePrimary = false;
+          flushInput();
+        }
+      }
     };
 
     const onBlur = () => {
@@ -782,50 +898,190 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
       inputRef.current.firePrimary = false;
       inputRef.current.fireSecondary = false;
       inputRef.current.special = false;
+      flushInput();
     };
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('wheel', onWheel, { passive: true });
+    window.addEventListener('pointerup', onWindowPointerUp);
+    window.addEventListener('mouseup', onWindowPointerUp);
     window.addEventListener('blur', onBlur);
 
-    // Send input packets at 30Hz
+    // Send input packets at 30Hz only during active gameplay/countdown
     const inputTimer = window.setInterval(() => {
+      const ph = snapshotRef.current?.phase;
+      if (ph !== 'ROUND_ACTIVE' && ph !== 'COUNTDOWN') return;
+      inputRef.current.activeSlot = activeSlotRef.current;
       inputRef.current.seq += 1;
       sendWs({ type: 'INPUT', input: inputRef.current });
     }, 33);
 
-    // Cached canvas sizing + clamped DPR for locked 60+ FPS even on HiDPI screens
+    // Auto-adaptive DPR + cached rect + desynchronized low-latency canvas context
+    const isTouchOrSmall =
+      window.innerWidth < 900 ||
+      (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0 && window.innerWidth < 1100);
+    const maxDpr = isTouchOrSmall ? 1.0 : Math.min(window.devicePixelRatio || 1, 1.1);
+    const minDpr = 0.75;
     let cachedW = 0;
     let cachedH = 0;
-    let cachedDpr = 1;
+    let cachedDpr = maxDpr;
     let cachedCtx: CanvasRenderingContext2D | null = null;
+    let avgFrameMs = 16.6;
+    let lastDprAdjustAt = 0;
+    let lastDraftDrawDone = false;
+
+    const updateCanvasRect = () => {
+      const c = canvasRef.current;
+      if (!c) return;
+      canvasRectRef.current = c.getBoundingClientRect();
+    };
+
     const syncSize = () => {
       const c = canvasRef.current;
       if (!c) return;
-      cachedDpr = Math.min(window.devicePixelRatio || 1, 1.25);
       cachedW = Math.max(1, c.clientWidth || window.innerWidth);
       cachedH = Math.max(1, c.clientHeight || window.innerHeight);
-      const pw = Math.floor(cachedW * cachedDpr);
-      const ph = Math.floor(cachedH * cachedDpr);
+      const pw = Math.max(1, Math.floor(cachedW * cachedDpr));
+      const ph = Math.max(1, Math.floor(cachedH * cachedDpr));
       if (c.width !== pw || c.height !== ph) {
         c.width = pw;
         c.height = ph;
       }
-      cachedCtx = c.getContext('2d', { alpha: false });
+      if (!cachedCtx) {
+        try {
+          cachedCtx =
+            c.getContext('2d', { alpha: false, desynchronized: true }) ||
+            c.getContext('2d', { alpha: false });
+        } catch {
+          cachedCtx = c.getContext('2d', { alpha: false });
+        }
+      }
+      canvasRectRef.current = c.getBoundingClientRect();
+      lastDraftDrawDone = false;
     };
     syncSize();
     window.addEventListener('resize', syncSize);
+    window.addEventListener('scroll', updateCanvasRect, { passive: true });
 
-    // Render 60fps canvas directly from snapshotRef (zero React overhead)
+    // Unified rAF loop: fixed-timestep AI simulation (1/30s) + 60fps canvas rendering
     let rafId = 0;
     let lastTime = performance.now();
+    let aiAccum = 0;
+    const AI_STEP = 1 / 30;
+
     const loop = (now: number) => {
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      const rawMs = now - lastTime;
+      const dt = Math.min(0.05, Math.max(0.001, rawMs / 1000));
       lastTime = now;
-      rendererRef.current.stepParticles(dt);
+
+      // Adaptive DPR scaler (keeps any device locked silky-smooth with zero frame buffer!)
+      if (rawMs > 4 && rawMs < 120) {
+        avgFrameMs = avgFrameMs * 0.9 + rawMs * 0.1;
+        if (now - lastDprAdjustAt > 1200) {
+          if (avgFrameMs > 22 && cachedDpr > minDpr) {
+            cachedDpr = Math.max(minDpr, Math.round((cachedDpr - 0.1) * 100) / 100);
+            lastDprAdjustAt = now;
+            syncSize();
+          } else if (avgFrameMs < 13 && cachedDpr < maxDpr) {
+            cachedDpr = Math.min(maxDpr, Math.round((cachedDpr + 0.05) * 100) / 100);
+            lastDprAdjustAt = now;
+            syncSize();
+          }
+        }
+      }
+
+      // Run local AI simulation inside the same rAF frame (zero setInterval timer fighting!)
+      const curRoom = aiRoomRef.current;
+      if (curRoom && !aiMatchEndedRef.current) {
+        aiAccum = Math.min(AI_STEP * 2, aiAccum + dt);
+        let ranStep = false;
+        let matchEndedNow = false;
+        while (aiAccum >= AI_STEP) {
+          aiAccum -= AI_STEP;
+          ranStep = true;
+          const meF = curRoom.fighters[0];
+          const aiF = curRoom.fighters[1];
+          if (aiF) {
+            if (curRoom.phase === 'WEAPON_SELECT' && !aiF.weaponsConfirmed) {
+              if (meF.weaponsConfirmed || curRoom.phaseTimer <= 8.6) {
+                const pool = [...getTierWeapons(curRoom.tier)];
+                pool.sort(() => Math.random() - 0.5);
+                applyWeaponSelection(
+                  curRoom,
+                  aiF,
+                  pool.slice(0, 3).map((w) => w.id),
+                  true
+                );
+              }
+            }
+            if (curRoom.phase === 'ROUND_ACTIVE') {
+              aiF.input = computeAiInput(curRoom, aiF, meF, aiBrainRef.current, aiDiffRef.current, AI_STEP);
+            }
+          }
+          const { matchEnded } = stepSimRoom(curRoom, AI_STEP);
+          if (matchEnded) {
+            matchEndedNow = true;
+            aiMatchEndedRef.current = true;
+            break;
+          }
+        }
+        if (ranStep) {
+          const nextSnap = buildSimSnapshot(curRoom);
+          pushSnapshot(nextSnap, matchEndedNow);
+          rendererRef.current.ingestSnapshotEvents(nextSnap);
+          for (const ev of nextSnap.events) {
+            if (!playedEventIdsRef.current.has(ev.id)) {
+              playedEventIdsRef.current.add(ev.id);
+              if (playedEventIdsRef.current.size > 300) {
+                const first = playedEventIdsRef.current.values().next().value;
+                if (first !== undefined) playedEventIdsRef.current.delete(first);
+              }
+              pvpSound.playBlast(ev.kind);
+            }
+          }
+          if (matchEndedNow) {
+            const meF = curRoom.fighters[0];
+            const aiF = curRoom.fighters[1];
+            setMatchResultBanner({
+              won: curRoom.matchWinnerUid === meF.uid,
+              winnerUid: curRoom.matchWinnerUid,
+              p1Rounds: meF.roundWins,
+              p2Rounds: aiF?.roundWins ?? 0,
+              reason: curRoom.winReason || 'rounds',
+              headAwarded: false,
+              isAi: true,
+            });
+          }
+        }
+      }
 
       const snap = snapshotRef.current;
       if (!cachedCtx && canvasRef.current) syncSize();
+
+      // Skip heavy 60fps canvas rendering while WEAPON_SELECT modal covers the arena (render once!)
+      if (snap?.phase === 'WEAPON_SELECT') {
+        if (!lastDraftDrawDone && cachedCtx && cachedW > 0 && cachedH > 0) {
+          cachedCtx.setTransform(cachedDpr, 0, 0, cachedDpr, 0, 0);
+          rendererRef.current.render(
+            cachedCtx,
+            cachedW,
+            cachedH,
+            snap,
+            aiRoomRef.current ? aiPlayerUidRef.current : (authUser?.uid || aiPlayerUidRef.current),
+            { x: inputRef.current.aimX, y: inputRef.current.aimY },
+            now / 1000
+          );
+          lastDraftDrawDone = true;
+        }
+        rafId = requestAnimationFrame(loop);
+        return;
+      }
+
+      lastDraftDrawDone = false;
+      const isRound3 = snap ? ((snap.round - 1) % 3) + 1 === 3 : false;
+      rendererRef.current.stepParticles(dt, isRound3);
+
       if (cachedCtx && snap && cachedW > 0 && cachedH > 0) {
         cachedCtx.setTransform(cachedDpr, 0, 0, cachedDpr, 0, 0);
         rendererRef.current.render(
@@ -845,12 +1101,16 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('wheel', onWheel);
+      window.removeEventListener('pointerup', onWindowPointerUp);
+      window.removeEventListener('mouseup', onWindowPointerUp);
       window.removeEventListener('blur', onBlur);
       window.removeEventListener('resize', syncSize);
+      window.removeEventListener('scroll', updateCanvasRect);
       clearInterval(inputTimer);
       cancelAnimationFrame(rafId);
     };
-  }, [lobbyView, authUser, sendWs]);
+  }, [lobbyView, authUser, sendWs, selectWeaponSlot, flushInput, pushSnapshot]);
 
   const handleClaimUsername = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -957,6 +1217,14 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
     sendWs({ type: 'FIND_RANDOM', heroId: selectedHero });
   };
 
+  const handleUpdateDraftSelection = useCallback(
+    (weaponIds: string[], confirm: boolean) => {
+      selectWeaponSlot(0);
+      sendWs({ type: 'SELECT_WEAPONS', weaponIds, confirm });
+    },
+    [selectWeaponSlot, sendWs]
+  );
+
   const handleStartAiMatch = useCallback(
     (diffOverride?: AiDifficulty, heroChoiceOverride?: AvengerHeroId | 'random') => {
       stopAiMatch();
@@ -977,62 +1245,20 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
         { uid: 'ai_bot', username: botName, heroId: botHero }
       );
       aiRoomRef.current = room;
+      aiDiffRef.current = diff;
+      aiMatchEndedRef.current = false;
       aiBrainRef.current = createAiBrainState();
       setIsAiMatch(true);
       setActiveRoomId(roomId);
       setMatchResultBanner(null);
       setRoomError('');
-      rendererRef.current = new PvpArenaRenderer();
+      rendererRef.current.reset();
       playedEventIdsRef.current.clear();
 
       const firstSnap = buildSimSnapshot(room);
       snapshotRef.current = firstSnap;
       setSnapshot(firstSnap);
       setLobbyView('BATTLE');
-
-      const dt = 1 / 30;
-      aiTimerRef.current = window.setInterval(() => {
-        const curRoom = aiRoomRef.current;
-        if (!curRoom) return;
-        const meF = curRoom.fighters[0];
-        const aiF = curRoom.fighters[1];
-        if (!aiF) return;
-
-        if (curRoom.phase === 'ROUND_ACTIVE') {
-          aiF.input = computeAiInput(curRoom, aiF, meF, aiBrainRef.current, diff, dt);
-        }
-
-        const { matchEnded } = stepSimRoom(curRoom, dt);
-        const snap = buildSimSnapshot(curRoom);
-        pushSnapshot(snap, matchEnded);
-        rendererRef.current.ingestSnapshotEvents(snap);
-        for (const ev of snap.events) {
-          if (!playedEventIdsRef.current.has(ev.id)) {
-            playedEventIdsRef.current.add(ev.id);
-            if (playedEventIdsRef.current.size > 300) {
-              const first = playedEventIdsRef.current.values().next().value;
-              if (first !== undefined) playedEventIdsRef.current.delete(first);
-            }
-            pvpSound.playBlast(ev.kind);
-          }
-        }
-
-        if (matchEnded) {
-          if (aiTimerRef.current) {
-            clearInterval(aiTimerRef.current);
-            aiTimerRef.current = null;
-          }
-          setMatchResultBanner({
-            won: curRoom.matchWinnerUid === meF.uid,
-            winnerUid: curRoom.matchWinnerUid,
-            p1Rounds: meF.roundWins,
-            p2Rounds: aiF.roundWins,
-            reason: curRoom.winReason || 'rounds',
-            headAwarded: false,
-            isAi: true,
-          });
-        }
-      }, 1000 / 30);
     },
     [aiDifficulty, aiHeroChoice, authUser?.uid, lobbyView, progress.username, selectedHero, sendWs, stopAiMatch]
   );
@@ -1084,7 +1310,7 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
 
   if (needsUsername) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/82 p-4">
         <form
           onSubmit={handleClaimUsername}
           className="w-full max-w-md rounded-2xl bg-[#141720] border border-sky-400/35 shadow-2xl overflow-hidden text-neutral-100"
@@ -1146,7 +1372,7 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
   // Incoming Invite Toast Banner when user is in Title Menu / outside battle
   const inviteToast =
     !lobbyOpen && mergedInvites.length > 0 && lobbyView !== 'BATTLE' ? (
-      <div className="fixed top-4 right-4 z-50 w-80 rounded-2xl bg-[#131722]/95 border border-sky-400/50 shadow-2xl p-4 text-neutral-100 backdrop-blur-md">
+      <div className="fixed top-4 right-4 z-50 w-80 rounded-2xl bg-[#131722]/96 border border-sky-400/50 shadow-2xl p-4 text-neutral-100">
         <div className="flex items-center justify-between text-xs font-bold text-sky-400 uppercase tracking-wider">
           <span className="flex items-center gap-1.5">
             <Swords className="w-3.5 h-3.5" />
@@ -1181,7 +1407,7 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
   // 2. Guest Gate inside Online PvP Lobby (still allows instant VS AI Bot practice!)
   if ((!authUser || !authUser.emailVerified) && lobbyView !== 'BATTLE') {
     return (
-      <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+      <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/82 p-4">
         <div className="w-full max-w-md rounded-2xl bg-[#141720] border border-white/15 p-6 text-center space-y-4 text-neutral-100 shadow-2xl">
           <div className="w-12 h-12 rounded-xl bg-sky-500/15 border border-sky-400/40 flex items-center justify-center mx-auto">
             <Globe className="w-6 h-6 text-sky-400" />
@@ -1232,35 +1458,45 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
     const opp = snap?.fighters.find((f) => f.uid !== myBattleUid) ?? f1;
     const myHero = AVENGER_HEROES[me?.heroId || selectedHero];
     const currentTier: WeaponTier = snap?.tier || 1;
-    const tierWeapons = myHero.weapons[currentTier];
+    const defaultIds = getDefaultLoadout(currentTier);
+    const chosenIds: string[] =
+      me?.selectedWeaponIds && me.selectedWeaponIds.length > 0
+        ? [0, 1, 2].map((i) => me.selectedWeaponIds?.[i] ?? defaultIds[i])
+        : [...defaultIds];
+    const chosenWeapons = chosenIds.map((id) => getWeaponById(id, currentTier));
 
     const handleCanvasPointer = (e: React.PointerEvent<HTMLCanvasElement>) => {
-      const rect = e.currentTarget.getBoundingClientRect();
+      const rect = canvasRectRef.current || e.currentTarget.getBoundingClientRect();
+      canvasRectRef.current = rect;
       const pt = clientToArenaCoords(e.clientX, e.clientY, rect);
       inputRef.current.aimX = pt.x;
       inputRef.current.aimY = pt.y;
     };
 
-    const handleCanvasMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
-      const rect = e.currentTarget.getBoundingClientRect();
+    const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+      if (snapshotRef.current?.phase === 'WEAPON_SELECT') return;
+      if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 2) return;
+      const rect = canvasRectRef.current || e.currentTarget.getBoundingClientRect();
+      canvasRectRef.current = rect;
       const pt = clientToArenaCoords(e.clientX, e.clientY, rect);
       inputRef.current.aimX = pt.x;
       inputRef.current.aimY = pt.y;
+      inputRef.current.activeSlot = activeSlotRef.current;
       if (e.button === 2) {
         inputRef.current.fireSecondary = true;
-      } else if (e.button === 0) {
-        if (activeSlotRef.current === 2) inputRef.current.fireSecondary = true;
-        else inputRef.current.firePrimary = true;
+      } else {
+        inputRef.current.firePrimary = true;
       }
+      flushInput();
     };
 
-    const handleCanvasMouseUp = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const handleCanvasPointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
       if (e.button === 2) {
         inputRef.current.fireSecondary = false;
       } else {
         inputRef.current.firePrimary = false;
-        inputRef.current.fireSecondary = false;
       }
+      flushInput();
     };
 
     return (
@@ -1424,7 +1660,13 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
               R{snap?.round || 1}/3 · {ARENA_ROUND_LABELS[((snap?.round || 1) - 1) % 3]}
             </div>
             <div className="font-display" style={{ fontSize: '24px', fontWeight: 800, color: '#ffffff', lineHeight: 1.05, marginTop: '2px' }}>
-              {snap?.phase === 'ROUND_ACTIVE' ? `${Math.ceil(snap.phaseTimer)}s` : snap?.phase === 'COUNTDOWN' ? 'READY' : '—'}
+              {snap?.phase === 'ROUND_ACTIVE'
+                ? `${Math.ceil(snap.phaseTimer)}s`
+                : snap?.phase === 'WEAPON_SELECT'
+                  ? `DRAFT ${Math.ceil(snap.phaseTimer)}s`
+                  : snap?.phase === 'COUNTDOWN'
+                    ? 'READY'
+                    : '—'}
             </div>
           </div>
 
@@ -1548,10 +1790,25 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
         <canvas
           ref={canvasRef}
           onPointerMove={handleCanvasPointer}
-          onMouseDown={handleCanvasMouseDown}
-          onMouseUp={handleCanvasMouseUp}
-          className="w-full h-full cursor-none block"
+          onPointerDown={handleCanvasPointerDown}
+          onPointerUp={handleCanvasPointerUp}
+          onPointerCancel={handleCanvasPointerUp}
+          className="w-full h-full cursor-none block touch-none"
         />
+
+        {/* 10-Second Per-Round 3-Weapon Draft Menu */}
+        {snap && snap.phase === 'WEAPON_SELECT' && (
+          <WeaponDraftModal
+            round={snap.round}
+            tier={currentTier}
+            phaseTimer={snap.phaseTimer}
+            initialIds={me?.selectedWeaponIds}
+            confirmed={Boolean(me?.weaponsConfirmed)}
+            opponentConfirmed={Boolean(opp?.weaponsConfirmed)}
+            opponentName={opp ? AVENGER_HEROES[opp.heroId].name : 'RIVAL'}
+            onUpdateSelection={handleUpdateDraftSelection}
+          />
+        )}
 
         {/* Countdown / Round Over Banner (Zero Dialogue) */}
         {snap && (snap.phase === 'COUNTDOWN' || snap.phase === 'ROUND_OVER') && (
@@ -1574,7 +1831,7 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
                       : 'ROUND DRAW'}
               </h2>
               <p className="text-xs text-neutral-300 mt-1.5 font-mono">
-                {tierWeapons[0].name} · {tierWeapons[1].name}
+                {chosenWeapons.map((w) => w.shortLabel).join(' · ')}
               </p>
             </div>
           </div>
@@ -1650,54 +1907,149 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
           </div>
         )}
 
-        {/* Bottom Tier 1/2/3 Weapon & Ability Bar */}
-        <div className="pointer-events-none fixed bottom-3 inset-x-0 z-20 flex flex-col items-center gap-1.5 px-3">
-          <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2 p-2 rounded-xl bg-[#0d121f]/95 border border-white/15 shadow-xl">
-            <button
-              onClick={() => (activeSlotRef.current = 1)}
-              className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#192236] border border-sky-400/40 text-left cursor-pointer"
-            >
-              <Crosshair className="w-4 h-4 text-sky-400 shrink-0" />
-              <div>
-                <div className="text-[11px] font-bold text-white leading-tight">
-                  [LMB / 1] {tierWeapons[0].name}
-                </div>
-                <div className="text-[10px] font-mono text-sky-300">
-                  T{currentTier} · {tierWeapons[0].damage} DMG · {tierWeapons[0].energyCost} EN
-                </div>
-              </div>
-            </button>
+        {/* Bottom 3-Slot Drafted Weapons Dock + Special */}
+        <div
+          className="pointer-events-none"
+          style={{
+            position: 'fixed',
+            bottom: '10px',
+            left: 0,
+            right: 0,
+            zIndex: 45,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: '6px',
+            padding: '0 10px',
+          }}
+        >
+          <div
+            className="pointer-events-auto"
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '8px',
+              padding: '7px 10px',
+              borderRadius: '16px',
+              backgroundColor: 'rgba(10, 16, 36, 0.94)',
+              border: '2px solid rgba(255,255,255,0.22)',
+              boxShadow: '0 10px 28px rgba(0,0,0,0.65)',
+            }}
+          >
+            {([0, 1, 2] as const).map((slotIdx) => {
+              const w = chosenWeapons[slotIdx];
+              const isActive = activeSlotUi === slotIdx;
+              const cdVal =
+                slotIdx === 0
+                  ? me?.primaryCd ?? 0
+                  : slotIdx === 1
+                    ? me?.secondaryCd ?? 0
+                    : me?.tertiaryCd ?? 0;
+              const cdPct = Math.max(0, Math.min(100, (cdVal / Math.max(0.1, w.cooldownSec)) * 100));
+              return (
+                <button
+                  key={`${slotIdx}_${w.id}`}
+                  type="button"
+                  onClick={() => selectWeaponSlot(slotIdx)}
+                  style={{
+                    position: 'relative',
+                    overflow: 'hidden',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    padding: '5px 10px',
+                    borderRadius: '12px',
+                    backgroundColor: isActive ? '#172554' : '#0f172a',
+                    border: isActive ? '2.5px solid #facc15' : '2px solid rgba(255,255,255,0.18)',
+                    boxShadow: isActive ? '0 0 14px rgba(250,204,21,0.38)' : 'none',
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                    minWidth: '130px',
+                  }}
+                >
+                  {cdPct > 1 && (
+                    <div
+                      style={{
+                        position: 'absolute',
+                        left: 0,
+                        bottom: 0,
+                        top: 0,
+                        width: `${cdPct}%`,
+                        backgroundColor: 'rgba(0,0,0,0.52)',
+                        pointerEvents: 'none',
+                      }}
+                    />
+                  )}
+                  <div
+                    style={{
+                      position: 'relative',
+                      zIndex: 1,
+                      width: '20px',
+                      height: '20px',
+                      borderRadius: '6px',
+                      backgroundColor: isActive ? '#facc15' : '#1e293b',
+                      color: isActive ? '#0f172a' : '#cbd5e1',
+                      fontSize: '11px',
+                      fontWeight: 900,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {slotIdx + 1}
+                  </div>
+                  <div style={{ position: 'relative', zIndex: 1, width: '48px', height: '28px', flexShrink: 0 }}>
+                    <WeaponIllustration gunStyle={w.gunStyle} animated={false} />
+                  </div>
+                  <div style={{ position: 'relative', zIndex: 1 }}>
+                    <div style={{ fontSize: '11px', fontWeight: 900, color: '#ffffff', lineHeight: 1.1 }}>
+                      {w.shortLabel}
+                    </div>
+                    <div style={{ fontSize: '9px', fontWeight: 700, color: '#38bdf8', fontFamily: 'monospace' }}>
+                      {cdVal > 0.05 ? `CD ${cdVal.toFixed(1)}s` : `${w.damage} DMG · ${w.energyCost} EN`}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
 
-            <button
-              onClick={() => (activeSlotRef.current = 2)}
-              className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#192236] border border-amber-400/40 text-left cursor-pointer"
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '7px',
+                padding: '6px 11px',
+                borderRadius: '12px',
+                backgroundColor: '#1e1b4b',
+                border: '2px solid rgba(192,132,252,0.55)',
+              }}
             >
-              <Flame className="w-4 h-4 text-amber-400 shrink-0" />
+              <Zap className="w-4 h-4 text-purple-300 shrink-0" />
               <div>
-                <div className="text-[11px] font-bold text-white leading-tight">
-                  [RMB / 2] {tierWeapons[1].name}
+                <div style={{ fontSize: '11px', fontWeight: 900, color: '#ffffff', lineHeight: 1.1 }}>
+                  [E] {myHero.specialName}
                 </div>
-                <div className="text-[10px] font-mono text-amber-300">
-                  T{currentTier} · {tierWeapons[1].damage} DMG · {tierWeapons[1].energyCost} EN
-                </div>
-              </div>
-            </button>
-
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#192236] border border-purple-400/35">
-              <Zap className="w-4 h-4 text-purple-400 shrink-0" />
-              <div>
-                <div className="text-[11px] font-bold text-white leading-tight">
-                  [E / Shift] {myHero.specialName}
-                </div>
-                <div className="text-[10px] font-mono text-purple-300">
+                <div style={{ fontSize: '9px', fontWeight: 700, color: '#d8b4fe', fontFamily: 'monospace' }}>
                   {me && me.specialCd > 0 ? `CD ${me.specialCd.toFixed(1)}s` : 'READY'}
                 </div>
               </div>
             </div>
           </div>
 
-          <p className="text-[11px] text-neutral-300/85 bg-[#0d121f]/80 px-3 py-1 rounded-md hidden sm:block">
-            WASD Move / Jump · {myHero.movementTrait} · Left-Click Primary · Right-Click Secondary · E Special
+          <p
+            className="hidden sm:block"
+            style={{
+              fontSize: '10px',
+              color: '#cbd5e1',
+              backgroundColor: 'rgba(10,16,36,0.82)',
+              padding: '3px 10px',
+              borderRadius: '8px',
+            }}
+          >
+            WASD Move/Jump · Keys 1 / 2 / 3 / Q / Wheel Swap Weapons · LMB Fire Active · RMB Quick Combo · E Special
           </p>
 
           {/* Compact Touch Pad for Mobile */}
@@ -1727,23 +2079,26 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
             </div>
             <div className="flex items-center gap-1.5">
               <button
-                onTouchStart={() => (inputRef.current.firePrimary = true)}
-                onTouchEnd={() => (inputRef.current.firePrimary = false)}
-                className="px-3 py-2.5 rounded-lg bg-sky-500 text-neutral-950 text-xs font-bold"
+                onTouchStart={(e) => { e.preventDefault(); inputRef.current.firePrimary = true; flushInput(); }}
+                onTouchEnd={(e) => { e.preventDefault(); inputRef.current.firePrimary = false; flushInput(); }}
+                onTouchCancel={() => { inputRef.current.firePrimary = false; flushInput(); }}
+                className="px-3 py-2.5 rounded-lg bg-sky-500 text-neutral-950 text-xs font-bold touch-none"
               >
-                T{currentTier} P1
+                FIRE
               </button>
               <button
-                onTouchStart={() => (inputRef.current.fireSecondary = true)}
-                onTouchEnd={() => (inputRef.current.fireSecondary = false)}
-                className="px-3 py-2.5 rounded-lg bg-amber-500 text-neutral-950 text-xs font-bold"
+                onTouchStart={(e) => { e.preventDefault(); inputRef.current.fireSecondary = true; flushInput(); }}
+                onTouchEnd={(e) => { e.preventDefault(); inputRef.current.fireSecondary = false; flushInput(); }}
+                onTouchCancel={() => { inputRef.current.fireSecondary = false; flushInput(); }}
+                className="px-3 py-2.5 rounded-lg bg-amber-500 text-neutral-950 text-xs font-bold touch-none"
               >
-                T{currentTier} P2
+                COMBO
               </button>
               <button
-                onTouchStart={() => (inputRef.current.special = true)}
-                onTouchEnd={() => (inputRef.current.special = false)}
-                className="px-3 py-2.5 rounded-lg bg-purple-500 text-white text-xs font-bold"
+                onTouchStart={(e) => { e.preventDefault(); inputRef.current.special = true; flushInput(); }}
+                onTouchEnd={(e) => { e.preventDefault(); inputRef.current.special = false; flushInput(); }}
+                onTouchCancel={() => { inputRef.current.special = false; flushInput(); }}
+                className="px-3 py-2.5 rounded-lg bg-purple-500 text-white text-xs font-bold touch-none"
               >
                 SP
               </button>
@@ -1758,7 +2113,7 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
   const heroCfg = AVENGER_HEROES[selectedHero];
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/82 p-4 overflow-y-auto">
       <div className="w-full max-w-5xl rounded-2xl bg-[#111520] border border-sky-400/25 shadow-2xl overflow-hidden text-neutral-100 flex flex-col max-h-[92vh]">
         {/* Lobby Header */}
         <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 bg-[#0b0e17] border-b border-white/10">
@@ -1777,7 +2132,7 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
                 <span className="text-neutral-600" aria-hidden="true">·</span>
                 <span className="text-sky-300 font-bold">@{progress.username}</span>
                 <span className="text-neutral-600" aria-hidden="true">·</span>
-                <span>3 Arenas (Mushroom → Red Planet → Star Deck)</span>
+                <span>3 Arenas (Mushroom → Sky-Tech → Star Deck)</span>
               </p>
             </div>
           </div>
@@ -1854,25 +2209,43 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
 
               <div className="space-y-2">
                 {([1, 2, 3] as WeaponTier[]).map((tier) => {
-                  const [w1, w2] = heroCfg.weapons[tier];
+                  const pool = getTierWeapons(tier);
                   const tierColor =
                     tier === 1
-                      ? 'text-neutral-300 border-white/10'
+                      ? 'text-cyan-300 border-cyan-400/25'
                       : tier === 2
-                        ? 'text-sky-300 border-sky-400/25'
-                        : 'text-amber-300 border-amber-400/35';
+                        ? 'text-orange-300 border-orange-400/30'
+                        : 'text-amber-300 border-amber-400/40';
                   return (
                     <div
                       key={tier}
-                      className={`rounded-lg bg-[#141926] border px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 ${tierColor}`}
+                      className={`rounded-lg bg-[#141926] border px-3 py-2 space-y-1.5 ${tierColor}`}
                     >
-                      <div className="text-xs font-mono font-bold">
-                        Match {tier} · Tier {tier} {tier === 1 ? '(Light)' : tier === 2 ? '(Mid)' : '(Ultimate)'}
+                      <div className="flex items-center justify-between text-xs font-mono font-bold">
+                        <span>
+                          Round {tier} · Tier {tier} {tier === 1 ? '(Starter)' : tier === 2 ? '(Heavy)' : '(Ultimate)'}
+                        </span>
+                        <span className="text-[10px] text-neutral-400">
+                          10s Draft · Pick 3 / {pool.length}
+                        </span>
                       </div>
-                      <div className="text-xs text-neutral-200 flex items-center gap-2 flex-wrap">
-                        <span>{w1.name}</span>
-                        <span className="text-neutral-600">·</span>
-                        <span>{w2.name}</span>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {pool.map((pw) => (
+                          <div
+                            key={pw.id}
+                            title={pw.name}
+                            style={{
+                              width: '54px',
+                              height: '30px',
+                              borderRadius: '6px',
+                              backgroundColor: '#090f22',
+                              border: '1px solid rgba(255,255,255,0.14)',
+                              padding: '2px',
+                            }}
+                          >
+                            <WeaponIllustration gunStyle={pw.gunStyle} animated={false} />
+                          </div>
+                        ))}
                       </div>
                     </div>
                   );

@@ -30614,18 +30614,26 @@ var GameCanvas = ({ mode, meleeTriggerTick = 0, kiBlastTriggerTick = 0, gameStat
 		let hudTimer = 0;
 		let cachedW = 0;
 		let cachedH = 0;
+		let cachedDpr = 1;
+		let cachedCtx = null;
+		const getCapDpr = () => (window.innerWidth < 900 ? 1 : Math.min(window.devicePixelRatio || 1, 1.1));
 		const syncCanvasSize = () => {
 			const c = canvasRef.current;
 			if (!c) return;
 			const rect = c.getBoundingClientRect();
-			const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+			cachedDpr = getCapDpr();
 			cachedW = rect.width;
 			cachedH = rect.height;
-			const pw = Math.max(1, Math.round(cachedW * dpr));
-			const ph = Math.max(1, Math.round(cachedH * dpr));
+			const pw = Math.max(1, Math.round(cachedW * cachedDpr));
+			const ph = Math.max(1, Math.round(cachedH * cachedDpr));
 			if (c.width !== pw || c.height !== ph) {
 				c.width = pw;
 				c.height = ph;
+			}
+			try {
+				cachedCtx = c.getContext("2d", { alpha: false, desynchronized: true }) || c.getContext("2d", { alpha: false });
+			} catch {
+				cachedCtx = c.getContext("2d", { alpha: false });
 			}
 		};
 		syncCanvasSize();
@@ -30646,9 +30654,9 @@ var GameCanvas = ({ mode, meleeTriggerTick = 0, kiBlastTriggerTick = 0, gameStat
 				rafId = requestAnimationFrame(frame);
 				return;
 			}
-			if (!cachedW || !cachedH) syncCanvasSize();
-			const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-			const ctx = canvas.getContext("2d", { alpha: false });
+			if (!cachedW || !cachedH || !cachedCtx) syncCanvasSize();
+			const dpr = cachedDpr;
+			const ctx = cachedCtx;
 			if (!ctx) {
 				rafId = requestAnimationFrame(frame);
 				return;
@@ -31787,9 +31795,13 @@ var AvatarStagePreview = ({ avatarId, helmetId = "none", chestId = "none", armsI
 		let rafId = 0;
 		const start = performance.now();
 		const draw = (now) => {
+			if (window.__PVP_ACTIVE__) {
+				rafId = requestAnimationFrame(draw);
+				return;
+			}
 			const canvas = canvasRef.current;
 			if (canvas) {
-				const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+				const dpr = 1;
 				const w = 240;
 				const h = 210;
 				if (canvas.width !== w * dpr || canvas.height !== h * dpr) {

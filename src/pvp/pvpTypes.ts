@@ -10,6 +10,7 @@ export interface PvpInputState {
   firePrimary: boolean;
   fireSecondary: boolean;
   special: boolean;
+  activeSlot?: 0 | 1 | 2;
   seq: number;
 }
 
@@ -33,6 +34,7 @@ export interface PvpFighterNet {
   specialCd: number;
   primaryCd: number;
   secondaryCd: number;
+  tertiaryCd?: number;
   invulnTimer: number;
   roundWins: number;
   damageDealt: number;
@@ -42,6 +44,9 @@ export interface PvpFighterNet {
   recoil?: number;
   lastHitDir?: number;
   activeGunStyle?: GunStyle;
+  selectedWeaponIds?: string[];
+  weaponsConfirmed?: boolean;
+  activeSlot?: 0 | 1 | 2;
 }
 
 export interface PvpProjectileNet {
@@ -106,6 +111,7 @@ export interface PvpEffectEvent {
 
 export type PvpRoomPhase =
   | 'WAITING_OPPONENT'
+  | 'WEAPON_SELECT'
   | 'COUNTDOWN'
   | 'ROUND_ACTIVE'
   | 'ROUND_OVER'
@@ -144,6 +150,7 @@ export type ClientToServerMsg =
   | { type: 'CREATE_INVITE_ROOM'; roomId: string; heroId: AvengerHeroId; targetUid?: string; inviteId?: string }
   | { type: 'JOIN_INVITE_ROOM'; roomId: string; heroId: AvengerHeroId }
   | { type: 'INPUT'; input: PvpInputState }
+  | { type: 'SELECT_WEAPONS'; weaponIds: string[]; confirm?: boolean }
   | { type: 'LEAVE_ROOM' }
   | { type: 'PING'; t: number };
 

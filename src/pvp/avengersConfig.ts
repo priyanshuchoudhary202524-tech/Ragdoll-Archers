@@ -16,17 +16,43 @@ export type ProjectileBehavior =
   | 'shock_orb'
   | 'melee_wave'
   | 'toxic_bubble'
-  | 'flame_orb';
+  | 'flame_orb'
+  | 'frost_orb'
+  | 'pixel_drone';
 
 export type GunStyle =
   | 'smg'
+  | 'pistol'
+  | 'mint_blaster'
+  | 'bubble_gun'
   | 'flamer'
   | 'saw_launcher'
-  | 'rocket_launcher'
-  | 'bubble_gun'
-  | 'pistol'
   | 'plasma_cannon'
-  | 'mint_blaster';
+  | 'rocket_launcher'
+  | 'coil_railgun'
+  | 'cryo_cannon'
+  | 'fire_blaster'
+  | 'shock_hammer'
+  | 'drone_launcher'
+  | 'mega_bubble'
+  | 'storm_trident';
+
+export type WeaponFxTag =
+  | 'rapid_flash'
+  | 'shock_ring'
+  | 'laser_burst'
+  | 'acid_bubbles'
+  | 'flame_stream'
+  | 'razor_saw'
+  | 'plasma_wave'
+  | 'smoke_rocket'
+  | 'hyper_rail'
+  | 'frost_cloud'
+  | 'twin_fire'
+  | 'boom_wave'
+  | 'homing_drone'
+  | 'mega_bio'
+  | 'sky_lightning';
 
 export interface AvengerWeaponDef {
   id: string;
@@ -36,6 +62,7 @@ export interface AvengerWeaponDef {
   shortLabel: string;
   behavior: ProjectileBehavior;
   gunStyle: GunStyle;
+  fxTag?: WeaponFxTag;
   damage: number;
   speed: number;
   gravity: number;
@@ -118,6 +145,7 @@ export interface ArenaSawHazard {
 export const PVP_ARENA_WIDTH = 1600;
 export const PVP_ARENA_HEIGHT = 900;
 export const PVP_TOTAL_ROUNDS = 3;
+export const PVP_WEAPON_SELECT_SEC = 10;
 export const PVP_ROUND_DURATION_SEC = 75;
 export const PVP_GRAVITY = 1320;
 export const PVP_FLOOR_Y = 772;
@@ -888,6 +916,520 @@ export const AVENGER_HEROES: Record<AvengerHeroId, AvengerHeroDef> = {
 };
 
 export const AVENGER_HERO_ORDER: AvengerHeroId[] = ['ironman', 'thor', 'cap', 'hawkeye'];
+
+export const TIER_WEAPON_POOL: Record<WeaponTier, AvengerWeaponDef[]> = {
+  1: [
+    {
+      id: 't1_smg',
+      tier: 1,
+      slot: 1,
+      name: 'Violet Twin SMG',
+      shortLabel: 'Violet SMG',
+      behavior: 'bullet',
+      gunStyle: 'smg',
+      fxTag: 'rapid_flash',
+      damage: 11,
+      speed: 1220,
+      gravity: 0,
+      radius: 8,
+      splashRadius: 0,
+      energyCost: 5,
+      cooldownSec: 0.16,
+      burstCount: 2,
+      spreadRad: 0.08,
+      homingTurnRate: 0,
+      bounces: 0,
+      knockback: 115,
+      color: '#f472b6',
+      glowColor: '#fde047',
+      ttlSec: 1.4,
+      description: 'Gold-mag lavender SMG firing rapid twin pink tracer bursts.',
+    },
+    {
+      id: 't1_pistol',
+      tier: 1,
+      slot: 1,
+      name: 'Crimson Pulse Gun',
+      shortLabel: 'Pulse Gun',
+      behavior: 'shock_orb',
+      gunStyle: 'pistol',
+      fxTag: 'shock_ring',
+      damage: 18,
+      speed: 980,
+      gravity: 0,
+      radius: 13,
+      splashRadius: 36,
+      energyCost: 9,
+      cooldownSec: 0.34,
+      burstCount: 1,
+      spreadRad: 0.02,
+      homingTurnRate: 0,
+      bounces: 1,
+      knockback: 230,
+      color: '#ef4444',
+      glowColor: '#fca5a5',
+      ttlSec: 1.8,
+      description: 'Amber-red raygun blasting bouncy red shockwave pulse rings.',
+    },
+    {
+      id: 't1_mint',
+      tier: 1,
+      slot: 1,
+      name: 'Mint Retro Blaster',
+      shortLabel: 'Mint Laser',
+      behavior: 'bullet',
+      gunStyle: 'mint_blaster',
+      fxTag: 'laser_burst',
+      damage: 13,
+      speed: 1320,
+      gravity: 0,
+      radius: 9,
+      splashRadius: 0,
+      energyCost: 6,
+      cooldownSec: 0.22,
+      burstCount: 2,
+      spreadRad: 0.05,
+      homingTurnRate: 0,
+      bounces: 1,
+      knockback: 145,
+      color: '#5eead4',
+      glowColor: '#facc15',
+      ttlSec: 1.6,
+      description: 'Retro teal-yellow blaster firing crisp ricochet laser shots.',
+    },
+    {
+      id: 't1_bubble',
+      tier: 1,
+      slot: 2,
+      name: 'Toxic Bubble Gun',
+      shortLabel: 'Toxic Bubbler',
+      behavior: 'toxic_bubble',
+      gunStyle: 'bubble_gun',
+      fxTag: 'acid_bubbles',
+      damage: 20,
+      speed: 740,
+      gravity: 160,
+      radius: 19,
+      splashRadius: 58,
+      energyCost: 13,
+      cooldownSec: 0.48,
+      burstCount: 1,
+      spreadRad: 0.04,
+      homingTurnRate: 0,
+      bounces: 2,
+      knockback: 260,
+      color: '#84cc16',
+      glowColor: '#d9f99d',
+      ttlSec: 2.5,
+      description: 'Lime-gold cannon lobbing glowing bouncing acid spheres.',
+    },
+    {
+      id: 't1_flamer',
+      tier: 1,
+      slot: 2,
+      name: 'Pyro Tank Flamer',
+      shortLabel: 'Pyro Flamer',
+      behavior: 'flame_orb',
+      gunStyle: 'flamer',
+      fxTag: 'flame_stream',
+      damage: 10,
+      speed: 680,
+      gravity: -80,
+      radius: 17,
+      splashRadius: 42,
+      energyCost: 7,
+      cooldownSec: 0.14,
+      burstCount: 1,
+      spreadRad: 0.18,
+      homingTurnRate: 0,
+      bounces: 0,
+      knockback: 110,
+      color: '#fb923c',
+      glowColor: '#fef08a',
+      ttlSec: 0.72,
+      description: 'Magenta fuel-tank flamer spraying roaring cartoon fireballs.',
+    },
+    {
+      id: 't1_saw',
+      tier: 1,
+      slot: 2,
+      name: 'Teal Buzzsaw Gun',
+      shortLabel: 'Buzzsaw Gun',
+      behavior: 'ricochet_shield',
+      gunStyle: 'saw_launcher',
+      fxTag: 'razor_saw',
+      damage: 22,
+      speed: 960,
+      gravity: 60,
+      radius: 21,
+      splashRadius: 0,
+      energyCost: 15,
+      cooldownSec: 0.56,
+      burstCount: 1,
+      spreadRad: 0,
+      homingTurnRate: 0,
+      bounces: 4,
+      knockback: 290,
+      color: '#5eead4',
+      glowColor: '#2dd4bf',
+      ttlSec: 2.8,
+      description: 'Pink/teal launcher ripping spinning ricochet sawblades.',
+    },
+  ],
+  2: [
+    {
+      id: 't2_plasma',
+      tier: 2,
+      slot: 1,
+      name: 'Plasma Fork Cannon',
+      shortLabel: 'Plasma Fork',
+      behavior: 'lightning_bolt',
+      gunStyle: 'plasma_cannon',
+      fxTag: 'plasma_wave',
+      damage: 32,
+      speed: 1450,
+      gravity: 0,
+      radius: 16,
+      splashRadius: 72,
+      energyCost: 20,
+      cooldownSec: 0.62,
+      burstCount: 1,
+      spreadRad: 0,
+      homingTurnRate: 0,
+      bounces: 0,
+      knockback: 340,
+      color: '#38bdf8',
+      glowColor: '#67e8f9',
+      ttlSec: 1.0,
+      description: 'Hot-pink twin-prong fork snapping jagged blue plasma arcs.',
+    },
+    {
+      id: 't2_rocket',
+      tier: 2,
+      slot: 2,
+      name: 'Cyan Rocket Bazooka',
+      shortLabel: 'Bazooka',
+      behavior: 'rocket',
+      gunStyle: 'rocket_launcher',
+      fxTag: 'smoke_rocket',
+      damage: 38,
+      speed: 920,
+      gravity: 75,
+      radius: 17,
+      splashRadius: 108,
+      energyCost: 24,
+      cooldownSec: 0.85,
+      burstCount: 1,
+      spreadRad: 0,
+      homingTurnRate: 0,
+      bounces: 0,
+      knockback: 460,
+      color: '#fb923c',
+      glowColor: '#fde047',
+      ttlSec: 2.4,
+      description: 'Pink/teal bazooka blasting chunky explosive rockets with smoke.',
+    },
+    {
+      id: 't2_coil',
+      tier: 2,
+      slot: 1,
+      name: 'Orange Coil Railgun',
+      shortLabel: 'Coil Railgun',
+      behavior: 'unibeam',
+      gunStyle: 'coil_railgun',
+      fxTag: 'hyper_rail',
+      damage: 36,
+      speed: 1600,
+      gravity: 0,
+      radius: 18,
+      splashRadius: 70,
+      energyCost: 24,
+      cooldownSec: 0.92,
+      burstCount: 1,
+      spreadRad: 0,
+      homingTurnRate: 0,
+      bounces: 0,
+      knockback: 390,
+      color: '#fb923c',
+      glowColor: '#38bdf8',
+      ttlSec: 0.9,
+      description: 'Cobalt-blue drum rifle piercing foes with an instant rail beam.',
+    },
+    {
+      id: 't2_cryo',
+      tier: 2,
+      slot: 1,
+      name: 'Cryo Frost Cannon',
+      shortLabel: 'Cryo Cannon',
+      behavior: 'frost_orb',
+      gunStyle: 'cryo_cannon',
+      fxTag: 'frost_cloud',
+      damage: 21,
+      speed: 790,
+      gravity: 40,
+      radius: 20,
+      splashRadius: 68,
+      energyCost: 14,
+      cooldownSec: 0.36,
+      burstCount: 2,
+      spreadRad: 0.14,
+      homingTurnRate: 0,
+      bounces: 1,
+      knockback: 310,
+      color: '#67e8f9',
+      glowColor: '#e0f2fe',
+      ttlSec: 1.6,
+      description: 'Red chunky cannon blasting icy cyan frost-puff shockwaves.',
+    },
+    {
+      id: 't2_fire',
+      tier: 2,
+      slot: 2,
+      name: 'Twin Dragon Blaster',
+      shortLabel: 'Dragon Gun',
+      behavior: 'flame_orb',
+      gunStyle: 'fire_blaster',
+      fxTag: 'twin_fire',
+      damage: 22,
+      speed: 880,
+      gravity: 20,
+      radius: 21,
+      splashRadius: 62,
+      energyCost: 16,
+      cooldownSec: 0.42,
+      burstCount: 2,
+      spreadRad: 0.12,
+      homingTurnRate: 0,
+      bounces: 1,
+      knockback: 280,
+      color: '#f97316',
+      glowColor: '#fde047',
+      ttlSec: 1.5,
+      description: 'Gold-trimmed crimson blaster launching blazing twin fireballs.',
+    },
+    {
+      id: 't2_hammer',
+      tier: 2,
+      slot: 2,
+      name: 'Comic Boom Hammer',
+      shortLabel: 'Boom Hammer',
+      behavior: 'melee_wave',
+      gunStyle: 'shock_hammer',
+      fxTag: 'boom_wave',
+      damage: 34,
+      speed: 980,
+      gravity: 0,
+      radius: 28,
+      splashRadius: 82,
+      energyCost: 18,
+      cooldownSec: 0.62,
+      burstCount: 1,
+      spreadRad: 0,
+      homingTurnRate: 0,
+      bounces: 1,
+      knockback: 540,
+      color: '#ef4444',
+      glowColor: '#38bdf8',
+      ttlSec: 0.85,
+      description: 'Oversized cyber mallet slamming massive knockback shockwaves.',
+    },
+  ],
+  3: [
+    {
+      id: 't3_drone',
+      tier: 3,
+      slot: 1,
+      name: 'Pixel Drone Rail',
+      shortLabel: 'Drone Rail',
+      behavior: 'pixel_drone',
+      gunStyle: 'drone_launcher',
+      fxTag: 'homing_drone',
+      damage: 24,
+      speed: 820,
+      gravity: 0,
+      radius: 17,
+      splashRadius: 82,
+      energyCost: 22,
+      cooldownSec: 0.72,
+      burstCount: 2,
+      spreadRad: 0.28,
+      homingTurnRate: 5.4,
+      bounces: 0,
+      knockback: 380,
+      color: '#facc15',
+      glowColor: '#f43f5e',
+      ttlSec: 2.8,
+      description: 'White wing-guarded blaster launching homing pixel attack drones.',
+    },
+    {
+      id: 't3_mega_bubble',
+      tier: 3,
+      slot: 2,
+      name: 'Mega Bio-Bazooka',
+      shortLabel: 'Mega Bio',
+      behavior: 'toxic_bubble',
+      gunStyle: 'mega_bubble',
+      fxTag: 'mega_bio',
+      damage: 38,
+      speed: 780,
+      gravity: 95,
+      radius: 28,
+      splashRadius: 118,
+      energyCost: 24,
+      cooldownSec: 0.78,
+      burstCount: 1,
+      spreadRad: 0,
+      homingTurnRate: 0,
+      bounces: 3,
+      knockback: 470,
+      color: '#84cc16',
+      glowColor: '#bef264',
+      ttlSec: 3.1,
+      description: 'Olive-gold heavy bazooka blasting gigantic toxic splash spheres.',
+    },
+    {
+      id: 't3_trident',
+      tier: 3,
+      slot: 2,
+      name: 'Storm Sky Trident',
+      shortLabel: 'Storm Trident',
+      behavior: 'sky_lightning',
+      gunStyle: 'storm_trident',
+      fxTag: 'sky_lightning',
+      damage: 46,
+      speed: 1800,
+      gravity: 0,
+      radius: 26,
+      splashRadius: 115,
+      energyCost: 30,
+      cooldownSec: 1.05,
+      burstCount: 1,
+      spreadRad: 0,
+      homingTurnRate: 0,
+      bounces: 0,
+      knockback: 520,
+      color: '#facc15',
+      glowColor: '#38bdf8',
+      ttlSec: 0.9,
+      description: 'Golden sun trident summoning sky-shattering cyan lightning bolts.',
+    },
+    {
+      id: 't3_hyper_rocket',
+      tier: 3,
+      slot: 2,
+      name: 'Hyper Dual Bazooka',
+      shortLabel: 'Hyper Bazooka',
+      behavior: 'rocket',
+      gunStyle: 'rocket_launcher',
+      fxTag: 'smoke_rocket',
+      damage: 32,
+      speed: 980,
+      gravity: 50,
+      radius: 19,
+      splashRadius: 122,
+      energyCost: 28,
+      cooldownSec: 0.92,
+      burstCount: 2,
+      spreadRad: 0.16,
+      homingTurnRate: 0,
+      bounces: 0,
+      knockback: 520,
+      color: '#f97316',
+      glowColor: '#fde047',
+      ttlSec: 2.5,
+      description: 'Twin-missile salvo bazooka with colossal comic explosions.',
+    },
+    {
+      id: 't3_omega_beam',
+      tier: 3,
+      slot: 1,
+      name: 'Omega Coil Beam',
+      shortLabel: 'Omega Beam',
+      behavior: 'unibeam',
+      gunStyle: 'coil_railgun',
+      fxTag: 'hyper_rail',
+      damage: 52,
+      speed: 1800,
+      gravity: 0,
+      radius: 26,
+      splashRadius: 108,
+      energyCost: 32,
+      cooldownSec: 1.1,
+      burstCount: 1,
+      spreadRad: 0,
+      homingTurnRate: 0,
+      bounces: 0,
+      knockback: 560,
+      color: '#22d3ee',
+      glowColor: '#fde047',
+      ttlSec: 1.0,
+      description: 'Full-screen blazing super-beam obliterating everything in line.',
+    },
+    {
+      id: 't3_sawnado',
+      tier: 3,
+      slot: 1,
+      name: 'Sawnado Pro X3',
+      shortLabel: 'Sawnado X3',
+      behavior: 'ricochet_shield',
+      gunStyle: 'saw_launcher',
+      fxTag: 'razor_saw',
+      damage: 24,
+      speed: 1060,
+      gravity: 40,
+      radius: 22,
+      splashRadius: 0,
+      energyCost: 24,
+      cooldownSec: 0.72,
+      burstCount: 3,
+      spreadRad: 0.28,
+      homingTurnRate: 0,
+      bounces: 5,
+      knockback: 340,
+      color: '#5eead4',
+      glowColor: '#f43f5e',
+      ttlSec: 3.2,
+      description: 'Triple bouncing razor sawblade storm flooding the arena.',
+    },
+  ],
+};
+
+// Normalize energy costs across the 3-tier draft pool so players never feel locked out of firing
+for (const tier of [1, 2, 3] as WeaponTier[]) {
+  for (const w of TIER_WEAPON_POOL[tier]) {
+    w.energyCost = Math.max(3, Math.min(14, Math.round(w.energyCost * 0.45)));
+    w.cooldownSec = Math.max(0.14, Number((w.cooldownSec * 0.92).toFixed(2)));
+  }
+}
+
+// Boost energy regen for snappy non-stop action
+for (const hid of AVENGER_HERO_ORDER) {
+  AVENGER_HEROES[hid].energyRegenPerSec = Math.max(36, AVENGER_HEROES[hid].energyRegenPerSec * 2);
+}
+
+const WEAPON_BY_ID = new Map<string, AvengerWeaponDef>();
+for (const tier of [1, 2, 3] as WeaponTier[]) {
+  for (const w of TIER_WEAPON_POOL[tier]) {
+    WEAPON_BY_ID.set(w.id, w);
+  }
+}
+
+export function getDefaultLoadout(tier: WeaponTier): [string, string, string] {
+  const pool = TIER_WEAPON_POOL[tier];
+  return [pool[0].id, pool[3].id, pool[5].id];
+}
+
+export function getWeaponById(id: string | undefined, fallbackTier: WeaponTier): AvengerWeaponDef {
+  if (id) {
+    const found = WEAPON_BY_ID.get(id);
+    if (found && found.tier === fallbackTier) return found;
+  }
+  return TIER_WEAPON_POOL[fallbackTier][0];
+}
+
+export function getTierWeapons(tier: WeaponTier): AvengerWeaponDef[] {
+  return TIER_WEAPON_POOL[tier];
+}
 
 export function isAvengerHeroId(val: unknown): val is AvengerHeroId {
   return typeof val === 'string' && val in AVENGER_HEROES;
