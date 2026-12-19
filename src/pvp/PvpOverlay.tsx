@@ -33,6 +33,7 @@ import {
 } from './avengersConfig';
 import { clientToArenaCoords, PvpArenaRenderer } from './arenaRenderer';
 import { pvpSound } from './pvpAudio';
+import { FirebaseWebRtcPvpClient } from './webrtcPvpClient';
 import type {
   ClientToServerMsg,
   PvpInputState,
@@ -101,7 +102,8 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
   } | null>(null);
 
   const wsRef = useRef<WebSocket | null>(null);
-  const transportRef = useRef<'ws' | 'http' | null>(null);
+  const webrtcRef = useRef<FirebaseWebRtcPvpClient | null>(null);
+  const transportRef = useRef<'ws' | 'http' | 'webrtc' | null>(null);
   const httpSessionIdRef = useRef<string | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rendererRef = useRef<PvpArenaRenderer>(new PvpArenaRenderer());
@@ -132,6 +134,10 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
   }, [muted]);
 
   const sendWs = useCallback((msg: ClientToServerMsg) => {
+    if (transportRef.current === 'webrtc' && webrtcRef.current) {
+      webrtcRef.current.send(msg);
+      return;
+    }
     if (transportRef.current === 'ws' && wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify(msg));
       return;
@@ -172,6 +178,10 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ sessionId: sid }),
         }).catch(() => {});
+      }
+      if (webrtcRef.current) {
+        webrtcRef.current.destroy();
+        webrtcRef.current = null;
       }
       transportRef.current = null;
       setWsConnected(false);
@@ -314,17 +324,7 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
           }),
         });
         if (!sessionRes.ok) {
-          let errMsg = 'Arena unavailable — retrying...';
-          try {
-            const errJson = (await sessionRes.json()) as { message?: string };
-            if (errJson.message) errMsg = errJson.message;
-          } catch {
-            errMsg = sessionRes.status === 404 ? 'Republish app to enable Arena' : errMsg;
-          }
-          setWsConnected(false);
-          setWsAuthed(false);
-          setConnError(errMsg);
-          scheduleReconnect(4000);
+          void connectWebRtcFallback();
           return;
         }
         const data = (await sessionRes.json()) as {
@@ -495,13 +495,75 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
       }
     };
 
-    const onFbReady = () => {
-      if (!wsRef.current && !httpSessionIdRef.current && !closedByEffect) {
+    const connectWebRtcFallback = () => {
+      if (closedByEffect || webrtcRef.current) return;
+      const fb = window.__RAGDOLL_FB__;
+      if (!fb || !authUser) {
+        scheduleReconnect(1200);
+        return;
+      }
+      cleanupHttp();
+      transportRef.current = 'webrtc';
+      setConnError('');
+      const client = new FirebaseWebRtcPvpClient({
+        fb,
+        uid: authUser.uid,
+        username: progressRef.current.username,
+        heroId: selectedHero,
+        onMessage: handleServerMessage,
+      });
+      webrtcRef.current = client;
+      void client.start().catch(() => {
+        if (!closedByEffect) {
+          setConnError('Could not connect to Arena.');
+          webrtcRef.current?.destroy();
+          webrtcRef.current = null;
+          transportRef.current = null;
+        }
+      });
+    };
+
+    const startSmartConnect = async () => {
+      if (closedByEffect) return;
+      const fb = window.__RAGDOLL_FB__;
+      if (!fb) {
+        scheduleReconnect(1000);
+        return;
+      }
+      // Probe whether a live Node Arena backend exists on this origin.
+      // On static hosts (e.g. Cloudflare Workers), /api/pvp/health returns 404 or HTML,
+      // so we switch directly to Firebase Firestore + WebRTC Arena with zero delay.
+      let hasNodeArena = false;
+      const probeCtrl = new AbortController();
+      const probeTimer = window.setTimeout(() => probeCtrl.abort(), 1400);
+      try {
+        const res = await fetch('/api/pvp/health', { cache: 'no-store', signal: probeCtrl.signal });
+        const ct = res.headers.get('content-type') || '';
+        if (res.ok && ct.includes('application/json')) {
+          const j = (await res.json()) as { ok?: boolean; transports?: unknown };
+          hasNodeArena = Boolean(j.ok && Array.isArray(j.transports));
+        }
+      } catch {
+        hasNodeArena = false;
+      } finally {
+        clearTimeout(probeTimer);
+      }
+
+      if (closedByEffect) return;
+      if (hasNodeArena) {
         void connectWs();
+      } else {
+        connectWebRtcFallback();
+      }
+    };
+
+    const onFbReady = () => {
+      if (!wsRef.current && !httpSessionIdRef.current && !webrtcRef.current && !closedByEffect) {
+        void startSmartConnect();
       }
     };
     window.addEventListener('ragdoll-fb-ready', onFbReady);
-    void connectWs();
+    void startSmartConnect();
 
     return () => {
       closedByEffect = true;
@@ -518,6 +580,10 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
         wsRef.current = null;
       }
       cleanupHttp();
+      if (webrtcRef.current) {
+        webrtcRef.current.destroy();
+        webrtcRef.current = null;
+      }
       transportRef.current = null;
     };
   }, [authUser?.uid, authUser?.emailVerified, progress.username]);

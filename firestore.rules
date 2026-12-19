@@ -245,6 +245,94 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidOptionalStringList(val, maxItems, maxItemLen) {
+      return val is list
+        && val.size() <= maxItems
+        && (val.size() == 0 || isValidString(val[0], 1, maxItemLen));
+    }
+
+    function isValidPvpPresence(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'username',
+          'heroId',
+          'seekingRandom',
+          'roomId',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'username',
+          'heroId',
+          'seekingRandom',
+          'roomId',
+          'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && isValidUsername(data.username)
+        && isValidString(data.heroId, 1, 32)
+        && data.seekingRandom is bool
+        && isValidString(data.roomId, 0, 64)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPvpRoom(data, roomId) {
+      return data.keys().hasAll([
+          'roomId',
+          'kind',
+          'hostUid',
+          'guestUid',
+          'hostUsername',
+          'guestUsername',
+          'hostHero',
+          'guestHero',
+          'offerSdp',
+          'answerSdp',
+          'hostCandidates',
+          'guestCandidates',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'roomId',
+          'kind',
+          'hostUid',
+          'guestUid',
+          'hostUsername',
+          'guestUsername',
+          'hostHero',
+          'guestHero',
+          'offerSdp',
+          'answerSdp',
+          'hostCandidates',
+          'guestCandidates',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.roomId)
+        && data.roomId == roomId
+        && data.roomId.size() <= 64
+        && data.kind in ['random', 'invite']
+        && isValidId(data.hostUid)
+        && isValidId(data.guestUid)
+        && data.hostUid != data.guestUid
+        && isValidUsername(data.hostUsername)
+        && isValidUsernameOrEmpty(data.guestUsername)
+        && isValidString(data.hostHero, 1, 32)
+        && isValidString(data.guestHero, 0, 32)
+        && isValidString(data.offerSdp, 0, 16000)
+        && isValidString(data.answerSdp, 0, 16000)
+        && isValidOptionalStringList(data.hostCandidates, 25, 1024)
+        && isValidOptionalStringList(data.guestCandidates, 25, 1024)
+        && data.status in ['waiting', 'active', 'closed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     match /players/{playerId} {
       allow get: if isValidId(playerId) && isOwner(playerId);
       allow list: if false;
@@ -349,6 +437,58 @@ service cloud.firestore {
         );
 
       allow delete: if false;
+    }
+
+    match /pvpPresence/{userId} {
+      allow get: if isValidId(userId) && isSignedIn();
+      allow list: if isSignedIn();
+
+      allow create: if isValidId(userId)
+        && isVerifiedUser()
+        && isOwner(userId)
+        && isValidPvpPresence(incoming(), userId)
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isVerifiedUser()
+        && isOwner(userId)
+        && isValidPvpPresence(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isValidId(userId)
+        && isVerifiedUser()
+        && isOwner(userId);
+    }
+
+    match /pvpRooms/{roomId} {
+      allow get: if isValidId(roomId)
+        && isSignedIn()
+        && (existing().hostUid == request.auth.uid || existing().guestUid == request.auth.uid);
+
+      allow list: if isSignedIn()
+        && (resource.data.hostUid == request.auth.uid || resource.data.guestUid == request.auth.uid);
+
+      allow create: if isValidId(roomId)
+        && isVerifiedUser()
+        && isValidPvpRoom(incoming(), roomId)
+        && incoming().hostUid == request.auth.uid
+        && incoming().status == 'waiting'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(roomId)
+        && isVerifiedUser()
+        && isValidPvpRoom(incoming(), roomId)
+        && (existing().hostUid == request.auth.uid || existing().guestUid == request.auth.uid)
+        && incoming().hostUid == existing().hostUid
+        && incoming().guestUid == existing().guestUid
+        && incoming().roomId == existing().roomId
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isValidId(roomId)
+        && isVerifiedUser()
+        && (existing().hostUid == request.auth.uid || existing().guestUid == request.auth.uid);
     }
 
     match /{document=**} {

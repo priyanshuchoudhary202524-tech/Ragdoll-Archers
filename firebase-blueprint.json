@@ -215,6 +215,65 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "PvpPresence": {
+      "title": "PvpPresence",
+      "description": "Ephemeral Online PvP lobby presence and random matchmaking flag (zero PII).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "username": { "type": "string", "minLength": 3, "maxLength": 20 },
+        "heroId": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "seekingRandom": { "type": "boolean" },
+        "roomId": { "type": "string", "minLength": 0, "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "heroId", "seekingRandom", "roomId", "updatedAt"]
+    },
+    "PvpRoom": {
+      "title": "PvpRoom",
+      "description": "WebRTC SDP offer/answer and ICE candidate signaling document scoped to the two fighters.",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "kind": { "type": "string", "enum": ["random", "invite"] },
+        "hostUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "guestUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "hostUsername": { "type": "string", "minLength": 3, "maxLength": 20 },
+        "guestUsername": { "type": "string", "minLength": 0, "maxLength": 20 },
+        "hostHero": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "guestHero": { "type": "string", "minLength": 0, "maxLength": 32 },
+        "offerSdp": { "type": "string", "minLength": 0, "maxLength": 16000 },
+        "answerSdp": { "type": "string", "minLength": 0, "maxLength": 16000 },
+        "hostCandidates": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 1024 }
+        },
+        "guestCandidates": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 1024 }
+        },
+        "status": { "type": "string", "enum": ["waiting", "active", "closed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "roomId",
+        "kind",
+        "hostUid",
+        "guestUid",
+        "hostUsername",
+        "guestUsername",
+        "hostHero",
+        "guestHero",
+        "offerSdp",
+        "answerSdp",
+        "hostCandidates",
+        "guestCandidates",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "auth": {
@@ -236,6 +295,14 @@
     "/pvpInvites/{inviteId}": {
       "schema": { "$ref": "#/entities/PvpInvite" },
       "description": "Direct PvP duel invites scoped to sender and recipient."
+    },
+    "/pvpPresence/{userId}": {
+      "schema": { "$ref": "#/entities/PvpPresence" },
+      "description": "Ephemeral Online PvP lobby presence and matchmaking heartbeat keyed by Auth UID."
+    },
+    "/pvpRooms/{roomId}": {
+      "schema": { "$ref": "#/entities/PvpRoom" },
+      "description": "WebRTC P2P signaling room scoped to host and guest UIDs."
     }
   }
 }

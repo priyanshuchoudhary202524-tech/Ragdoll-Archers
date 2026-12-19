@@ -10,6 +10,7 @@ import {
 } from 'firebase/auth';
 import {
   collection,
+  deleteDoc,
   doc,
   documentId,
   getCountFromServer,
@@ -125,6 +126,32 @@ export interface PvpInviteRecord {
   heroId: string;
   status: 'pending' | 'accepted' | 'declined' | 'cancelled';
   createdAtMs: number;
+}
+
+export interface PvpPresenceRecord {
+  uid: string;
+  username: string;
+  heroId: string;
+  seekingRandom: boolean;
+  roomId: string;
+  updatedAtMs: number;
+}
+
+export interface PvpRoomSignalRecord {
+  roomId: string;
+  kind: 'random' | 'invite';
+  hostUid: string;
+  guestUid: string;
+  hostUsername: string;
+  guestUsername: string;
+  hostHero: string;
+  guestHero: string;
+  offerSdp: string;
+  answerSdp: string;
+  hostCandidates: string[];
+  guestCandidates: string[];
+  status: 'waiting' | 'active' | 'closed';
+  updatedAtMs: number;
 }
 
 const app = initializeApp(firebaseConfig);
@@ -1278,6 +1305,204 @@ export async function fetchLeaderboardAndCount(): Promise<{
   }
 }
 
+export async function setPvpPresence(params: {
+  username: string;
+  heroId: string;
+  seekingRandom: boolean;
+  roomId?: string;
+}): Promise<void> {
+  const currentUser = auth.currentUser;
+  if (!currentUser || !currentUser.emailVerified) return;
+  const cleanUser = normalizeUsername(params.username);
+  if (!isValidUsernameFormat(cleanUser)) return;
+  const path = `pvpPresence/${currentUser.uid}`;
+  try {
+    await setDoc(doc(db, 'pvpPresence', currentUser.uid), {
+      uid: currentUser.uid,
+      username: cleanUser,
+      heroId: (params.heroId || 'ironman').slice(0, 32),
+      seekingRandom: Boolean(params.seekingRandom),
+      roomId: (params.roomId || '').slice(0, 64),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    console.warn('setPvpPresence warning on', path, error);
+  }
+}
+
+export async function clearPvpPresence(): Promise<void> {
+  const currentUser = auth.currentUser;
+  if (!currentUser || !currentUser.emailVerified) return;
+  try {
+    await deleteDoc(doc(db, 'pvpPresence', currentUser.uid));
+  } catch {
+    // Ignore cleanup errors on tab close
+  }
+}
+
+export function subscribePvpPresence(
+  callback: (players: PvpPresenceRecord[]) => void
+): () => void {
+  const currentUser = auth.currentUser;
+  if (!currentUser) {
+    callback([]);
+    return () => {};
+  }
+  const q = query(collection(db, 'pvpPresence'), limit(50));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const now = Date.now();
+      const rows: PvpPresenceRecord[] = [];
+      snap.forEach((docSnap) => {
+        const d = docSnap.data() as Record<string, unknown>;
+        const tsRaw = d.updatedAt as { toMillis?: () => number } | undefined;
+        const updatedAtMs = typeof tsRaw?.toMillis === 'function' ? tsRaw.toMillis() : now;
+        if (now - updatedAtMs <= 45000) {
+          rows.push({
+            uid: typeof d.uid === 'string' ? d.uid : docSnap.id,
+            username: typeof d.username === 'string' ? d.username : '',
+            heroId: typeof d.heroId === 'string' ? d.heroId : 'ironman',
+            seekingRandom: Boolean(d.seekingRandom),
+            roomId: typeof d.roomId === 'string' ? d.roomId : '',
+            updatedAtMs,
+          });
+        }
+      });
+      callback(rows);
+    },
+    (err) => {
+      console.warn('pvpPresence listener warning:', err);
+    }
+  );
+}
+
+function parsePvpRoomDoc(id: string, d: Record<string, unknown>): PvpRoomSignalRecord {
+  const tsRaw = d.updatedAt as { toMillis?: () => number } | undefined;
+  return {
+    roomId: typeof d.roomId === 'string' ? d.roomId : id,
+    kind: d.kind === 'invite' ? 'invite' : 'random',
+    hostUid: typeof d.hostUid === 'string' ? d.hostUid : '',
+    guestUid: typeof d.guestUid === 'string' ? d.guestUid : '',
+    hostUsername: typeof d.hostUsername === 'string' ? d.hostUsername : '',
+    guestUsername: typeof d.guestUsername === 'string' ? d.guestUsername : '',
+    hostHero: typeof d.hostHero === 'string' ? d.hostHero : 'ironman',
+    guestHero: typeof d.guestHero === 'string' ? d.guestHero : '',
+    offerSdp: typeof d.offerSdp === 'string' ? d.offerSdp : '',
+    answerSdp: typeof d.answerSdp === 'string' ? d.answerSdp : '',
+    hostCandidates: Array.isArray(d.hostCandidates) ? d.hostCandidates.filter((x): x is string => typeof x === 'string').slice(0, 25) : [],
+    guestCandidates: Array.isArray(d.guestCandidates) ? d.guestCandidates.filter((x): x is string => typeof x === 'string').slice(0, 25) : [],
+    status: d.status === 'active' || d.status === 'closed' ? d.status : 'waiting',
+    updatedAtMs: typeof tsRaw?.toMillis === 'function' ? tsRaw.toMillis() : Date.now(),
+  };
+}
+
+export async function createPvpRoomSignal(payload: {
+  roomId: string;
+  kind: 'random' | 'invite';
+  guestUid: string;
+  hostUsername: string;
+  guestUsername?: string;
+  hostHero: string;
+  offerSdp?: string;
+  hostCandidates?: string[];
+}): Promise<void> {
+  const currentUser = auth.currentUser;
+  if (!currentUser || !currentUser.emailVerified) {
+    throw new Error('Sign in required to create a PvP room.');
+  }
+  const cleanHost = normalizeUsername(payload.hostUsername);
+  const cleanGuest = payload.guestUsername ? normalizeUsername(payload.guestUsername) : '';
+  await setDoc(doc(db, 'pvpRooms', payload.roomId), {
+    roomId: payload.roomId.slice(0, 64),
+    kind: payload.kind,
+    hostUid: currentUser.uid,
+    guestUid: payload.guestUid,
+    hostUsername: cleanHost,
+    guestUsername: cleanGuest,
+    hostHero: payload.hostHero.slice(0, 32),
+    guestHero: '',
+    offerSdp: (payload.offerSdp || '').slice(0, 16000),
+    answerSdp: '',
+    hostCandidates: (payload.hostCandidates || []).slice(0, 25).map((c) => c.slice(0, 1024)),
+    guestCandidates: [],
+    status: 'waiting',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function updatePvpRoomSignal(
+  roomId: string,
+  patch: Partial<{
+    guestUsername: string;
+    guestHero: string;
+    offerSdp: string;
+    answerSdp: string;
+    hostCandidates: string[];
+    guestCandidates: string[];
+    status: 'waiting' | 'active' | 'closed';
+  }>
+): Promise<void> {
+  const currentUser = auth.currentUser;
+  if (!currentUser || !currentUser.emailVerified) return;
+  const cleanPatch: Record<string, unknown> = { updatedAt: serverTimestamp() };
+  if (typeof patch.guestUsername === 'string') cleanPatch.guestUsername = normalizeUsername(patch.guestUsername);
+  if (typeof patch.guestHero === 'string') cleanPatch.guestHero = patch.guestHero.slice(0, 32);
+  if (typeof patch.offerSdp === 'string') cleanPatch.offerSdp = patch.offerSdp.slice(0, 16000);
+  if (typeof patch.answerSdp === 'string') cleanPatch.answerSdp = patch.answerSdp.slice(0, 16000);
+  if (Array.isArray(patch.hostCandidates)) {
+    cleanPatch.hostCandidates = patch.hostCandidates.slice(0, 25).map((c) => c.slice(0, 1024));
+  }
+  if (Array.isArray(patch.guestCandidates)) {
+    cleanPatch.guestCandidates = patch.guestCandidates.slice(0, 25).map((c) => c.slice(0, 1024));
+  }
+  if (patch.status) cleanPatch.status = patch.status;
+  await updateDoc(doc(db, 'pvpRooms', roomId), cleanPatch);
+}
+
+export async function getPvpRoomSignal(roomId: string): Promise<PvpRoomSignalRecord | null> {
+  const currentUser = auth.currentUser;
+  if (!currentUser) return null;
+  const snap = await getDoc(doc(db, 'pvpRooms', roomId));
+  if (!snap.exists()) return null;
+  return parsePvpRoomDoc(snap.id, snap.data() as Record<string, unknown>);
+}
+
+export function subscribePvpRoomSignal(
+  roomId: string,
+  callback: (room: PvpRoomSignalRecord | null) => void
+): () => void {
+  const currentUser = auth.currentUser;
+  if (!currentUser) {
+    callback(null);
+    return () => {};
+  }
+  return onSnapshot(
+    doc(db, 'pvpRooms', roomId),
+    (snap) => {
+      if (!snap.exists()) {
+        callback(null);
+        return;
+      }
+      callback(parsePvpRoomDoc(snap.id, snap.data() as Record<string, unknown>));
+    },
+    (err) => {
+      console.warn('pvpRooms listener warning:', err);
+    }
+  );
+}
+
+export async function deletePvpRoomSignal(roomId: string): Promise<void> {
+  const currentUser = auth.currentUser;
+  if (!currentUser || !currentUser.emailVerified) return;
+  try {
+    await deleteDoc(doc(db, 'pvpRooms', roomId));
+  } catch {
+    // Ignore cleanup errors
+  }
+}
+
 const bridge = {
   subscribeAuth,
   signInWithGoogle,
@@ -1291,6 +1516,14 @@ const bridge = {
   subscribeIncomingInvites,
   respondToPvpInvite,
   recordPvpMatchResult,
+  setPvpPresence,
+  clearPvpPresence,
+  subscribePvpPresence,
+  createPvpRoomSignal,
+  updatePvpRoomSignal,
+  getPvpRoomSignal,
+  subscribePvpRoomSignal,
+  deletePvpRoomSignal,
   normalizeUsername,
   isValidUsernameFormat,
   fetchTotalPlayerCount,
