@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import express from 'express';
 import fs from 'fs';
 import http from 'http';
@@ -51,7 +52,11 @@ const adminApp = getApps().length
 const adminAuth = getAuth(adminApp);
 
 interface ClientSession {
-  ws: WebSocket;
+  ws?: WebSocket;
+  httpSessionId?: string;
+  httpQueue: ServerToClientMsg[];
+  httpWaiter: (() => void) | null;
+  lastSeenAt: number;
   uid: string;
   username: string;
   heroId: AvengerHeroId;
@@ -101,6 +106,7 @@ interface MatchRoom {
 }
 
 const sessions = new Map<WebSocket, ClientSession>();
+const httpSessions = new Map<string, ClientSession>();
 const onlineByUid = new Map<string, ClientSession>();
 const matchmakingQueue: string[] = [];
 const rooms = new Map<string, MatchRoom>();
@@ -168,11 +174,63 @@ function sendMsg(ws: WebSocket | undefined, msg: ServerToClientMsg): void {
   ws.send(JSON.stringify(msg));
 }
 
+function sendToSession(session: ClientSession | undefined, msg: ServerToClientMsg): void {
+  if (!session) return;
+  if (session.ws) {
+    sendMsg(session.ws, msg);
+    return;
+  }
+  if (!session.httpSessionId) return;
+  if (msg.type === 'STATE') {
+    const existingStateIdx = session.httpQueue.findIndex((m) => m.type === 'STATE');
+    if (existingStateIdx !== -1) {
+      session.httpQueue[existingStateIdx] = msg;
+    } else {
+      session.httpQueue.push(msg);
+    }
+  } else {
+    session.httpQueue.push(msg);
+  }
+  if (session.httpQueue.length > 64) {
+    session.httpQueue.splice(0, session.httpQueue.length - 64);
+  }
+  if (session.httpWaiter) {
+    const wake = session.httpWaiter;
+    session.httpWaiter = null;
+    wake();
+  }
+}
+
+function closeSession(session: ClientSession, reason?: string): void {
+  if (session.httpSessionId) {
+    httpSessions.delete(session.httpSessionId);
+  }
+  if (session.httpWaiter) {
+    const wake = session.httpWaiter;
+    session.httpWaiter = null;
+    wake();
+  }
+  if (session.ws) {
+    sessions.delete(session.ws);
+    if (session.ws.readyState === WebSocket.OPEN || session.ws.readyState === WebSocket.CONNECTING) {
+      session.ws.close(4000, reason || 'Session closed');
+    }
+  }
+  if (session.authenticated) {
+    if (onlineByUid.get(session.uid) === session) {
+      onlineByUid.delete(session.uid);
+    }
+    removeFromQueue(session.uid);
+    handleLeaveRoom(session);
+    broadcastPresence();
+  }
+}
+
 function broadcastPresence(): void {
   const onlineCount = onlineByUid.size;
   const queueCount = matchmakingQueue.length;
   for (const session of onlineByUid.values()) {
-    sendMsg(session.ws, { type: 'PRESENCE', onlineCount, queueCount });
+    sendToSession(session, { type: 'PRESENCE', onlineCount, queueCount });
   }
 }
 
@@ -764,7 +822,7 @@ function broadcastRoomState(room: MatchRoom): void {
     if (!f) continue;
     const sess = onlineByUid.get(f.uid);
     if (sess && sess.roomId === room.id) {
-      sendMsg(sess.ws, { type: 'STATE', snapshot });
+      sendToSession(sess, { type: 'STATE', snapshot });
     }
   }
 }
@@ -777,7 +835,7 @@ function emitMatchResult(room: MatchRoom): void {
   for (const f of [f0, f1]) {
     const sess = onlineByUid.get(f.uid);
     if (sess && sess.roomId === room.id) {
-      sendMsg(sess.ws, {
+      sendToSession(sess, {
         type: 'MATCH_RESULT',
         roomId: room.id,
         winnerUid: room.matchWinnerUid,
@@ -832,14 +890,14 @@ function startRoomSimulation(room: MatchRoom): void {
 
   const s0 = onlineByUid.get(f0.uid);
   const s1 = onlineByUid.get(f1.uid);
-  sendMsg(s0?.ws, {
+  sendToSession(s0, {
     type: 'MATCH_FOUND',
     roomId: room.id,
     youIndex: 0,
     opponentUsername: f1.username,
     opponentHero: f1.heroId,
   });
-  sendMsg(s1?.ws, {
+  sendToSession(s1, {
     type: 'MATCH_FOUND',
     roomId: room.id,
     youIndex: 1,
@@ -1019,19 +1077,372 @@ function tryPairRandomQueue(): void {
   }
 }
 
+async function authenticateSession(
+  session: ClientSession,
+  token: unknown,
+  username: unknown,
+  heroId: unknown
+): Promise<{ ok: true; uid: string; username: string; onlineCount: number } | { ok: false; message: string }> {
+  try {
+    if (typeof token !== 'string' || !token) {
+      return { ok: false, message: 'Missing Firebase auth token.' };
+    }
+    const decoded = await adminAuth.verifyIdToken(token);
+    if (!decoded.uid || decoded.email_verified !== true) {
+      return { ok: false, message: 'Verified Google account required.' };
+    }
+    const uname = typeof username === 'string' ? username.trim().toLowerCase() : '';
+    if (!USERNAME_REGEX.test(uname)) {
+      return { ok: false, message: 'Set your unique username first.' };
+    }
+    const prev = onlineByUid.get(decoded.uid);
+    if (prev && prev !== session) {
+      closeSession(prev, 'Replaced by new session');
+    }
+    session.uid = decoded.uid;
+    session.username = uname;
+    session.heroId = isAvengerHeroId(heroId) ? heroId : 'ironman';
+    session.authenticated = true;
+    session.lastSeenAt = Date.now();
+    onlineByUid.set(session.uid, session);
+    return {
+      ok: true,
+      uid: session.uid,
+      username: session.username,
+      onlineCount: onlineByUid.size,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : 'Authentication failed.',
+    };
+  }
+}
+
+async function handleClientMessage(
+  session: ClientSession,
+  msg: ClientToServerMsg,
+  onAuthSuccess?: () => void
+): Promise<void> {
+  session.lastSeenAt = Date.now();
+
+  if (msg.type === 'PING') {
+    sendToSession(session, { type: 'PONG', t: msg.t });
+    return;
+  }
+
+  if (msg.type === 'AUTH') {
+    const res = await authenticateSession(session, msg.token, msg.username, msg.heroId);
+    if (!res.ok) {
+      sendToSession(session, { type: 'AUTH_ERROR', message: res.message });
+      return;
+    }
+    onAuthSuccess?.();
+    sendToSession(session, {
+      type: 'AUTH_OK',
+      uid: res.uid,
+      username: res.username,
+      onlineCount: res.onlineCount,
+    });
+    broadcastPresence();
+    return;
+  }
+
+  if (!session.authenticated) {
+    sendToSession(session, { type: 'AUTH_ERROR', message: 'Not authenticated.' });
+    return;
+  }
+
+  if (msg.type === 'UPDATE_HERO') {
+    if (isAvengerHeroId(msg.heroId)) {
+      session.heroId = msg.heroId;
+    }
+    return;
+  }
+
+  if (msg.type === 'FIND_RANDOM') {
+    handleLeaveRoom(session);
+    removeFromQueue(session.uid);
+    if (isAvengerHeroId(msg.heroId)) {
+      session.heroId = msg.heroId;
+    }
+    matchmakingQueue.push(session.uid);
+    sendToSession(session, {
+      type: 'QUEUE_JOINED',
+      position: matchmakingQueue.indexOf(session.uid) + 1,
+      onlineCount: onlineByUid.size,
+    });
+    broadcastPresence();
+    tryPairRandomQueue();
+    return;
+  }
+
+  if (msg.type === 'CANCEL_QUEUE') {
+    removeFromQueue(session.uid);
+    sendToSession(session, { type: 'QUEUE_LEFT' });
+    broadcastPresence();
+    return;
+  }
+
+  if (msg.type === 'CREATE_INVITE_ROOM') {
+    if (!ROOM_ID_REGEX.test(msg.roomId)) {
+      sendToSession(session, { type: 'ROOM_ERROR', message: 'Invalid room identifier.' });
+      return;
+    }
+    removeFromQueue(session.uid);
+    handleLeaveRoom(session);
+    if (isAvengerHeroId(msg.heroId)) {
+      session.heroId = msg.heroId;
+    }
+    const room: MatchRoom = {
+      id: msg.roomId,
+      kind: 'invite',
+      hostUid: session.uid,
+      targetUid: typeof msg.targetUid === 'string' ? msg.targetUid : undefined,
+      inviteId: typeof msg.inviteId === 'string' ? msg.inviteId : undefined,
+      phase: 'WAITING_OPPONENT',
+      round: 1,
+      tier: 1,
+      phaseTimer: 0,
+      roundWinnerUid: null,
+      matchWinnerUid: null,
+      winReason: null,
+      fighters: [createFighter(session.uid, session.username, session.heroId, 0), null],
+      projectiles: [],
+      pickups: [],
+      events: [],
+      nextEntityId: 1,
+      pickupSpawnTimer: 7.5,
+      tickInterval: null,
+      resultEmitted: false,
+    };
+    rooms.set(room.id, room);
+    session.roomId = room.id;
+    sendToSession(session, { type: 'ROOM_WAITING', roomId: room.id, heroId: session.heroId });
+
+    if (room.targetUid) {
+      const targetSess = onlineByUid.get(room.targetUid);
+      if (targetSess) {
+        sendToSession(targetSess, {
+          type: 'LIVE_INVITE',
+          invite: {
+            inviteId: room.inviteId,
+            roomId: room.id,
+            fromUid: session.uid,
+            fromUsername: session.username,
+            heroId: session.heroId,
+          },
+        });
+      }
+    }
+    return;
+  }
+
+  if (msg.type === 'JOIN_INVITE_ROOM') {
+    if (!ROOM_ID_REGEX.test(msg.roomId)) {
+      sendToSession(session, { type: 'ROOM_ERROR', message: 'Invalid room identifier.' });
+      return;
+    }
+    removeFromQueue(session.uid);
+    handleLeaveRoom(session);
+    if (isAvengerHeroId(msg.heroId)) {
+      session.heroId = msg.heroId;
+    }
+    const room = rooms.get(msg.roomId);
+    if (!room) {
+      sendToSession(session, {
+        type: 'ROOM_ERROR',
+        message: 'Invite room closed or expired. Ask your friend to send a fresh invite.',
+      });
+      return;
+    }
+    if (room.fighters[0].uid === session.uid) {
+      sendToSession(session, { type: 'ROOM_ERROR', message: 'Cannot battle yourself.' });
+      return;
+    }
+    if (room.fighters[1] !== null || room.phase !== 'WAITING_OPPONENT') {
+      sendToSession(session, { type: 'ROOM_ERROR', message: 'This invite match already started.' });
+      return;
+    }
+    if (room.targetUid && room.targetUid !== session.uid) {
+      sendToSession(session, { type: 'ROOM_ERROR', message: 'This invite is reserved for another player.' });
+      return;
+    }
+    room.fighters[1] = createFighter(session.uid, session.username, session.heroId, 1);
+    session.roomId = room.id;
+    startRoomSimulation(room);
+    return;
+  }
+
+  if (msg.type === 'INPUT' && session.roomId) {
+    const room = rooms.get(session.roomId);
+    if (!room) return;
+    const fighter =
+      room.fighters[0].uid === session.uid
+        ? room.fighters[0]
+        : room.fighters[1]?.uid === session.uid
+          ? room.fighters[1]
+          : null;
+    if (!fighter) return;
+    const raw = msg.input;
+    fighter.input = {
+      left: Boolean(raw.left),
+      right: Boolean(raw.right),
+      up: Boolean(raw.up),
+      down: Boolean(raw.down),
+      aimX: Number.isFinite(raw.aimX) ? clamp(raw.aimX, 0, PVP_ARENA_WIDTH) : fighter.x,
+      aimY: Number.isFinite(raw.aimY) ? clamp(raw.aimY, 0, PVP_ARENA_HEIGHT) : fighter.y - 45,
+      firePrimary: Boolean(raw.firePrimary),
+      fireSecondary: Boolean(raw.fireSecondary),
+      special: Boolean(raw.special),
+      seq: typeof raw.seq === 'number' ? raw.seq : 0,
+    };
+    return;
+  }
+
+  if (msg.type === 'LEAVE_ROOM') {
+    handleLeaveRoom(session);
+    broadcastPresence();
+  }
+}
+
 async function startServer(): Promise<void> {
   const app = express();
   app.set('trust proxy', true);
   app.use(express.json({ limit: '64kb' }));
 
   app.get('/api/pvp/health', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
     res.json({
       ok: true,
       onlinePlayers: onlineByUid.size,
       queueLength: matchmakingQueue.length,
       activeRooms: rooms.size,
+      transports: ['ws', 'http'],
     });
   });
+
+  app.post('/api/pvp/session', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const body = (req.body || {}) as { token?: unknown; username?: unknown; heroId?: unknown };
+    const httpSessionId = crypto.randomBytes(24).toString('hex');
+    const session: ClientSession = {
+      httpSessionId,
+      httpQueue: [],
+      httpWaiter: null,
+      lastSeenAt: Date.now(),
+      uid: '',
+      username: '',
+      heroId: 'ironman',
+      roomId: null,
+      authenticated: false,
+    };
+    const authRes = await authenticateSession(session, body.token, body.username, body.heroId);
+    if (!authRes.ok) {
+      res.status(401).json({ ok: false, message: authRes.message });
+      return;
+    }
+    httpSessions.set(httpSessionId, session);
+    broadcastPresence();
+    res.json({
+      ok: true,
+      sessionId: httpSessionId,
+      auth: {
+        type: 'AUTH_OK',
+        uid: authRes.uid,
+        username: authRes.username,
+        onlineCount: authRes.onlineCount,
+      } satisfies ServerToClientMsg,
+    });
+  });
+
+  app.post('/api/pvp/send', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const body = (req.body || {}) as { sessionId?: unknown; msg?: ClientToServerMsg };
+    const sessionId = typeof body.sessionId === 'string' ? body.sessionId : '';
+    const session = httpSessions.get(sessionId);
+    if (!session || !session.authenticated) {
+      res.status(404).json({ ok: false, message: 'Session expired.' });
+      return;
+    }
+    if (!body.msg || typeof body.msg !== 'object' || typeof body.msg.type !== 'string') {
+      res.status(400).json({ ok: false, message: 'Invalid message.' });
+      return;
+    }
+    await handleClientMessage(session, body.msg);
+    res.json({ ok: true });
+  });
+
+  app.get('/api/pvp/poll', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const sessionId = typeof req.query.sessionId === 'string' ? req.query.sessionId : '';
+    const session = httpSessions.get(sessionId);
+    if (!session || !session.authenticated) {
+      res.status(404).json({ ok: false, message: 'Session expired.' });
+      return;
+    }
+    session.lastSeenAt = Date.now();
+    if (session.httpQueue.length > 0) {
+      const messages = session.httpQueue.splice(0, session.httpQueue.length);
+      res.json({ ok: true, messages });
+      return;
+    }
+    let finished = false;
+    const flush = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      if (session.httpWaiter === flush) {
+        session.httpWaiter = null;
+      }
+      if (!httpSessions.has(sessionId)) {
+        if (!res.headersSent) {
+          res.status(404).json({ ok: false, message: 'Session closed.' });
+        }
+        return;
+      }
+      const messages = session.httpQueue.splice(0, session.httpQueue.length);
+      if (!res.headersSent) {
+        res.json({ ok: true, messages });
+      }
+    };
+    const timer = setTimeout(flush, 1500);
+    if (session.httpWaiter) {
+      const prev = session.httpWaiter;
+      session.httpWaiter = null;
+      prev();
+    }
+    session.httpWaiter = flush;
+    req.on('close', () => {
+      if (!finished) {
+        finished = true;
+        clearTimeout(timer);
+        if (session.httpWaiter === flush) {
+          session.httpWaiter = null;
+        }
+      }
+    });
+  });
+
+  app.post('/api/pvp/disconnect', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const body = (req.body || {}) as { sessionId?: unknown };
+    const sessionId = typeof body.sessionId === 'string' ? body.sessionId : '';
+    const session = httpSessions.get(sessionId);
+    if (session) {
+      closeSession(session, 'Client disconnected');
+    }
+    res.json({ ok: true });
+  });
+
+  setInterval(() => {
+    const now = Date.now();
+    for (const session of Array.from(httpSessions.values())) {
+      if (now - session.lastSeenAt > 30000) {
+        closeSession(session, 'HTTP session timed out');
+      }
+    }
+  }, 10000);
 
   if (process.env.NODE_ENV === 'production') {
     const distDir = path.resolve(__dirname, 'dist');
@@ -1042,8 +1453,53 @@ async function startServer(): Promise<void> {
   } else {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: { middlewareMode: true, hmr: false, ws: false },
       appType: 'spa',
+    });
+    app.get('/@vite/client', (_req, res) => {
+      res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store');
+      res.send(`
+const sheetsMap = new Map();
+export function updateStyle(id, content) {
+  let style = sheetsMap.get(id);
+  if (!style) {
+    style = document.createElement('style');
+    style.setAttribute('type', 'text/css');
+    style.setAttribute('data-vite-dev-id', id);
+    document.head.appendChild(style);
+    sheetsMap.set(id, style);
+  }
+  style.textContent = content;
+}
+export function removeStyle(id) {
+  const style = sheetsMap.get(id);
+  if (style) {
+    document.head.removeChild(style);
+    sheetsMap.delete(id);
+  }
+}
+export function injectQuery(url, queryToInject) {
+  if (!url || (url[0] !== '.' && url[0] !== '/')) return url;
+  const pathname = url.replace(/[?#].*$/, '');
+  const { search, hash } = new URL(url, 'http://vite.dev');
+  return pathname + '?' + queryToInject + (search ? '&' + search.slice(1) : '') + (hash || '');
+}
+export function createHotContext() {
+  return {
+    data: {},
+    accept() {},
+    acceptExports() {},
+    dispose() {},
+    prune() {},
+    invalidate() {},
+    on() {},
+    off() {},
+    send() {},
+  };
+}
+export class ErrorOverlay extends HTMLElement {}
+`);
     });
     app.use(vite.middlewares);
   }
@@ -1054,6 +1510,9 @@ async function startServer(): Promise<void> {
   wss.on('connection', (ws) => {
     const session: ClientSession = {
       ws,
+      httpQueue: [],
+      httpWaiter: null,
+      lastSeenAt: Date.now(),
       uid: '',
       username: '',
       heroId: 'ironman',
@@ -1064,7 +1523,7 @@ async function startServer(): Promise<void> {
 
     const authTimeout = setTimeout(() => {
       if (!session.authenticated) {
-        sendMsg(ws, { type: 'AUTH_ERROR', message: 'Authentication timed out.' });
+        sendToSession(session, { type: 'AUTH_ERROR', message: 'Authentication timed out.' });
         ws.close(4001, 'Auth timeout');
       }
     }, 10000);
@@ -1076,222 +1535,14 @@ async function startServer(): Promise<void> {
       } catch {
         return;
       }
-
-      if (msg.type === 'PING') {
-        sendMsg(ws, { type: 'PONG', t: msg.t });
-        return;
-      }
-
-      if (msg.type === 'AUTH') {
-        try {
-          if (typeof msg.token !== 'string' || !msg.token) {
-            throw new Error('Missing Firebase auth token.');
-          }
-          const decoded = await adminAuth.verifyIdToken(msg.token);
-          if (!decoded.uid || decoded.email_verified !== true) {
-            throw new Error('Verified Google account required.');
-          }
-          const uname = typeof msg.username === 'string' ? msg.username.trim().toLowerCase() : '';
-          if (!USERNAME_REGEX.test(uname)) {
-            throw new Error('Set your unique username first.');
-          }
-          const prev = onlineByUid.get(decoded.uid);
-          if (prev && prev.ws !== ws) {
-            removeFromQueue(decoded.uid);
-            handleLeaveRoom(prev);
-            prev.ws.close(4000, 'Replaced by new session');
-          }
-          session.uid = decoded.uid;
-          session.username = uname;
-          session.heroId = isAvengerHeroId(msg.heroId) ? msg.heroId : 'ironman';
-          session.authenticated = true;
-          clearTimeout(authTimeout);
-          onlineByUid.set(session.uid, session);
-          sendMsg(ws, {
-            type: 'AUTH_OK',
-            uid: session.uid,
-            username: session.username,
-            onlineCount: onlineByUid.size,
-          });
-          broadcastPresence();
-        } catch (err) {
-          sendMsg(ws, {
-            type: 'AUTH_ERROR',
-            message: err instanceof Error ? err.message : 'Authentication failed.',
-          });
-        }
-        return;
-      }
-
-      if (!session.authenticated) {
-        sendMsg(ws, { type: 'AUTH_ERROR', message: 'Not authenticated.' });
-        return;
-      }
-
-      if (msg.type === 'UPDATE_HERO') {
-        if (isAvengerHeroId(msg.heroId)) {
-          session.heroId = msg.heroId;
-        }
-        return;
-      }
-
-      if (msg.type === 'FIND_RANDOM') {
-        handleLeaveRoom(session);
-        removeFromQueue(session.uid);
-        if (isAvengerHeroId(msg.heroId)) {
-          session.heroId = msg.heroId;
-        }
-        matchmakingQueue.push(session.uid);
-        sendMsg(ws, {
-          type: 'QUEUE_JOINED',
-          position: matchmakingQueue.indexOf(session.uid) + 1,
-          onlineCount: onlineByUid.size,
-        });
-        broadcastPresence();
-        tryPairRandomQueue();
-        return;
-      }
-
-      if (msg.type === 'CANCEL_QUEUE') {
-        removeFromQueue(session.uid);
-        sendMsg(ws, { type: 'QUEUE_LEFT' });
-        broadcastPresence();
-        return;
-      }
-
-      if (msg.type === 'CREATE_INVITE_ROOM') {
-        if (!ROOM_ID_REGEX.test(msg.roomId)) {
-          sendMsg(ws, { type: 'ROOM_ERROR', message: 'Invalid room identifier.' });
-          return;
-        }
-        removeFromQueue(session.uid);
-        handleLeaveRoom(session);
-        if (isAvengerHeroId(msg.heroId)) {
-          session.heroId = msg.heroId;
-        }
-        const room: MatchRoom = {
-          id: msg.roomId,
-          kind: 'invite',
-          hostUid: session.uid,
-          targetUid: typeof msg.targetUid === 'string' ? msg.targetUid : undefined,
-          inviteId: typeof msg.inviteId === 'string' ? msg.inviteId : undefined,
-          phase: 'WAITING_OPPONENT',
-          round: 1,
-          tier: 1,
-          phaseTimer: 0,
-          roundWinnerUid: null,
-          matchWinnerUid: null,
-          winReason: null,
-          fighters: [createFighter(session.uid, session.username, session.heroId, 0), null],
-          projectiles: [],
-          pickups: [],
-          events: [],
-          nextEntityId: 1,
-          pickupSpawnTimer: 7.5,
-          tickInterval: null,
-          resultEmitted: false,
-        };
-        rooms.set(room.id, room);
-        session.roomId = room.id;
-        sendMsg(ws, { type: 'ROOM_WAITING', roomId: room.id, heroId: session.heroId });
-
-        if (room.targetUid) {
-          const targetSess = onlineByUid.get(room.targetUid);
-          if (targetSess) {
-            sendMsg(targetSess.ws, {
-              type: 'LIVE_INVITE',
-              invite: {
-                inviteId: room.inviteId,
-                roomId: room.id,
-                fromUid: session.uid,
-                fromUsername: session.username,
-                heroId: session.heroId,
-              },
-            });
-          }
-        }
-        return;
-      }
-
-      if (msg.type === 'JOIN_INVITE_ROOM') {
-        if (!ROOM_ID_REGEX.test(msg.roomId)) {
-          sendMsg(ws, { type: 'ROOM_ERROR', message: 'Invalid room identifier.' });
-          return;
-        }
-        removeFromQueue(session.uid);
-        handleLeaveRoom(session);
-        if (isAvengerHeroId(msg.heroId)) {
-          session.heroId = msg.heroId;
-        }
-        const room = rooms.get(msg.roomId);
-        if (!room) {
-          sendMsg(ws, {
-            type: 'ROOM_ERROR',
-            message: 'Invite room closed or expired. Ask your friend to send a fresh invite.',
-          });
-          return;
-        }
-        if (room.fighters[0].uid === session.uid) {
-          sendMsg(ws, { type: 'ROOM_ERROR', message: 'Cannot battle yourself.' });
-          return;
-        }
-        if (room.fighters[1] !== null || room.phase !== 'WAITING_OPPONENT') {
-          sendMsg(ws, { type: 'ROOM_ERROR', message: 'This invite match already started.' });
-          return;
-        }
-        if (room.targetUid && room.targetUid !== session.uid) {
-          sendMsg(ws, { type: 'ROOM_ERROR', message: 'This invite is reserved for another player.' });
-          return;
-        }
-        room.fighters[1] = createFighter(session.uid, session.username, session.heroId, 1);
-        session.roomId = room.id;
-        startRoomSimulation(room);
-        return;
-      }
-
-      if (msg.type === 'INPUT' && session.roomId) {
-        const room = rooms.get(session.roomId);
-        if (!room) return;
-        const fighter =
-          room.fighters[0].uid === session.uid
-            ? room.fighters[0]
-            : room.fighters[1]?.uid === session.uid
-              ? room.fighters[1]
-              : null;
-        if (!fighter) return;
-        const raw = msg.input;
-        fighter.input = {
-          left: Boolean(raw.left),
-          right: Boolean(raw.right),
-          up: Boolean(raw.up),
-          down: Boolean(raw.down),
-          aimX: Number.isFinite(raw.aimX) ? clamp(raw.aimX, 0, PVP_ARENA_WIDTH) : fighter.x,
-          aimY: Number.isFinite(raw.aimY) ? clamp(raw.aimY, 0, PVP_ARENA_HEIGHT) : fighter.y - 45,
-          firePrimary: Boolean(raw.firePrimary),
-          fireSecondary: Boolean(raw.fireSecondary),
-          special: Boolean(raw.special),
-          seq: typeof raw.seq === 'number' ? raw.seq : 0,
-        };
-        return;
-      }
-
-      if (msg.type === 'LEAVE_ROOM') {
-        handleLeaveRoom(session);
-        broadcastPresence();
-      }
+      await handleClientMessage(session, msg, () => {
+        clearTimeout(authTimeout);
+      });
     });
 
     ws.on('close', () => {
       clearTimeout(authTimeout);
-      sessions.delete(ws);
-      if (session.authenticated) {
-        if (onlineByUid.get(session.uid)?.ws === ws) {
-          onlineByUid.delete(session.uid);
-        }
-        removeFromQueue(session.uid);
-        handleLeaveRoom(session);
-        broadcastPresence();
-      }
+      closeSession(session, 'Socket closed');
     });
   });
 

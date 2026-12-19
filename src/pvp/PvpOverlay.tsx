@@ -79,6 +79,7 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
 
   const [wsConnected, setWsConnected] = useState(false);
   const [wsAuthed, setWsAuthed] = useState(false);
+  const [connError, setConnError] = useState('');
   const [onlineCount, setOnlineCount] = useState(0);
   const [queueCount, setQueueCount] = useState(0);
   const [lobbyView, setLobbyView] = useState<LobbyView>('MENU');
@@ -100,6 +101,8 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
   } | null>(null);
 
   const wsRef = useRef<WebSocket | null>(null);
+  const transportRef = useRef<'ws' | 'http' | null>(null);
+  const httpSessionIdRef = useRef<string | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rendererRef = useRef<PvpArenaRenderer>(new PvpArenaRenderer());
   const snapshotRef = useRef<PvpSnapshot | null>(null);
@@ -129,8 +132,16 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
   }, [muted]);
 
   const sendWs = useCallback((msg: ClientToServerMsg) => {
-    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+    if (transportRef.current === 'ws' && wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify(msg));
+      return;
+    }
+    if (transportRef.current === 'http' && httpSessionIdRef.current) {
+      void fetch('/api/pvp/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId: httpSessionIdRef.current, msg }),
+      }).catch(() => {});
     }
   }, []);
 
@@ -146,34 +157,286 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
     });
   }, [authUser?.uid, authUser?.emailVerified]);
 
-  // Connect WebSocket once user has a verified Google account & claimed username
+  // Connect via WebSocket first; automatically fall back to HTTP long-poll on proxies that block WS
   useEffect(() => {
-    const fb = window.__RAGDOLL_FB__;
-    if (!fb || !authUser || !authUser.emailVerified || !progress.username) {
+    if (!authUser || !authUser.emailVerified || !progress.username) {
       if (wsRef.current) {
         wsRef.current.close();
         wsRef.current = null;
       }
+      if (httpSessionIdRef.current) {
+        const sid = httpSessionIdRef.current;
+        httpSessionIdRef.current = null;
+        void fetch('/api/pvp/disconnect', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionId: sid }),
+        }).catch(() => {});
+      }
+      transportRef.current = null;
       setWsConnected(false);
       setWsAuthed(false);
+      setConnError('');
       return;
     }
 
     let closedByEffect = false;
     let reconnectTimer: number | null = null;
+    let wsOpenTimer: number | null = null;
     let pingTimer: number | null = null;
+    let pollAbort: AbortController | null = null;
 
-    const connect = async () => {
+    const handleServerMessage = (msg: ServerToClientMsg) => {
+      if (msg.type === 'AUTH_OK') {
+        setWsConnected(true);
+        setWsAuthed(true);
+        setOnlineCount(msg.onlineCount);
+        setConnError('');
+        setRoomError('');
+      } else if (msg.type === 'AUTH_ERROR') {
+        setWsAuthed(false);
+        setConnError(msg.message);
+        setRoomError(msg.message);
+      } else if (msg.type === 'PRESENCE') {
+        setOnlineCount(msg.onlineCount);
+        setQueueCount(msg.queueCount);
+      } else if (msg.type === 'QUEUE_JOINED') {
+        setOnlineCount(msg.onlineCount);
+        setLobbyView('QUEUEING');
+        setRoomError('');
+      } else if (msg.type === 'QUEUE_LEFT') {
+        setLobbyView((prev) => (prev === 'QUEUEING' ? 'MENU' : prev));
+      } else if (msg.type === 'LIVE_INVITE') {
+        setLiveSocketInvites((prev) => {
+          const filtered = prev.filter((x) => x.roomId !== msg.invite.roomId);
+          return [msg.invite, ...filtered].slice(0, 6);
+        });
+      } else if (msg.type === 'ROOM_WAITING') {
+        setActiveRoomId(msg.roomId);
+        setLobbyView('WAITING_INVITE');
+        setRoomError('');
+      } else if (msg.type === 'MATCH_FOUND') {
+        setActiveRoomId(msg.roomId);
+        setMatchResultBanner(null);
+        setSnapshot(null);
+        snapshotRef.current = null;
+        rendererRef.current = new PvpArenaRenderer();
+        playedEventIdsRef.current.clear();
+        setLobbyView('BATTLE');
+        setRoomError('');
+      } else if (msg.type === 'STATE') {
+        snapshotRef.current = msg.snapshot;
+        setSnapshot(msg.snapshot);
+        rendererRef.current.ingestSnapshotEvents(msg.snapshot);
+        for (const ev of msg.snapshot.events) {
+          if (!playedEventIdsRef.current.has(ev.id)) {
+            playedEventIdsRef.current.add(ev.id);
+            if (playedEventIdsRef.current.size > 300) {
+              const first = playedEventIdsRef.current.values().next().value;
+              if (first !== undefined) playedEventIdsRef.current.delete(first);
+            }
+            pvpSound.playBlast(ev.kind);
+          }
+        }
+      } else if (msg.type === 'MATCH_RESULT') {
+        const alreadyRecorded = recordedRoomsRef.current.has(msg.roomId);
+        if (!alreadyRecorded) {
+          recordedRoomsRef.current.add(msg.roomId);
+          const fbApi = window.__RAGDOLL_FB__;
+          if (fbApi) {
+            fbApi
+              .recordPvpMatchResult(msg.won, progressRef.current)
+              .then((updated) => {
+                onProgressUpdated(updated);
+              })
+              .catch(() => {});
+          }
+        }
+        setMatchResultBanner({
+          won: msg.won,
+          winnerUid: msg.winnerUid,
+          p1Rounds: msg.p1Rounds,
+          p2Rounds: msg.p2Rounds,
+          reason: msg.reason,
+          headAwarded: msg.won,
+        });
+      } else if (msg.type === 'ROOM_ERROR') {
+        setRoomError(msg.message);
+        setLobbyView('MENU');
+      }
+    };
+
+    const scheduleReconnect = (delayMs: number) => {
       if (closedByEffect) return;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      reconnectTimer = window.setTimeout(() => {
+        void connectWs();
+      }, delayMs);
+    };
+
+    const cleanupHttp = () => {
+      if (pollAbort) {
+        pollAbort.abort();
+        pollAbort = null;
+      }
+      if (httpSessionIdRef.current) {
+        const sid = httpSessionIdRef.current;
+        httpSessionIdRef.current = null;
+        void fetch('/api/pvp/disconnect', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionId: sid }),
+        }).catch(() => {});
+      }
+    };
+
+    const connectHttpFallback = async () => {
+      if (closedByEffect) return;
+      const fb = window.__RAGDOLL_FB__;
+      if (!fb) {
+        scheduleReconnect(2000);
+        return;
+      }
       try {
         const token = await fb.getIdToken();
-        if (!token || closedByEffect) return;
+        if (!token || closedByEffect) {
+          setConnError('Waiting for sign-in...');
+          scheduleReconnect(2500);
+          return;
+        }
+        const sessionRes = await fetch('/api/pvp/session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            token,
+            username: progressRef.current.username,
+            heroId: selectedHero,
+          }),
+        });
+        if (!sessionRes.ok) {
+          let errMsg = 'Arena unavailable — retrying...';
+          try {
+            const errJson = (await sessionRes.json()) as { message?: string };
+            if (errJson.message) errMsg = errJson.message;
+          } catch {
+            errMsg = sessionRes.status === 404 ? 'Republish app to enable Arena' : errMsg;
+          }
+          setWsConnected(false);
+          setWsAuthed(false);
+          setConnError(errMsg);
+          scheduleReconnect(4000);
+          return;
+        }
+        const data = (await sessionRes.json()) as {
+          ok?: boolean;
+          sessionId?: string;
+          auth?: ServerToClientMsg;
+        };
+        if (!data.ok || !data.sessionId || closedByEffect) {
+          scheduleReconnect(3500);
+          return;
+        }
+        transportRef.current = 'http';
+        httpSessionIdRef.current = data.sessionId;
+        if (data.auth) {
+          handleServerMessage(data.auth);
+        } else {
+          setWsConnected(true);
+          setWsAuthed(true);
+          setConnError('');
+        }
+
+        const sid = data.sessionId;
+        while (!closedByEffect && httpSessionIdRef.current === sid) {
+          pollAbort = new AbortController();
+          const pollRes = await fetch(`/api/pvp/poll?sessionId=${encodeURIComponent(sid)}`, {
+            cache: 'no-store',
+            signal: pollAbort.signal,
+          });
+          if (closedByEffect || httpSessionIdRef.current !== sid) break;
+          if (!pollRes.ok) {
+            cleanupHttp();
+            transportRef.current = null;
+            setWsConnected(false);
+            setWsAuthed(false);
+            scheduleReconnect(1500);
+            return;
+          }
+          const pollJson = (await pollRes.json()) as {
+            ok?: boolean;
+            messages?: ServerToClientMsg[];
+          };
+          if (Array.isArray(pollJson.messages)) {
+            for (const m of pollJson.messages) {
+              handleServerMessage(m);
+            }
+          }
+        }
+      } catch {
+        if (!closedByEffect) {
+          cleanupHttp();
+          transportRef.current = null;
+          setWsConnected(false);
+          setWsAuthed(false);
+          setConnError('Reconnecting Arena...');
+          scheduleReconnect(3500);
+        }
+      }
+    };
+
+    const connectWs = async () => {
+      if (closedByEffect) return;
+      const fb = window.__RAGDOLL_FB__;
+      if (!fb) {
+        scheduleReconnect(1000);
+        return;
+      }
+      try {
+        const token = await fb.getIdToken();
+        if (!token || closedByEffect) {
+          scheduleReconnect(2000);
+          return;
+        }
+        let wsOpened = false;
+        let fellBack = false;
+        const triggerHttpFallback = () => {
+          if (fellBack || closedByEffect || wsOpened) return;
+          fellBack = true;
+          if (wsOpenTimer) {
+            clearTimeout(wsOpenTimer);
+            wsOpenTimer = null;
+          }
+          if (wsRef.current) {
+            const oldWs = wsRef.current;
+            wsRef.current = null;
+            oldWs.onopen = null;
+            oldWs.onmessage = null;
+            oldWs.onerror = null;
+            oldWs.onclose = null;
+            oldWs.close();
+          }
+          void connectHttpFallback();
+        };
+
         const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
         const ws = new WebSocket(`${proto}//${window.location.host}/ws/pvp`);
         wsRef.current = ws;
 
+        wsOpenTimer = window.setTimeout(triggerHttpFallback, 3500);
+
         ws.onopen = () => {
+          if (closedByEffect || fellBack) {
+            ws.close();
+            return;
+          }
+          wsOpened = true;
+          if (wsOpenTimer) {
+            clearTimeout(wsOpenTimer);
+            wsOpenTimer = null;
+          }
+          transportRef.current = 'ws';
           setWsConnected(true);
+          setConnError('');
           ws.send(
             JSON.stringify({
               type: 'AUTH',
@@ -196,115 +459,66 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
           } catch {
             return;
           }
+          handleServerMessage(msg);
+        };
 
-          if (msg.type === 'AUTH_OK') {
-            setWsAuthed(true);
-            setOnlineCount(msg.onlineCount);
-            setRoomError('');
-          } else if (msg.type === 'AUTH_ERROR') {
-            setWsAuthed(false);
-            setRoomError(msg.message);
-          } else if (msg.type === 'PRESENCE') {
-            setOnlineCount(msg.onlineCount);
-            setQueueCount(msg.queueCount);
-          } else if (msg.type === 'QUEUE_JOINED') {
-            setOnlineCount(msg.onlineCount);
-            setLobbyView('QUEUEING');
-            setRoomError('');
-          } else if (msg.type === 'QUEUE_LEFT') {
-            setLobbyView((prev) => (prev === 'QUEUEING' ? 'MENU' : prev));
-          } else if (msg.type === 'LIVE_INVITE') {
-            setLiveSocketInvites((prev) => {
-              const filtered = prev.filter((x) => x.roomId !== msg.invite.roomId);
-              return [msg.invite, ...filtered].slice(0, 6);
-            });
-          } else if (msg.type === 'ROOM_WAITING') {
-            setActiveRoomId(msg.roomId);
-            setLobbyView('WAITING_INVITE');
-            setRoomError('');
-          } else if (msg.type === 'MATCH_FOUND') {
-            setActiveRoomId(msg.roomId);
-            setMatchResultBanner(null);
-            setSnapshot(null);
-            snapshotRef.current = null;
-            rendererRef.current = new PvpArenaRenderer();
-            playedEventIdsRef.current.clear();
-            setLobbyView('BATTLE');
-            setRoomError('');
-          } else if (msg.type === 'STATE') {
-            snapshotRef.current = msg.snapshot;
-            setSnapshot(msg.snapshot);
-            rendererRef.current.ingestSnapshotEvents(msg.snapshot);
-            for (const ev of msg.snapshot.events) {
-              if (!playedEventIdsRef.current.has(ev.id)) {
-                playedEventIdsRef.current.add(ev.id);
-                if (playedEventIdsRef.current.size > 300) {
-                  const first = playedEventIdsRef.current.values().next().value;
-                  if (first !== undefined) playedEventIdsRef.current.delete(first);
-                }
-                pvpSound.playBlast(ev.kind);
-              }
-            }
-          } else if (msg.type === 'MATCH_RESULT') {
-            const alreadyRecorded = recordedRoomsRef.current.has(msg.roomId);
-            if (!alreadyRecorded) {
-              recordedRoomsRef.current.add(msg.roomId);
-              const fbApi = window.__RAGDOLL_FB__;
-              if (fbApi) {
-                fbApi
-                  .recordPvpMatchResult(msg.won, progressRef.current)
-                  .then((updated) => {
-                    onProgressUpdated(updated);
-                  })
-                  .catch(() => {});
-              }
-            }
-            setMatchResultBanner({
-              won: msg.won,
-              winnerUid: msg.winnerUid,
-              p1Rounds: msg.p1Rounds,
-              p2Rounds: msg.p2Rounds,
-              reason: msg.reason,
-              headAwarded: msg.won,
-            });
-          } else if (msg.type === 'ROOM_ERROR') {
-            setRoomError(msg.message);
-            setLobbyView('MENU');
+        ws.onerror = () => {
+          if (!wsOpened) {
+            triggerHttpFallback();
           }
         };
 
         ws.onclose = () => {
-          setWsConnected(false);
-          setWsAuthed(false);
+          if (wsOpenTimer) {
+            clearTimeout(wsOpenTimer);
+            wsOpenTimer = null;
+          }
           if (pingTimer) {
             clearInterval(pingTimer);
             pingTimer = null;
           }
-          if (!closedByEffect) {
-            reconnectTimer = window.setTimeout(() => {
-              void connect();
-            }, 2500);
+          if (!wsOpened) {
+            triggerHttpFallback();
+            return;
           }
+          if (transportRef.current === 'ws') {
+            transportRef.current = null;
+          }
+          setWsConnected(false);
+          setWsAuthed(false);
+          scheduleReconnect(2500);
         };
       } catch {
         if (!closedByEffect) {
-          reconnectTimer = window.setTimeout(() => {
-            void connect();
-          }, 3000);
+          void connectHttpFallback();
         }
       }
     };
 
-    void connect();
+    const onFbReady = () => {
+      if (!wsRef.current && !httpSessionIdRef.current && !closedByEffect) {
+        void connectWs();
+      }
+    };
+    window.addEventListener('ragdoll-fb-ready', onFbReady);
+    void connectWs();
 
     return () => {
       closedByEffect = true;
+      window.removeEventListener('ragdoll-fb-ready', onFbReady);
       if (reconnectTimer) clearTimeout(reconnectTimer);
+      if (wsOpenTimer) clearTimeout(wsOpenTimer);
       if (pingTimer) clearInterval(pingTimer);
       if (wsRef.current) {
+        wsRef.current.onopen = null;
+        wsRef.current.onmessage = null;
+        wsRef.current.onerror = null;
+        wsRef.current.onclose = null;
         wsRef.current.close();
         wsRef.current = null;
       }
+      cleanupHttp();
+      transportRef.current = null;
     };
   }, [authUser?.uid, authUser?.emailVerified, progress.username]);
 
@@ -1018,7 +1232,7 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
               </h2>
               <p className="text-xs text-neutral-400 mt-1 font-mono flex flex-wrap items-center gap-2">
                 <span className={wsAuthed ? 'text-emerald-400 font-semibold' : 'text-amber-300'}>
-                  {wsAuthed ? `${onlineCount} Online` : wsConnected ? 'Authenticating...' : 'Connecting Arena...'}
+                  {wsAuthed ? `${onlineCount} Online` : wsConnected ? 'Authenticating...' : connError || 'Connecting Arena...'}
                 </span>
                 <span className="text-neutral-600" aria-hidden="true">·</span>
                 <span className="text-sky-300 font-bold">@{progress.username}</span>
