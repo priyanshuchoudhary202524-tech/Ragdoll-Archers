@@ -1,4 +1,4 @@
-import type { AvengerHeroId, ProjectileBehavior, WeaponTier } from './avengersConfig';
+import type { AvengerHeroId, GunStyle, ProjectileBehavior, WeaponTier } from './avengersConfig';
 
 export interface PvpInputState {
   left: boolean;
@@ -37,6 +37,11 @@ export interface PvpFighterNet {
   roundWins: number;
   damageDealt: number;
   alive: boolean;
+  hitFlash?: number;
+  hitStun?: number;
+  recoil?: number;
+  lastHitDir?: number;
+  activeGunStyle?: GunStyle;
 }
 
 export interface PvpProjectileNet {
@@ -62,15 +67,41 @@ export interface PvpPickupNet {
   kind: 'arc_core';
 }
 
+export interface PvpBarrelNet {
+  id: number;
+  x: number;
+  y: number;
+  hp: number;
+  exploded: boolean;
+}
+
 export interface PvpEffectEvent {
   id: number;
-  kind: 'explosion' | 'lightning' | 'hit' | 'thruster' | 'shield_clang' | 'pickup' | 'jump_pad';
+  kind:
+    | 'explosion'
+    | 'lightning'
+    | 'beam'
+    | 'hit'
+    | 'thruster'
+    | 'shield_clang'
+    | 'ricochet'
+    | 'muzzle'
+    | 'land'
+    | 'ko'
+    | 'pickup'
+    | 'jump_pad';
   x: number;
   y: number;
   x2?: number;
   y2?: number;
   radius: number;
   color: string;
+  amount?: number;
+  crit?: boolean;
+  blocked?: boolean;
+  vx?: number;
+  vy?: number;
+  heroId?: AvengerHeroId;
 }
 
 export type PvpRoomPhase =
@@ -93,6 +124,7 @@ export interface PvpSnapshot {
   fighters: [PvpFighterNet, PvpFighterNet];
   projectiles: PvpProjectileNet[];
   pickups: PvpPickupNet[];
+  barrels?: PvpBarrelNet[];
   events: PvpEffectEvent[];
 }
 

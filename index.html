@@ -30633,6 +30633,11 @@ var GameCanvas = ({ mode, meleeTriggerTick = 0, kiBlastTriggerTick = 0, gameStat
 		if (ro && canvasRef.current) ro.observe(canvasRef.current);
 		window.addEventListener("resize", syncCanvasSize);
 		const frame = (now) => {
+			if (window.__PVP_ACTIVE__) {
+				lastTime = now;
+				rafId = requestAnimationFrame(frame);
+				return;
+			}
 			const dt = Math.min(.05, (now - lastTime) / 1e3);
 			lastTime = now;
 			const canvas = canvasRef.current;
@@ -33745,7 +33750,7 @@ function App() {
 													(0, import_react.createElement)(
 														"div",
 														{ className: "min-w-0" },
-														(0, import_react.createElement)("div", { className: "text-sm font-bold whitespace-nowrap" }, "Online PvP · Avengers"),
+														(0, import_react.createElement)("div", { className: "text-sm font-bold whitespace-nowrap" }, "Online PvP · Brawlers"),
 														(0, import_react.createElement)("div", { className: "text-[11px] text-sky-200/80" }, "Invite friend or Random match")
 													)
 												)

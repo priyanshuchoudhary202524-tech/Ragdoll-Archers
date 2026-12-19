@@ -1,10 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Bot,
   Crosshair,
+  Crown,
   Flame,
   Globe,
   LogIn,
   Plane,
+  RotateCcw,
   Search,
   Send,
   Shield,
@@ -32,7 +35,21 @@ import {
   type WeaponTier,
 } from './avengersConfig';
 import { clientToArenaCoords, PvpArenaRenderer } from './arenaRenderer';
+import {
+  computeAiInput,
+  createAiBrainState,
+  pickAiHero,
+  type AiBrainState,
+  type AiDifficulty,
+} from './pvpAi';
 import { pvpSound } from './pvpAudio';
+import {
+  buildSimSnapshot,
+  createSimRoom,
+  sanitizeInput,
+  stepSimRoom,
+  type SimRoom,
+} from './pvpSimulation';
 import { FirebaseWebRtcPvpClient } from './webrtcPvpClient';
 import type {
   ClientToServerMsg,
@@ -58,6 +75,77 @@ interface PvpOverlayProps {
 }
 
 type LobbyView = 'MENU' | 'QUEUEING' | 'WAITING_INVITE' | 'BATTLE';
+
+const ARENA_ROUND_LABELS = ['MUSHROOM FOREST', 'RED PLANET BASE', 'STAR DECK HULL'];
+
+const BrawlerAvatar: React.FC<{ heroId: AvengerHeroId; size?: number; flip?: boolean }> = React.memo(({
+  heroId,
+  size = 56,
+  flip = false,
+}) => {
+  const h = AVENGER_HEROES[heroId];
+  return (
+    <div
+      style={{ width: size, height: size }}
+      className="rounded-full border-[3px] border-white bg-[#172554] overflow-hidden shrink-0 shadow-lg flex items-center justify-center"
+    >
+      <svg
+        viewBox="-36 -48 72 72"
+        className="w-full h-full"
+        style={flip ? { transform: 'scaleX(-1)' } : undefined}
+      >
+        {/* Shoulders / Torso */}
+        <rect x="-24" y="2" width="48" height="28" rx="10" fill={h.primaryColor} stroke="#0f172a" strokeWidth="3" />
+        {heroId === 'ironman' && (
+          <>
+            <rect x="-22" y="-26" width="44" height="34" rx="12" fill={h.skinColor} stroke="#0f172a" strokeWidth="3" />
+            <polygon points="-28,-20 0,-44 28,-20" fill="#64748b" stroke="#0f172a" strokeWidth="3" />
+            <circle cx="-18" cy="-24" r="9" fill="#64748b" stroke="#0f172a" strokeWidth="2.5" />
+            <circle cx="18" cy="-24" r="9" fill="#64748b" stroke="#0f172a" strokeWidth="2.5" />
+            <circle cx="-18" cy="-24" r="4.5" fill="#f87171" />
+            <circle cx="18" cy="-24" r="4.5" fill="#f87171" />
+            <circle cx="0" cy="-10" r="6" fill="#fff" />
+            <circle cx="12" cy="-10" r="5" fill="#fff" />
+            <circle cx="2" cy="-10" r="2.8" fill="#0f172a" />
+            <circle cx="13" cy="-10" r="2.4" fill="#0f172a" />
+            <rect x="-4" y="-1" width="18" height="7" rx="3" fill="#0f172a" />
+            <rect x="-2" y="0" width="14" height="3" fill="#fff" />
+          </>
+        )}
+        {heroId === 'thor' && (
+          <>
+            <rect x="-21" y="-28" width="42" height="38" rx="12" fill="#ef4444" stroke="#0f172a" strokeWidth="3" />
+            <ellipse cx="-6" cy="-10" rx="8" ry="11" fill="#0f172a" />
+            <ellipse cx="11" cy="-10" rx="7" ry="10" fill="#0f172a" />
+            <polygon points="-11,-13 0,-9 -8,-6" fill="#fff" />
+            <polygon points="16,-13 6,-9 14,-6" fill="#fff" />
+          </>
+        )}
+        {heroId === 'cap' && (
+          <>
+            <ellipse cx="-20" cy="-4" rx="10" ry="18" fill="#451a03" stroke="#0f172a" strokeWidth="2.5" />
+            <circle cx="0" cy="-10" r="20" fill={h.skinColor} stroke="#0f172a" strokeWidth="3" />
+            <path d="M -20 -12 A 20 20 0 0 1 20 -12 Z" fill="#451a03" />
+            <rect x="-19" y="-20" width="38" height="7" fill="#facc15" />
+            <circle cx="0" cy="-16.5" r="3" fill="#ef4444" />
+            <circle cx="5" cy="-6" r="3" fill="#0f172a" />
+            <circle cx="14" cy="-6" r="2.5" fill="#0f172a" />
+          </>
+        )}
+        {heroId === 'hawkeye' && (
+          <>
+            <ellipse cx="-19" cy="-8" rx="12" ry="20" fill="#f43f5e" stroke="#0f172a" strokeWidth="2.5" />
+            <circle cx="0" cy="-10" r="20" fill={h.skinColor} stroke="#0f172a" strokeWidth="3" />
+            <path d="M -20 -12 A 20 20 0 0 1 20 -12 Z" fill="#f43f5e" />
+            <circle cx="-8" cy="-26" r="7" fill="#fde047" />
+            <circle cx="5" cy="-6" r="3" fill="#0f172a" />
+            <circle cx="14" cy="-6" r="2.5" fill="#0f172a" />
+          </>
+        )}
+      </svg>
+    </div>
+  );
+});
 
 export const PvpOverlay: React.FC<PvpOverlayProps> = ({
   state,
@@ -92,6 +180,9 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
   const [liveSocketInvites, setLiveSocketInvites] = useState<PvpLiveInvite[]>([]);
 
   const [snapshot, setSnapshot] = useState<PvpSnapshot | null>(null);
+  const [aiDifficulty, setAiDifficulty] = useState<AiDifficulty>('normal');
+  const [aiHeroChoice, setAiHeroChoice] = useState<AvengerHeroId | 'random'>('random');
+  const [isAiMatch, setIsAiMatch] = useState(false);
   const [matchResultBanner, setMatchResultBanner] = useState<{
     won: boolean;
     winnerUid: string | null;
@@ -99,6 +190,7 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
     p2Rounds: number;
     reason: string;
     headAwarded: boolean;
+    isAi?: boolean;
   } | null>(null);
 
   const wsRef = useRef<WebSocket | null>(null);
@@ -108,6 +200,10 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rendererRef = useRef<PvpArenaRenderer>(new PvpArenaRenderer());
   const snapshotRef = useRef<PvpSnapshot | null>(null);
+  const aiRoomRef = useRef<SimRoom | null>(null);
+  const aiTimerRef = useRef<number | null>(null);
+  const aiBrainRef = useRef<AiBrainState>(createAiBrainState());
+  const aiPlayerUidRef = useRef<string>('local_player');
   const progressRef = useRef<PlayerProgress>(progress);
   progressRef.current = progress;
   const lobbyOpenRef = useRef(lobbyOpen);
@@ -128,12 +224,63 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
   const activeSlotRef = useRef<1 | 2>(1);
   const recordedRoomsRef = useRef<Set<string>>(new Set());
   const playedEventIdsRef = useRef<Set<number>>(new Set());
+  const lastHudPushRef = useRef<number>(0);
+  const lastHudSigRef = useRef<string>('');
+
+  const pushSnapshot = useCallback((next: PvpSnapshot, force = false) => {
+    snapshotRef.current = next;
+    const f0 = next.fighters[0];
+    const f1 = next.fighters[1];
+    const sig = `${next.phase}|${next.round}|${f0.hp}|${f1.hp}|${f0.roundWins}|${f1.roundWins}|${f0.alive}|${f1.alive}`;
+    const now = performance.now();
+    if (force || sig !== lastHudSigRef.current || now - lastHudPushRef.current >= 110) {
+      lastHudSigRef.current = sig;
+      lastHudPushRef.current = now;
+      setSnapshot(next);
+    }
+  }, []);
+
+  useEffect(() => {
+    const win = window as unknown as { __PVP_ACTIVE__?: boolean };
+    win.__PVP_ACTIVE__ = Boolean(lobbyOpen || lobbyView === 'BATTLE');
+    return () => {
+      win.__PVP_ACTIVE__ = false;
+    };
+  }, [lobbyOpen, lobbyView]);
 
   useEffect(() => {
     pvpSound.muted = muted;
   }, [muted]);
 
+  const stopAiMatch = useCallback(() => {
+    if (aiTimerRef.current) {
+      clearInterval(aiTimerRef.current);
+      aiTimerRef.current = null;
+    }
+    aiRoomRef.current = null;
+    setIsAiMatch(false);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (aiTimerRef.current) {
+        clearInterval(aiTimerRef.current);
+        aiTimerRef.current = null;
+      }
+      aiRoomRef.current = null;
+    };
+  }, []);
+
   const sendWs = useCallback((msg: ClientToServerMsg) => {
+    if (aiRoomRef.current) {
+      if (msg.type === 'INPUT') {
+        const meFighter = aiRoomRef.current.fighters[0];
+        meFighter.input = sanitizeInput(msg.input, meFighter);
+      } else if (msg.type === 'LEAVE_ROOM') {
+        stopAiMatch();
+      }
+      return;
+    }
     if (transportRef.current === 'webrtc' && webrtcRef.current) {
       webrtcRef.current.send(msg);
       return;
@@ -149,7 +296,7 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
         body: JSON.stringify({ sessionId: httpSessionIdRef.current, msg }),
       }).catch(() => {});
     }
-  }, []);
+  }, [stopAiMatch]);
 
   // Subscribe to persistent incoming Firestore invites
   useEffect(() => {
@@ -235,8 +382,7 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
         setLobbyView('BATTLE');
         setRoomError('');
       } else if (msg.type === 'STATE') {
-        snapshotRef.current = msg.snapshot;
-        setSnapshot(msg.snapshot);
+        pushSnapshot(msg.snapshot);
         rendererRef.current.ingestSnapshotEvents(msg.snapshot);
         for (const ev of msg.snapshot.events) {
           if (!playedEventIdsRef.current.has(ev.id)) {
@@ -648,7 +794,29 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
       sendWs({ type: 'INPUT', input: inputRef.current });
     }, 33);
 
-    // Render 60fps canvas
+    // Cached canvas sizing + clamped DPR for locked 60+ FPS even on HiDPI screens
+    let cachedW = 0;
+    let cachedH = 0;
+    let cachedDpr = 1;
+    let cachedCtx: CanvasRenderingContext2D | null = null;
+    const syncSize = () => {
+      const c = canvasRef.current;
+      if (!c) return;
+      cachedDpr = Math.min(window.devicePixelRatio || 1, 1.25);
+      cachedW = Math.max(1, c.clientWidth || window.innerWidth);
+      cachedH = Math.max(1, c.clientHeight || window.innerHeight);
+      const pw = Math.floor(cachedW * cachedDpr);
+      const ph = Math.floor(cachedH * cachedDpr);
+      if (c.width !== pw || c.height !== ph) {
+        c.width = pw;
+        c.height = ph;
+      }
+      cachedCtx = c.getContext('2d', { alpha: false });
+    };
+    syncSize();
+    window.addEventListener('resize', syncSize);
+
+    // Render 60fps canvas directly from snapshotRef (zero React overhead)
     let rafId = 0;
     let lastTime = performance.now();
     const loop = (now: number) => {
@@ -656,31 +824,19 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
       lastTime = now;
       rendererRef.current.stepParticles(dt);
 
-      const canvas = canvasRef.current;
       const snap = snapshotRef.current;
-      if (canvas && snap && authUser) {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const w = canvas.clientWidth;
-        const h = canvas.clientHeight;
-        if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
-          canvas.width = Math.floor(w * dpr);
-          canvas.height = Math.floor(h * dpr);
-        }
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.save();
-          ctx.scale(dpr, dpr);
-          rendererRef.current.render(
-            ctx,
-            w,
-            h,
-            snap,
-            authUser.uid,
-            { x: inputRef.current.aimX, y: inputRef.current.aimY },
-            now / 1000
-          );
-          ctx.restore();
-        }
+      if (!cachedCtx && canvasRef.current) syncSize();
+      if (cachedCtx && snap && cachedW > 0 && cachedH > 0) {
+        cachedCtx.setTransform(cachedDpr, 0, 0, cachedDpr, 0, 0);
+        rendererRef.current.render(
+          cachedCtx,
+          cachedW,
+          cachedH,
+          snap,
+          aiRoomRef.current ? aiPlayerUidRef.current : (authUser?.uid || aiPlayerUidRef.current),
+          { x: inputRef.current.aimX, y: inputRef.current.aimY },
+          now / 1000
+        );
       }
       rafId = requestAnimationFrame(loop);
     };
@@ -690,6 +846,7 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
+      window.removeEventListener('resize', syncSize);
       clearInterval(inputTimer);
       cancelAnimationFrame(rafId);
     };
@@ -795,12 +952,95 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
 
   const handleFindRandom = () => {
     if (!wsAuthed) return;
+    stopAiMatch();
     setRoomError('');
     sendWs({ type: 'FIND_RANDOM', heroId: selectedHero });
   };
 
+  const handleStartAiMatch = useCallback(
+    (diffOverride?: AiDifficulty, heroChoiceOverride?: AvengerHeroId | 'random') => {
+      stopAiMatch();
+      if (lobbyView === 'QUEUEING') {
+        sendWs({ type: 'CANCEL_QUEUE' });
+      }
+      const diff = diffOverride ?? aiDifficulty;
+      const botHero = pickAiHero(heroChoiceOverride ?? aiHeroChoice, selectedHero);
+      const playerUid = authUser?.uid || 'local_player';
+      const playerName = progress.username || 'player';
+      const botName = `${botHero}_ai_${diff}`;
+      aiPlayerUidRef.current = playerUid;
+
+      const roomId = `ai_${Date.now().toString(36)}`;
+      const room = createSimRoom(
+        roomId,
+        { uid: playerUid, username: playerName, heroId: selectedHero },
+        { uid: 'ai_bot', username: botName, heroId: botHero }
+      );
+      aiRoomRef.current = room;
+      aiBrainRef.current = createAiBrainState();
+      setIsAiMatch(true);
+      setActiveRoomId(roomId);
+      setMatchResultBanner(null);
+      setRoomError('');
+      rendererRef.current = new PvpArenaRenderer();
+      playedEventIdsRef.current.clear();
+
+      const firstSnap = buildSimSnapshot(room);
+      snapshotRef.current = firstSnap;
+      setSnapshot(firstSnap);
+      setLobbyView('BATTLE');
+
+      const dt = 1 / 30;
+      aiTimerRef.current = window.setInterval(() => {
+        const curRoom = aiRoomRef.current;
+        if (!curRoom) return;
+        const meF = curRoom.fighters[0];
+        const aiF = curRoom.fighters[1];
+        if (!aiF) return;
+
+        if (curRoom.phase === 'ROUND_ACTIVE') {
+          aiF.input = computeAiInput(curRoom, aiF, meF, aiBrainRef.current, diff, dt);
+        }
+
+        const { matchEnded } = stepSimRoom(curRoom, dt);
+        const snap = buildSimSnapshot(curRoom);
+        pushSnapshot(snap, matchEnded);
+        rendererRef.current.ingestSnapshotEvents(snap);
+        for (const ev of snap.events) {
+          if (!playedEventIdsRef.current.has(ev.id)) {
+            playedEventIdsRef.current.add(ev.id);
+            if (playedEventIdsRef.current.size > 300) {
+              const first = playedEventIdsRef.current.values().next().value;
+              if (first !== undefined) playedEventIdsRef.current.delete(first);
+            }
+            pvpSound.playBlast(ev.kind);
+          }
+        }
+
+        if (matchEnded) {
+          if (aiTimerRef.current) {
+            clearInterval(aiTimerRef.current);
+            aiTimerRef.current = null;
+          }
+          setMatchResultBanner({
+            won: curRoom.matchWinnerUid === meF.uid,
+            winnerUid: curRoom.matchWinnerUid,
+            p1Rounds: meF.roundWins,
+            p2Rounds: aiF.roundWins,
+            reason: curRoom.winReason || 'rounds',
+            headAwarded: false,
+            isAi: true,
+          });
+        }
+      }, 1000 / 30);
+    },
+    [aiDifficulty, aiHeroChoice, authUser?.uid, lobbyView, progress.username, selectedHero, sendWs, stopAiMatch]
+  );
+
   const handleCancelQueueOrWait = () => {
-    if (lobbyView === 'QUEUEING') {
+    if (aiRoomRef.current) {
+      stopAiMatch();
+    } else if (lobbyView === 'QUEUEING') {
       sendWs({ type: 'CANCEL_QUEUE' });
     } else if (lobbyView === 'WAITING_INVITE' || lobbyView === 'BATTLE') {
       sendWs({ type: 'LEAVE_ROOM' });
@@ -915,7 +1155,7 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
           <span className="text-neutral-400 font-mono">@{mergedInvites[0].fromUsername}</span>
         </div>
         <p className="text-xs text-neutral-300 mt-1.5">
-          <span className="font-bold text-white">@{mergedInvites[0].fromUsername}</span> challenged you to a 3-Round Avengers Battle!
+          <span className="font-bold text-white">@{mergedInvites[0].fromUsername}</span> challenged you to a 3-Round Brawler Battle!
         </p>
         <div className="flex items-center gap-2 mt-3">
           <button
@@ -938,8 +1178,8 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
     return inviteToast;
   }
 
-  // 2. Guest Gate inside Online PvP Lobby
-  if (!authUser || !authUser.emailVerified) {
+  // 2. Guest Gate inside Online PvP Lobby (still allows instant VS AI Bot practice!)
+  if ((!authUser || !authUser.emailVerified) && lobbyView !== 'BATTLE') {
     return (
       <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
         <div className="w-full max-w-md rounded-2xl bg-[#141720] border border-white/15 p-6 text-center space-y-4 text-neutral-100 shadow-2xl">
@@ -948,25 +1188,34 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
           </div>
           <h2 className="font-display text-3xl font-extrabold text-white">SIGN IN FOR ONLINE PVP</h2>
           <p className="text-xs text-neutral-400 leading-relaxed">
-            Google Sign-In is required to claim your unique @username, battle random players online, send friend invites, and collect Player Heads.
+            Google Sign-In is required for online random matches, friend invites, and Player Heads. Or jump straight into local VS AI practice!
           </p>
-          <div className="flex items-center gap-2.5 pt-2">
+          <div className="flex flex-col gap-2 pt-2">
             <button
-              onClick={() => {
-                onCloseLobby();
-                onRequestGoogleSignIn();
-              }}
-              className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-sm cursor-pointer"
+              onClick={() => handleStartAiMatch()}
+              className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-neutral-950 font-display text-xl font-extrabold tracking-wide cursor-pointer"
             >
-              <LogIn className="w-4 h-4" />
-              <span>Sign In with Google</span>
+              <Bot className="w-5 h-5" />
+              <span>PRACTICE VS AI BOT</span>
             </button>
-            <button
-              onClick={onCloseLobby}
-              className="px-4 py-3 rounded-xl bg-[#242834] hover:bg-[#2f3443] text-neutral-200 text-sm font-semibold cursor-pointer"
-            >
-              Back
-            </button>
+            <div className="flex items-center gap-2.5">
+              <button
+                onClick={() => {
+                  onCloseLobby();
+                  onRequestGoogleSignIn();
+                }}
+                className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-neutral-950 font-bold text-sm cursor-pointer"
+              >
+                <LogIn className="w-4 h-4" />
+                <span>Sign In</span>
+              </button>
+              <button
+                onClick={onCloseLobby}
+                className="px-4 py-2.5 rounded-xl bg-[#242834] hover:bg-[#2f3443] text-neutral-200 text-sm font-semibold cursor-pointer"
+              >
+                Back
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -975,11 +1224,12 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
 
   // 3. Active Fullscreen Battleground View
   if (lobbyView === 'BATTLE') {
+    const myBattleUid = isAiMatch ? aiPlayerUidRef.current : (authUser?.uid || aiPlayerUidRef.current);
     const snap = snapshot;
     const f0 = snap?.fighters[0];
     const f1 = snap?.fighters[1];
-    const me = snap?.fighters.find((f) => f.uid === authUser.uid) ?? f0;
-    const opp = snap?.fighters.find((f) => f.uid !== authUser.uid) ?? f1;
+    const me = snap?.fighters.find((f) => f.uid === myBattleUid) ?? f0;
+    const opp = snap?.fighters.find((f) => f.uid !== myBattleUid) ?? f1;
     const myHero = AVENGER_HEROES[me?.heroId || selectedHero];
     const currentTier: WeaponTier = snap?.tier || 1;
     const tierWeapons = myHero.weapons[currentTier];
@@ -1018,71 +1268,276 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
         className="fixed inset-0 z-50 bg-[#070b14] select-none overflow-hidden flex flex-col"
         onContextMenu={(e) => e.preventDefault()}
       >
-        {/* Top Battle HUD */}
-        <header className="pointer-events-none fixed top-0 inset-x-0 z-20 px-4 py-3 flex items-start justify-between gap-3">
-          {/* Left Fighter HUD */}
-          {me && (
-            <div className="pointer-events-auto w-64 sm:w-72 bg-[#0d121f]/90 border border-sky-400/30 rounded-xl p-2.5 backdrop-blur-md shadow-xl">
-              <div className="flex items-center justify-between text-xs font-mono">
-                <span className="font-bold text-sky-300 truncate">@{me.username}</span>
-                <span className="text-[11px] font-bold text-white">{AVENGER_HEROES[me.heroId].name}</span>
+        {/* Exact Reference Battle HUD: Circular Portraits + Guaranteed Crisp White-Rimmed Red Health Bars + Crown Pips */}
+        <header
+          className="pointer-events-none"
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            zIndex: 60,
+            padding: '12px 16px 0',
+            display: 'flex',
+            alignItems: 'flex-start',
+            justifyContent: 'space-between',
+            gap: '12px',
+          }}
+        >
+          {/* Left Player HUD */}
+          {me && (() => {
+            const safeMax = Math.max(1, me.maxHp || 230);
+            const hpVal = Math.max(0, Math.round(me.hp ?? safeMax));
+            const hpPct = Math.max(0, Math.min(100, (hpVal / safeMax) * 100));
+            const safeMaxE = Math.max(1, me.maxEnergy || 100);
+            const enPct = Math.max(0, Math.min(100, ((me.energy ?? 0) / safeMaxE) * 100));
+            return (
+              <div className="pointer-events-auto" style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', minWidth: 0 }}>
+                <BrawlerAvatar heroId={me.heroId} size={64} />
+                <div style={{ paddingTop: '6px' }}>
+                  <div
+                    style={{
+                      position: 'relative',
+                      width: 'clamp(150px, 24vw, 270px)',
+                      height: '26px',
+                      borderRadius: '9999px',
+                      backgroundColor: '#1a223a',
+                      border: '3px solid #ffffff',
+                      overflow: 'hidden',
+                      boxShadow: '0 4px 14px rgba(0,0,0,0.55)',
+                    }}
+                  >
+                    <div
+                      style={{
+                        position: 'absolute',
+                        top: 0,
+                        bottom: 0,
+                        left: 0,
+                        width: `${hpPct}%`,
+                        backgroundColor: '#fde047',
+                        transition: 'width 320ms ease-out',
+                        borderRadius: '9999px',
+                      }}
+                    />
+                    <div
+                      style={{
+                        position: 'absolute',
+                        top: 0,
+                        bottom: 0,
+                        left: 0,
+                        width: `${hpPct}%`,
+                        background: hpPct > 30
+                          ? 'linear-gradient(180deg, #ff5252 0%, #dc2626 100%)'
+                          : 'linear-gradient(180deg, #ff7a00 0%, #b91c1c 100%)',
+                        transition: 'width 90ms linear',
+                        borderRadius: '9999px',
+                      }}
+                    />
+                    <div
+                      style={{
+                        position: 'relative',
+                        zIndex: 2,
+                        height: '100%',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'flex-start',
+                        paddingLeft: '10px',
+                        fontSize: '12px',
+                        fontWeight: 900,
+                        color: '#ffffff',
+                        textShadow: '0 1px 3px rgba(0,0,0,0.9)',
+                      }}
+                    >
+                      {hpVal} / {safeMax}
+                    </div>
+                  </div>
+                  <div style={{ marginTop: '6px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    {[0, 1].map((idx) => (
+                      <div
+                        key={idx}
+                        style={{
+                          width: '28px',
+                          height: '28px',
+                          borderRadius: '9999px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          border: me.roundWins > idx ? '2px solid #ffffff' : '2px solid rgba(255,255,255,0.4)',
+                          backgroundColor: me.roundWins > idx ? '#312e81' : 'rgba(30,41,59,0.85)',
+                          color: me.roundWins > idx ? '#facc15' : 'rgba(255,255,255,0.28)',
+                          boxShadow: '0 2px 6px rgba(0,0,0,0.4)',
+                        }}
+                      >
+                        <Crown className="w-4 h-4 fill-current" />
+                      </div>
+                    ))}
+                    <span
+                      style={{
+                        fontSize: '12px',
+                        fontWeight: 900,
+                        color: '#ffffff',
+                        textShadow: '0 1px 3px rgba(0,0,0,0.9)',
+                        marginLeft: '4px',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {AVENGER_HEROES[me.heroId].name}
+                    </span>
+                  </div>
+                  <div
+                    style={{
+                      marginTop: '5px',
+                      width: '132px',
+                      height: '9px',
+                      borderRadius: '9999px',
+                      backgroundColor: 'rgba(10,16,30,0.8)',
+                      border: '1.5px solid rgba(255,255,255,0.55)',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    <div
+                      style={{
+                        height: '100%',
+                        width: `${enPct}%`,
+                        backgroundColor: '#22d3ee',
+                        transition: 'width 80ms linear',
+                      }}
+                    />
+                  </div>
+                </div>
               </div>
-              <div className="mt-1.5 h-3 rounded-full bg-neutral-900 overflow-hidden border border-white/10">
-                <div
-                  className="h-full bg-emerald-400 transition-all duration-75"
-                  style={{ width: `${Math.max(0, (me.hp / me.maxHp) * 100)}%` }}
-                />
-              </div>
-              <div className="mt-1 flex items-center justify-between text-[10px] font-mono text-neutral-300">
-                <span>HP {me.hp}/{me.maxHp}</span>
-                <span className="text-sky-300">ENERGY {me.energy}/{me.maxEnergy}</span>
-              </div>
-              <div className="mt-1 h-1.5 rounded-full bg-neutral-900 overflow-hidden">
-                <div
-                  className="h-full bg-sky-400 transition-all duration-75"
-                  style={{ width: `${Math.max(0, (me.energy / me.maxEnergy) * 100)}%` }}
-                />
-              </div>
-            </div>
-          )}
+            );
+          })()}
 
-          {/* Center Match & Tier Tracker */}
-          <div className="pointer-events-auto bg-[#0d121f]/92 border border-amber-400/35 rounded-xl px-5 py-2 text-center shadow-xl backdrop-blur-md">
-            <div className="text-[10px] font-mono font-bold uppercase tracking-widest text-amber-300">
-              Match {snap?.round || 1} of 3 · Tier {currentTier} Weapons
+          {/* Center Round & Arena Label */}
+          <div
+            className="pointer-events-auto hidden md:flex flex-col items-center text-center"
+            style={{
+              padding: '6px 18px',
+              borderRadius: '16px',
+              backgroundColor: 'rgba(13,21,42,0.88)',
+              border: '2px solid rgba(255,255,255,0.45)',
+              boxShadow: '0 8px 24px rgba(0,0,0,0.45)',
+            }}
+          >
+            <div style={{ fontSize: '10px', fontWeight: 900, letterSpacing: '0.1em', color: '#fde047', textTransform: 'uppercase' }}>
+              R{snap?.round || 1}/3 · {ARENA_ROUND_LABELS[((snap?.round || 1) - 1) % 3]}
             </div>
-            <div className="flex items-center justify-center gap-4 mt-0.5 font-display text-2xl font-extrabold text-white leading-none">
-              <span className="text-sky-400">{me?.roundWins ?? 0}</span>
-              <span className="text-xs font-mono text-neutral-400">
-                {snap?.phase === 'ROUND_ACTIVE' ? `${Math.ceil(snap.phaseTimer)}s` : snap?.phase === 'COUNTDOWN' ? 'READY' : '—'}
-              </span>
-              <span className="text-rose-400">{opp?.roundWins ?? 0}</span>
+            <div className="font-display" style={{ fontSize: '24px', fontWeight: 800, color: '#ffffff', lineHeight: 1.05, marginTop: '2px' }}>
+              {snap?.phase === 'ROUND_ACTIVE' ? `${Math.ceil(snap.phaseTimer)}s` : snap?.phase === 'COUNTDOWN' ? 'READY' : '—'}
             </div>
           </div>
 
-          {/* Right Opponent HUD + Leave */}
-          <div className="flex items-start gap-2">
-            {opp && (
-              <div className="pointer-events-auto w-64 sm:w-72 bg-[#0d121f]/90 border border-rose-400/30 rounded-xl p-2.5 backdrop-blur-md shadow-xl">
-                <div className="flex items-center justify-between text-xs font-mono">
-                  <span className="font-bold text-rose-300 truncate">@{opp.username}</span>
-                  <span className="text-[11px] font-bold text-white">{AVENGER_HEROES[opp.heroId].name}</span>
+          {/* Right Opponent HUD + Exit */}
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
+            {opp && (() => {
+              const safeMax = Math.max(1, opp.maxHp || 230);
+              const hpVal = Math.max(0, Math.round(opp.hp ?? safeMax));
+              const hpPct = Math.max(0, Math.min(100, (hpVal / safeMax) * 100));
+              return (
+                <div className="pointer-events-auto" style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', minWidth: 0 }}>
+                  <div style={{ paddingTop: '6px', display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+                    <div
+                      style={{
+                        position: 'relative',
+                        width: 'clamp(150px, 24vw, 270px)',
+                        height: '26px',
+                        borderRadius: '9999px',
+                        backgroundColor: '#1a223a',
+                        border: '3px solid #ffffff',
+                        overflow: 'hidden',
+                        boxShadow: '0 4px 14px rgba(0,0,0,0.55)',
+                      }}
+                    >
+                      <div
+                        style={{
+                          position: 'absolute',
+                          top: 0,
+                          bottom: 0,
+                          right: 0,
+                          width: `${hpPct}%`,
+                          backgroundColor: '#fde047',
+                          transition: 'width 320ms ease-out',
+                          borderRadius: '9999px',
+                        }}
+                      />
+                      <div
+                        style={{
+                          position: 'absolute',
+                          top: 0,
+                          bottom: 0,
+                          right: 0,
+                          width: `${hpPct}%`,
+                          background: hpPct > 30
+                            ? 'linear-gradient(180deg, #ff5252 0%, #dc2626 100%)'
+                            : 'linear-gradient(180deg, #ff7a00 0%, #b91c1c 100%)',
+                          transition: 'width 90ms linear',
+                          borderRadius: '9999px',
+                        }}
+                      />
+                      <div
+                        style={{
+                          position: 'relative',
+                          zIndex: 2,
+                          height: '100%',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'flex-end',
+                          paddingRight: '10px',
+                          fontSize: '12px',
+                          fontWeight: 900,
+                          color: '#ffffff',
+                          textShadow: '0 1px 3px rgba(0,0,0,0.9)',
+                        }}
+                      >
+                        {hpVal} / {safeMax}
+                      </div>
+                    </div>
+                    <div style={{ marginTop: '6px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <span
+                        style={{
+                          fontSize: '12px',
+                          fontWeight: 900,
+                          color: '#ffffff',
+                          textShadow: '0 1px 3px rgba(0,0,0,0.9)',
+                          marginRight: '4px',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {AVENGER_HEROES[opp.heroId].name}
+                      </span>
+                      {[0, 1].map((idx) => (
+                        <div
+                          key={idx}
+                          style={{
+                            width: '28px',
+                            height: '28px',
+                            borderRadius: '9999px',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            border: opp.roundWins > idx ? '2px solid #ffffff' : '2px solid rgba(255,255,255,0.4)',
+                            backgroundColor: opp.roundWins > idx ? '#312e81' : 'rgba(30,41,59,0.85)',
+                            color: opp.roundWins > idx ? '#facc15' : 'rgba(255,255,255,0.28)',
+                            boxShadow: '0 2px 6px rgba(0,0,0,0.4)',
+                          }}
+                        >
+                          <Crown className="w-4 h-4 fill-current" />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <BrawlerAvatar heroId={opp.heroId} size={64} flip />
                 </div>
-                <div className="mt-1.5 h-3 rounded-full bg-neutral-900 overflow-hidden border border-white/10">
-                  <div
-                    className="h-full bg-rose-500 transition-all duration-75"
-                    style={{ width: `${Math.max(0, (opp.hp / opp.maxHp) * 100)}%` }}
-                  />
-                </div>
-                <div className="mt-1 flex items-center justify-between text-[10px] font-mono text-neutral-300">
-                  <span>HP {opp.hp}/{opp.maxHp}</span>
-                  <span className="text-amber-300">DMG {opp.damageDealt}</span>
-                </div>
-              </div>
-            )}
+              );
+            })()}
             <button
               onClick={handleCancelQueueOrWait}
-              className="pointer-events-auto px-3 py-2 rounded-xl bg-[#161b28]/90 hover:bg-[#232b3d] border border-white/15 text-xs font-bold text-neutral-200 cursor-pointer"
+              className="pointer-events-auto px-3 py-2 rounded-xl text-xs font-bold text-white cursor-pointer"
+              style={{
+                backgroundColor: 'rgba(22,27,40,0.92)',
+                border: '2px solid rgba(255,255,255,0.35)',
+              }}
             >
               Exit
             </button>
@@ -1095,7 +1550,7 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
           onPointerMove={handleCanvasPointer}
           onMouseDown={handleCanvasMouseDown}
           onMouseUp={handleCanvasMouseUp}
-          className="w-full h-full cursor-crosshair block"
+          className="w-full h-full cursor-none block"
         />
 
         {/* Countdown / Round Over Banner (Zero Dialogue) */}
@@ -1112,7 +1567,7 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
                   ? Math.ceil(snap.phaseTimer) > 1
                     ? `STARTING IN ${Math.ceil(snap.phaseTimer)}`
                     : 'FIGHT!'
-                  : snap.roundWinnerUid === authUser.uid
+                  : snap.roundWinnerUid === myBattleUid
                     ? 'ROUND WON'
                     : snap.roundWinnerUid
                       ? 'ROUND LOST'
@@ -1127,14 +1582,18 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
 
         {/* Match Over Victory / Head Reward Overlay */}
         {matchResultBanner && (
-          <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+          <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/78 p-4">
             <div className="w-full max-w-md rounded-2xl bg-[#121724] border border-amber-400/45 p-7 text-center shadow-2xl space-y-4">
               <div className="w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-400/50 flex items-center justify-center mx-auto">
-                <Trophy className="w-8 h-8 text-amber-400" />
+                {matchResultBanner.isAi ? (
+                  <Bot className="w-8 h-8 text-emerald-400" />
+                ) : (
+                  <Trophy className="w-8 h-8 text-amber-400" />
+                )}
               </div>
               <div>
                 <p className="text-xs font-mono uppercase tracking-widest text-sky-400 font-bold">
-                  3-Match Battle Complete
+                  {matchResultBanner.isAi ? `AI Practice (${aiDifficulty.toUpperCase()}) Complete` : '3-Match Battle Complete'}
                 </p>
                 <h2 className="font-display text-5xl font-extrabold text-white mt-1">
                   {matchResultBanner.won ? 'VICTORY!' : matchResultBanner.winnerUid ? 'DEFEATED' : 'DRAW'}
@@ -1149,9 +1608,24 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
                   <span>+1 PLAYER HEAD COLLECTED (Total: {progress.pvpHeads})</span>
                 </div>
               )}
+              {matchResultBanner.isAi && (
+                <p className="text-xs text-neutral-400 font-mono">
+                  Practice match · No online Player Heads affected
+                </p>
+              )}
               <div className="flex items-center gap-2.5 pt-2">
+                {matchResultBanner.isAi && (
+                  <button
+                    onClick={() => handleStartAiMatch()}
+                    className="flex-1 flex items-center justify-center gap-1.5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-neutral-950 font-display text-xl font-extrabold tracking-wide cursor-pointer"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                    <span>REMATCH AI</span>
+                  </button>
+                )}
                 <button
                   onClick={() => {
+                    stopAiMatch();
                     sendWs({ type: 'LEAVE_ROOM' });
                     setLobbyView('MENU');
                     setSnapshot(null);
@@ -1167,9 +1641,9 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
                     handleCancelQueueOrWait();
                     onCloseLobby();
                   }}
-                  className="px-5 py-3 rounded-xl bg-[#242a38] hover:bg-[#31394b] text-neutral-200 font-bold text-sm cursor-pointer"
+                  className="px-4 py-3 rounded-xl bg-[#242a38] hover:bg-[#31394b] text-neutral-200 font-bold text-sm cursor-pointer"
                 >
-                  Main Menu
+                  Menu
                 </button>
               </div>
             </div>
@@ -1178,7 +1652,7 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
 
         {/* Bottom Tier 1/2/3 Weapon & Ability Bar */}
         <div className="pointer-events-none fixed bottom-3 inset-x-0 z-20 flex flex-col items-center gap-1.5 px-3">
-          <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2 p-2 rounded-xl bg-[#0d121f]/92 border border-white/15 backdrop-blur-md shadow-xl">
+          <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2 p-2 rounded-xl bg-[#0d121f]/95 border border-white/15 shadow-xl">
             <button
               onClick={() => (activeSlotRef.current = 1)}
               className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#192236] border border-sky-400/40 text-left cursor-pointer"
@@ -1294,7 +1768,7 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
             </div>
             <div>
               <h2 className="font-display text-3xl font-extrabold tracking-wide text-white leading-none">
-                AVENGERS ONLINE PVP
+                BRAWL ARENA PVP
               </h2>
               <p className="text-xs text-neutral-400 mt-1 font-mono flex flex-wrap items-center gap-2">
                 <span className={wsAuthed ? 'text-emerald-400 font-semibold' : 'text-amber-300'}>
@@ -1303,7 +1777,7 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
                 <span className="text-neutral-600" aria-hidden="true">·</span>
                 <span className="text-sky-300 font-bold">@{progress.username}</span>
                 <span className="text-neutral-600" aria-hidden="true">·</span>
-                <span>3 Matches (Tier 1 → Tier 2 → Tier 3)</span>
+                <span>3 Arenas (Mushroom → Red Planet → Star Deck)</span>
               </p>
             </div>
           </div>
@@ -1328,11 +1802,11 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
 
         {/* Lobby Body */}
         <div className="flex-1 overflow-y-auto p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5">
-          {/* Left Column: Avenger Fighter Selection & 3-Tier Weapon Preview */}
+          {/* Left Column: Custom Brawler Selection & 3-Tier Weapon Preview */}
           <div className="lg:col-span-6 space-y-4">
             <div>
-              <p className="text-[11px] uppercase tracking-wider font-bold text-sky-400 mb-2">
-                Select Your Avenger Fighter
+              <p className="text-[11px] uppercase tracking-wider font-bold text-cyan-300 mb-2">
+                Select Your Custom Brawler
               </p>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {AVENGER_HERO_ORDER.map((hid) => {
@@ -1343,20 +1817,17 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
                       key={hid}
                       disabled={lobbyView !== 'MENU'}
                       onClick={() => setSelectedHero(hid)}
-                      className={`p-3 rounded-xl border text-left transition-all cursor-pointer disabled:opacity-60 ${
+                      className={`p-3 rounded-xl border text-center transition-all cursor-pointer disabled:opacity-60 flex flex-col items-center gap-1.5 ${
                         active
-                          ? 'bg-sky-500/20 border-sky-400 text-white shadow-lg shadow-sky-500/10'
+                          ? 'bg-cyan-500/20 border-cyan-300 text-white shadow-lg shadow-cyan-500/15'
                           : 'bg-[#171c2b] border-white/10 text-neutral-300 hover:bg-[#1e2538]'
                       }`}
                     >
-                      <div
-                        className="w-3 h-3 rounded-full mb-1.5 border border-white/40"
-                        style={{ backgroundColor: h.primaryColor }}
-                      />
+                      <BrawlerAvatar heroId={hid} size={48} />
                       <div className="font-display text-lg font-extrabold leading-tight">
                         {h.name}
                       </div>
-                      <div className="text-[10px] text-neutral-400 truncate mt-0.5">{h.codename}</div>
+                      <div className="text-[10px] text-neutral-400 truncate w-full">{h.codename}</div>
                     </button>
                   );
                 })}
@@ -1478,7 +1949,64 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
               </div>
             ) : (
               <>
-                {/* Option 1: Random Player Online */}
+                {/* Option 1: VS AI Bot (Instant Practice) */}
+                <div className="rounded-xl bg-[#121c22] border border-emerald-400/35 p-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Bot className="w-5 h-5 text-emerald-400" />
+                      <h3 className="font-display text-2xl font-extrabold text-white leading-none">
+                        VS AI BOT
+                      </h3>
+                    </div>
+                    <span className="text-[11px] font-mono text-emerald-300">Instant Solo Match</span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <div className="text-[10px] font-mono uppercase tracking-wider text-neutral-400 mb-1">Difficulty</div>
+                      <div className="flex items-center gap-1 p-1 rounded-lg bg-[#0b1116] border border-white/10">
+                        {(['easy', 'normal', 'boss'] as AiDifficulty[]).map((d) => (
+                          <button
+                            key={d}
+                            type="button"
+                            onClick={() => setAiDifficulty(d)}
+                            className={`flex-1 py-1 text-[11px] font-bold uppercase rounded-md transition-colors cursor-pointer ${
+                              aiDifficulty === d
+                                ? d === 'boss'
+                                  ? 'bg-rose-500 text-white'
+                                  : 'bg-emerald-500 text-neutral-950'
+                                : 'text-neutral-400 hover:text-white'
+                            }`}
+                          >
+                            {d}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] font-mono uppercase tracking-wider text-neutral-400 mb-1">AI Brawler</div>
+                      <select
+                        value={aiHeroChoice}
+                        onChange={(e) => setAiHeroChoice(e.target.value as AvengerHeroId | 'random')}
+                        className="w-full py-1.5 px-2.5 rounded-lg bg-[#0b1116] border border-white/10 text-xs text-white font-semibold outline-none focus:border-emerald-400 cursor-pointer"
+                      >
+                        <option value="random">Random Brawler</option>
+                        {AVENGER_HERO_ORDER.map((hid) => (
+                          <option key={hid} value={hid}>
+                            {AVENGER_HEROES[hid].name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => handleStartAiMatch()}
+                    className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-neutral-950 font-display text-2xl font-extrabold tracking-wide transition-colors cursor-pointer"
+                  >
+                    FIGHT AI BOT
+                  </button>
+                </div>
+
+                {/* Option 2: Random Player Online */}
                 <div className="rounded-xl bg-[#151b28] border border-amber-400/30 p-4 space-y-3">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
