@@ -53,6 +53,7 @@ import {
   type SimRoom,
 } from './pvpSimulation';
 import { FirebaseWebRtcPvpClient } from './webrtcPvpClient';
+import { PvpTouchControls, useIsTouchGameDevice, type JoystickVector } from './TouchJoystick';
 import { WeaponDraftModal, WeaponIllustration } from './WeaponArtwork';
 import type {
   ClientToServerMsg,
@@ -279,6 +280,11 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
   });
   const activeSlotRef = useRef<0 | 1 | 2>(0);
   const [activeSlotUi, setActiveSlotUi] = useState<0 | 1 | 2>(0);
+  const isTouchDevice = useIsTouchGameDevice();
+  const stickMoveUpRef = useRef(false);
+  const jumpBtnRef = useRef(false);
+  const aimStickFiringRef = useRef(false);
+  const canvasFirePtrRef = useRef<number | null>(null);
   const recordedRoomsRef = useRef<Set<string>>(new Set());
   const playedEventIdsRef = useRef<Set<number>>(new Set());
   const lastHudPushRef = useRef<number>(0);
@@ -370,6 +376,78 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
     inputRef.current.activeSlot = slot;
     setActiveSlotUi(slot);
     flushInput();
+  }, [flushInput]);
+
+  const handleTouchMove = useCallback((vec: JoystickVector) => {
+    const inp = inputRef.current;
+    const nextLeft = vec.active && vec.dx < -0.25;
+    const nextRight = vec.active && vec.dx > 0.25;
+    const nextDown = vec.active && vec.dy > 0.45;
+    stickMoveUpRef.current = vec.active && vec.dy < -0.36;
+    const nextUp = stickMoveUpRef.current || jumpBtnRef.current;
+
+    const changed =
+      inp.left !== nextLeft ||
+      inp.right !== nextRight ||
+      inp.down !== nextDown ||
+      inp.up !== nextUp;
+
+    inp.left = nextLeft;
+    inp.right = nextRight;
+    inp.down = nextDown;
+    inp.up = nextUp;
+    if (changed) flushInput();
+  }, [flushInput]);
+
+  const handleTouchAimFire = useCallback((vec: JoystickVector) => {
+    const inp = inputRef.current;
+    if (vec.active && vec.mag > 0.14) {
+      const snap = snapshotRef.current;
+      const myUid = aiRoomRef.current
+        ? aiPlayerUidRef.current
+        : (authUser?.uid || aiPlayerUidRef.current);
+      const meF = snap?.fighters.find((f) => f.uid === myUid) ?? snap?.fighters[0];
+      if (meF) {
+        const len = Math.hypot(vec.dx, vec.dy) || 1;
+        const nx = vec.dx / len;
+        const ny = vec.dy / len;
+        inp.aimX = Math.max(0, Math.min(PVP_ARENA_WIDTH, meF.x + nx * 360));
+        inp.aimY = Math.max(0, Math.min(PVP_ARENA_HEIGHT, meF.y - 18 + ny * 320));
+      }
+      const shouldFire = vec.mag > 0.24;
+      const changed = aimStickFiringRef.current !== shouldFire;
+      aimStickFiringRef.current = shouldFire;
+      inp.firePrimary = shouldFire || canvasFirePtrRef.current !== null;
+      if (changed) flushInput();
+    } else {
+      const wasFiring = aimStickFiringRef.current;
+      aimStickFiringRef.current = false;
+      inp.firePrimary = canvasFirePtrRef.current !== null;
+      if (wasFiring) flushInput();
+    }
+  }, [authUser?.uid, flushInput]);
+
+  const handleTouchJump = useCallback((down: boolean) => {
+    jumpBtnRef.current = down;
+    const nextUp = stickMoveUpRef.current || down;
+    if (inputRef.current.up !== nextUp) {
+      inputRef.current.up = nextUp;
+      flushInput();
+    }
+  }, [flushInput]);
+
+  const handleTouchCombo = useCallback((down: boolean) => {
+    if (inputRef.current.fireSecondary !== down) {
+      inputRef.current.fireSecondary = down;
+      flushInput();
+    }
+  }, [flushInput]);
+
+  const handleTouchSpecial = useCallback((down: boolean) => {
+    if (inputRef.current.special !== down) {
+      inputRef.current.special = down;
+      flushInput();
+    }
   }, [flushInput]);
 
   // Subscribe to persistent incoming Firestore invites
@@ -882,8 +960,16 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
           inputRef.current.fireSecondary = false;
           flushInput();
         }
-      } else if (e.button === 0 || (e.type === 'pointerup' && (e as PointerEvent).pointerType === 'touch')) {
-        if (inputRef.current.firePrimary) {
+      } else if (
+        e.button === 0 ||
+        (e.type === 'pointerup' && (e as PointerEvent).pointerType === 'touch')
+      ) {
+        const ptrId = 'pointerId' in e ? e.pointerId : null;
+        if (ptrId !== null && canvasFirePtrRef.current !== null && ptrId !== canvasFirePtrRef.current) {
+          return;
+        }
+        canvasFirePtrRef.current = null;
+        if (!aimStickFiringRef.current && inputRef.current.firePrimary) {
           inputRef.current.firePrimary = false;
           flushInput();
         }
@@ -891,6 +977,10 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
     };
 
     const onBlur = () => {
+      stickMoveUpRef.current = false;
+      jumpBtnRef.current = false;
+      aimStickFiringRef.current = false;
+      canvasFirePtrRef.current = null;
       inputRef.current.left = false;
       inputRef.current.right = false;
       inputRef.current.up = false;
@@ -1485,6 +1575,7 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
       if (e.button === 2) {
         inputRef.current.fireSecondary = true;
       } else {
+        canvasFirePtrRef.current = e.pointerId;
         inputRef.current.firePrimary = true;
       }
       flushInput();
@@ -1494,7 +1585,10 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
       if (e.button === 2) {
         inputRef.current.fireSecondary = false;
       } else {
-        inputRef.current.firePrimary = false;
+        if (canvasFirePtrRef.current === e.pointerId || e.pointerType === 'mouse') {
+          canvasFirePtrRef.current = null;
+        }
+        inputRef.current.firePrimary = aimStickFiringRef.current;
       }
       flushInput();
     };
@@ -2039,72 +2133,32 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
             </div>
           </div>
 
-          <p
-            className="hidden sm:block"
-            style={{
-              fontSize: '10px',
-              color: '#cbd5e1',
-              backgroundColor: 'rgba(10,16,36,0.82)',
-              padding: '3px 10px',
-              borderRadius: '8px',
-            }}
-          >
-            WASD Move/Jump · Keys 1 / 2 / 3 / Q / Wheel Swap Weapons · LMB Fire Active · RMB Quick Combo · E Special
-          </p>
-
-          {/* Compact Touch Pad for Mobile */}
-          <div className="pointer-events-auto flex sm:hidden items-center justify-between w-full max-w-md pt-1 gap-2">
-            <div className="flex items-center gap-1.5">
-              <button
-                onTouchStart={() => (inputRef.current.left = true)}
-                onTouchEnd={() => (inputRef.current.left = false)}
-                className="px-3.5 py-2.5 rounded-lg bg-[#1d2434]/90 border border-white/15 text-xs font-bold text-white"
-              >
-                ◀
-              </button>
-              <button
-                onTouchStart={() => (inputRef.current.up = true)}
-                onTouchEnd={() => (inputRef.current.up = false)}
-                className="px-3.5 py-2.5 rounded-lg bg-[#1d2434]/90 border border-sky-400/35 text-xs font-bold text-sky-300"
-              >
-                {myHero.canFly ? 'FLY' : 'JUMP'}
-              </button>
-              <button
-                onTouchStart={() => (inputRef.current.right = true)}
-                onTouchEnd={() => (inputRef.current.right = false)}
-                className="px-3.5 py-2.5 rounded-lg bg-[#1d2434]/90 border border-white/15 text-xs font-bold text-white"
-              >
-                ▶
-              </button>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <button
-                onTouchStart={(e) => { e.preventDefault(); inputRef.current.firePrimary = true; flushInput(); }}
-                onTouchEnd={(e) => { e.preventDefault(); inputRef.current.firePrimary = false; flushInput(); }}
-                onTouchCancel={() => { inputRef.current.firePrimary = false; flushInput(); }}
-                className="px-3 py-2.5 rounded-lg bg-sky-500 text-neutral-950 text-xs font-bold touch-none"
-              >
-                FIRE
-              </button>
-              <button
-                onTouchStart={(e) => { e.preventDefault(); inputRef.current.fireSecondary = true; flushInput(); }}
-                onTouchEnd={(e) => { e.preventDefault(); inputRef.current.fireSecondary = false; flushInput(); }}
-                onTouchCancel={() => { inputRef.current.fireSecondary = false; flushInput(); }}
-                className="px-3 py-2.5 rounded-lg bg-amber-500 text-neutral-950 text-xs font-bold touch-none"
-              >
-                COMBO
-              </button>
-              <button
-                onTouchStart={(e) => { e.preventDefault(); inputRef.current.special = true; flushInput(); }}
-                onTouchEnd={(e) => { e.preventDefault(); inputRef.current.special = false; flushInput(); }}
-                onTouchCancel={() => { inputRef.current.special = false; flushInput(); }}
-                className="px-3 py-2.5 rounded-lg bg-purple-500 text-white text-xs font-bold touch-none"
-              >
-                SP
-              </button>
-            </div>
-          </div>
+          {!isTouchDevice && (
+            <p
+              style={{
+                fontSize: '10px',
+                color: '#cbd5e1',
+                backgroundColor: 'rgba(10,16,36,0.82)',
+                padding: '3px 10px',
+                borderRadius: '8px',
+              }}
+            >
+              WASD Move/Jump · Keys 1 / 2 / 3 / Q / Wheel Swap Weapons · LMB Fire Active · RMB Quick Combo · E Special
+            </p>
+          )}
         </div>
+
+        {/* Translucent Dual Joysticks — ONLY on Apple (iOS/iPadOS), Android, or non-Windows touch screens */}
+        {isTouchDevice && snap?.phase !== 'WEAPON_SELECT' && (
+          <PvpTouchControls
+            canFly={Boolean(myHero.canFly)}
+            onMoveVector={handleTouchMove}
+            onAimFireVector={handleTouchAimFire}
+            onJumpPress={handleTouchJump}
+            onComboPress={handleTouchCombo}
+            onSpecialPress={handleTouchSpecial}
+          />
+        )}
       </div>
     );
   }
