@@ -280,7 +280,7 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
       if (closedByEffect) return;
       if (reconnectTimer) clearTimeout(reconnectTimer);
       reconnectTimer = window.setTimeout(() => {
-        void connectWs();
+        void startSmartConnect();
       }, delayMs);
     };
 
