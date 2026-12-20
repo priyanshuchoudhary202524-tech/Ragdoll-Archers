@@ -1,7 +1,9 @@
 import {
   AVENGER_HERO_ORDER,
   AVENGER_HEROES,
+  PVP_ARENA_HEIGHT,
   PVP_ARENA_WIDTH,
+  PVP_FLOOR_Y,
   PVP_PLATFORMS,
   getDefaultLoadout,
   getWeaponById,
@@ -26,34 +28,34 @@ interface DiffTuning {
 
 const TUNING: Record<AiDifficulty, DiffTuning> = {
   easy: {
-    reactionInterval: 0.28,
-    aimErrorPx: 92,
-    leadFactor: 0.24,
-    dodgeChance: 0.26,
-    specialChance: 0.25,
-    fireChance: 0.52,
-    aggression: 0.48,
-    dashChance: 0.14,
+    reactionInterval: 0.48,
+    aimErrorPx: 235,
+    leadFactor: 0.12,
+    dodgeChance: 0.15,
+    specialChance: 0.15,
+    fireChance: 0.40,
+    aggression: 0.40,
+    dashChance: 0.06,
   },
   normal: {
-    reactionInterval: 0.13,
-    aimErrorPx: 40,
-    leadFactor: 0.65,
-    dodgeChance: 0.6,
-    specialChance: 0.58,
-    fireChance: 0.8,
-    aggression: 0.74,
-    dashChance: 0.42,
+    reactionInterval: 0.30,
+    aimErrorPx: 150,
+    leadFactor: 0.28,
+    dodgeChance: 0.32,
+    specialChance: 0.28,
+    fireChance: 0.54,
+    aggression: 0.58,
+    dashChance: 0.16,
   },
   boss: {
-    reactionInterval: 0.06,
-    aimErrorPx: 14,
-    leadFactor: 0.94,
-    dodgeChance: 0.88,
-    specialChance: 0.84,
-    fireChance: 0.94,
-    aggression: 0.92,
-    dashChance: 0.72,
+    reactionInterval: 0.16,
+    aimErrorPx: 82,
+    leadFactor: 0.54,
+    dodgeChance: 0.55,
+    specialChance: 0.48,
+    fireChance: 0.72,
+    aggression: 0.75,
+    dashChance: 0.30,
   },
 };
 
@@ -63,6 +65,8 @@ export interface AiBrainState {
   strafeTimer: number;
   aimOffsetX: number;
   aimOffsetY: number;
+  aimDriftPhase: number;
+  pauseTimer: number;
   jumpHoldTimer: number;
   wantFirePrimary: boolean;
   wantFireSecondary: boolean;
@@ -79,6 +83,8 @@ export function createAiBrainState(): AiBrainState {
     strafeTimer: 0.8,
     aimOffsetX: 0,
     aimOffsetY: 0,
+    aimDriftPhase: Math.random() * Math.PI * 2,
+    pauseTimer: 0,
     jumpHoldTimer: 0,
     wantFirePrimary: false,
     wantFireSecondary: false,
@@ -119,6 +125,8 @@ export function computeAiInput(
   brain.timer -= dt;
   brain.strafeTimer -= dt;
   brain.swapTimer -= dt;
+  brain.pauseTimer = Math.max(0, brain.pauseTimer - dt);
+  brain.aimDriftPhase += dt * (difficulty === 'boss' ? 1.8 : 2.6);
   brain.jumpHoldTimer = Math.max(0, brain.jumpHoldTimer - dt);
 
   const dx = enemy.x - ai.x;
@@ -195,10 +203,15 @@ export function computeAiInput(
       brain.swapTimer = 0.7 + Math.random() * 0.9;
     }
 
+    // Occasional natural human burst pause so AI doesn't relentlessly beam
+    if (brain.pauseTimer <= 0 && Math.random() < (difficulty === 'easy' ? 0.24 : difficulty === 'normal' ? 0.16 : 0.08)) {
+      brain.pauseTimer = difficulty === 'easy' ? 0.85 : difficulty === 'normal' ? 0.55 : 0.32;
+    }
+
     const activeW = slotWeapons[brain.activeSlot];
     const altSlot = ((brain.activeSlot + 1) % 3) as 0 | 1 | 2;
     const altW = slotWeapons[altSlot];
-    const hasRange = dist < 1200;
+    const hasRange = dist < 1350 && brain.pauseTimer <= 0;
     const canPrimary = getSlotCd(ai, brain.activeSlot) <= 0.05 && ai.energy >= Math.min(activeW.energyCost, 4);
     const canSecondary = getSlotCd(ai, altSlot) <= 0.05 && ai.energy >= Math.min(altW.energyCost, 4);
 
@@ -275,14 +288,14 @@ export function computeAiInput(
       if (ai.onGround || (hero.canFly && ai.energy > 22) || (hero.canGlide && ai.vy > 80)) {
         up = true;
       }
-    } else if (enemy.y > ai.y + 110 && ai.onGround && ai.y < 765) {
+    } else if (enemy.y > ai.y + 110 && ai.onGround && ai.y < PVP_FLOOR_Y - 10) {
       const onOneWay = PVP_PLATFORMS.some(
         (pl) => pl.oneWay && Math.abs(ai.y - pl.y) < 10 && ai.x >= pl.x && ai.x <= pl.x + pl.w
       );
       if (onOneWay && Math.random() < 0.08) down = true;
     }
 
-    if (hero.canFly && !ai.onGround && ai.y > 420 && ai.energy > 55 && Math.random() < 0.14) {
+    if (hero.canFly && !ai.onGround && ai.y > PVP_FLOOR_Y - 460 && ai.energy > 55 && Math.random() < 0.14) {
       up = true;
     }
 
@@ -298,16 +311,16 @@ export function computeAiInput(
     }
   }
 
-  // Opportunistic explosive barrel shot when enemy stands near an intact barrel!
+  // Opportunistic barrel shot only on Boss difficulty so lower tiers feel fair
   let aimX = enemy.x;
   let aimY = enemy.y - 78;
   let shotBarrel = false;
-  if (difficulty !== 'easy') {
+  if (difficulty === 'boss' && brain.pauseTimer <= 0) {
     for (const barrel of room.barrels) {
       if (barrel.exploded) continue;
-      if (Math.hypot(enemy.x - barrel.x, (enemy.y - 50) - barrel.y) < 150) {
-        aimX = barrel.x;
-        aimY = barrel.y;
+      if (Math.hypot(enemy.x - barrel.x, (enemy.y - 50) - barrel.y) < 130 && Math.random() < 0.35) {
+        aimX = barrel.x + (Math.random() - 0.5) * 40;
+        aimY = barrel.y + (Math.random() - 0.5) * 30;
         shotBarrel = true;
         brain.wantFirePrimary = true;
         break;
@@ -318,14 +331,19 @@ export function computeAiInput(
   const activeWeapon = slotWeapons[brain.activeSlot];
   if (!shotBarrel) {
     const travelTime = clamp(dist / Math.max(400, activeWeapon.speed), 0, 0.55) * cfg.leadFactor;
-    aimX = enemy.x + enemy.vx * travelTime + brain.aimOffsetX;
-    aimY = enemy.y - 78 + enemy.vy * travelTime * 0.5 + brain.aimOffsetY;
+    const driftScale = cfg.aimErrorPx * 0.28;
+    const driftX = Math.sin(brain.aimDriftPhase) * driftScale;
+    const driftY = Math.cos(brain.aimDriftPhase * 1.3) * driftScale * 0.8;
+    // Extra natural scatter at long distances so AI doesn't snipe across the big arena
+    const rangeScatter = dist > 560 ? clamp((dist - 560) / 700, 0, 1) * 0.55 : 0;
+    aimX = enemy.x + enemy.vx * travelTime + brain.aimOffsetX * (1 + rangeScatter) + driftX;
+    aimY = enemy.y - 78 + enemy.vy * travelTime * 0.5 + brain.aimOffsetY * (1 + rangeScatter) + driftY;
 
     if (activeWeapon.gravity > 100 && activeWeapon.behavior !== 'sky_lightning') {
       aimY -= 0.5 * activeWeapon.gravity * travelTime * travelTime;
     }
     if (activeWeapon.behavior === 'sky_lightning') {
-      aimX = enemy.x + enemy.vx * 0.16 * cfg.leadFactor + brain.aimOffsetX * 0.5;
+      aimX = enemy.x + enemy.vx * 0.14 * cfg.leadFactor + brain.aimOffsetX * 0.7;
       aimY = enemy.y;
     }
   }
@@ -336,7 +354,7 @@ export function computeAiInput(
     up,
     down,
     aimX: clamp(aimX, 60, PVP_ARENA_WIDTH - 60),
-    aimY: clamp(aimY, 40, 840),
+    aimY: clamp(aimY, 40, PVP_ARENA_HEIGHT - 60),
     firePrimary: brain.wantFirePrimary,
     fireSecondary: brain.wantFireSecondary,
     special: brain.wantSpecial,

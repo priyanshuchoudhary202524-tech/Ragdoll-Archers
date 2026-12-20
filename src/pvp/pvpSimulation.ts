@@ -154,7 +154,7 @@ export function createSimFighter(
   tier: WeaponTier = 1
 ): SimFighter {
   const hero = AVENGER_HEROES[heroId];
-  const x = slotIndex === 0 ? 240 : PVP_ARENA_WIDTH - 240;
+  const x = slotIndex === 0 ? 520 : PVP_ARENA_WIDTH - 520;
   const y = FLOOR_Y;
   const facing: 1 | -1 = slotIndex === 0 ? 1 : -1;
   const defaultIds = getDefaultLoadout(tier);
@@ -268,8 +268,10 @@ function finalizeFighterLoadout(fighter: SimFighter, tier: WeaponTier): void {
 
 export function createRoundBarrels(): PvpBarrelNet[] {
   return [
-    { id: 1, x: 920, y: FLOOR_Y - 34, hp: 28, exploded: false },
-    { id: 2, x: 632, y: FLOOR_Y - 34, hp: 28, exploded: false },
+    { id: 1, x: 880, y: FLOOR_Y - 34, hp: 28, exploded: false },
+    { id: 2, x: 1360, y: FLOOR_Y - 34, hp: 28, exploded: false },
+    { id: 3, x: 1840, y: FLOOR_Y - 34, hp: 28, exploded: false },
+    { id: 4, x: 2320, y: FLOOR_Y - 34, hp: 28, exploded: false },
   ];
 }
 
@@ -293,7 +295,7 @@ export function createSimRoom(
       createSimFighter(guest.uid, guest.username, guest.heroId, 1, undefined, tier),
     ],
     projectiles: [],
-    pickups: [{ id: 9001, x: 774, y: FLOOR_Y - 166, kind: 'arc_core' }],
+    pickups: [{ id: 9001, x: Math.round(PVP_ARENA_WIDTH * 0.5), y: FLOOR_Y - 210, kind: 'arc_core' }],
     barrels: createRoundBarrels(),
     events: [],
     nextEntityId: 1,
@@ -1638,7 +1640,7 @@ export function resetSimFightersForRound(room: SimRoom): void {
     room.tier
   );
   room.projectiles = [];
-  room.pickups = [{ id: room.nextEntityId++, x: 774, y: FLOOR_Y - 166, kind: 'arc_core' }];
+  room.pickups = [{ id: room.nextEntityId++, x: Math.round(PVP_ARENA_WIDTH * 0.5), y: FLOOR_Y - 210, kind: 'arc_core' }];
   room.barrels = createRoundBarrels();
   room.events = [];
   room.pickupSpawnTimer = 8.5;
@@ -1670,12 +1672,12 @@ export function stepSimRoom(room: SimRoom, dt: number): { matchEnded: boolean } 
     const sec = Math.ceil(room.phaseTimer);
     if (sec < (room.lastCountdownBeep ?? 3) && sec >= 1) {
       room.lastCountdownBeep = sec;
-      emitEvent(room, { kind: 'countdown_tick', x: 800, y: 360, radius: 0, color: '#facc15', amount: sec });
+      emitEvent(room, { kind: 'countdown_tick', x: Math.round(PVP_ARENA_WIDTH * 0.5), y: FLOOR_Y - 400, radius: 0, color: '#facc15', amount: sec });
     }
     if (room.phaseTimer <= 0) {
       room.phase = 'ROUND_ACTIVE';
       room.phaseTimer = PVP_ROUND_DURATION_SEC;
-      emitEvent(room, { kind: 'countdown_tick', x: 800, y: 360, radius: 0, color: '#4ade80', amount: 0, text: 'FIGHT!' });
+      emitEvent(room, { kind: 'countdown_tick', x: Math.round(PVP_ARENA_WIDTH * 0.5), y: FLOOR_Y - 400, radius: 0, color: '#4ade80', amount: 0, text: 'FIGHT!' });
     }
     return { matchEnded: false };
   }
@@ -1688,27 +1690,27 @@ export function stepSimRoom(room: SimRoom, dt: number): { matchEnded: boolean } 
       room.suddenDeathActive = true;
       emitEvent(room, {
         kind: 'sudden_death',
-        x: 800,
-        y: 340,
-        radius: 160,
+        x: Math.round(PVP_ARENA_WIDTH * 0.5),
+        y: FLOOR_Y - 420,
+        radius: 180,
         color: '#ef4444',
         text: 'SUDDEN DEATH!',
       });
     }
 
-    // Rotating contestable power-up spawns (Medkit, 2X Overdrive, Shield Orb, Ult Orb!)
+    // Rotating contestable power-up spawns across the 3200px arena
     room.pickupSpawnTimer -= dt;
-    if (room.pickupSpawnTimer <= 0 && room.pickups.length < 2) {
-      room.pickupSpawnTimer = 9.5;
-      const roll = Math.random();
-      const spot =
-        roll < 0.28
-          ? { x: 800, y: 416 }
-          : roll < 0.56
-            ? { x: 270, y: 520 }
-            : roll < 0.84
-              ? { x: 1330, y: 520 }
-              : { x: 800, y: 208 };
+    if (room.pickupSpawnTimer <= 0 && room.pickups.length < 3) {
+      room.pickupSpawnTimer = 8.5;
+      const spots = [
+        { x: 320, y: 785 },
+        { x: 970, y: 695 },
+        { x: 1600, y: 585 },
+        { x: 1600, y: 315 },
+        { x: 2230, y: 695 },
+        { x: 2880, y: 785 },
+      ];
+      const spot = spots[Math.floor(Math.random() * spots.length)];
       const kinds: PvpPickupNet['kind'][] = ['overdrive', 'shield', 'super_charge', 'arc_core'];
       const idx = (room.pickupCycleIndex ?? 0) % kinds.length;
       room.pickupCycleIndex = idx + 1;
@@ -1726,13 +1728,14 @@ export function stepSimRoom(room: SimRoom, dt: number): { matchEnded: boolean } 
       });
     }
 
-    // Respawning explosive barrels keep the arena chaotic all match!
+    // Respawning explosive barrels spread across the massive battlefield
     room.barrelSpawnTimer = (room.barrelSpawnTimer ?? 16) - dt;
     if (room.barrelSpawnTimer <= 0) {
-      room.barrelSpawnTimer = 15;
+      room.barrelSpawnTimer = 14;
       const aliveBarrels = room.barrels.filter((bl) => !bl.exploded);
-      if (aliveBarrels.length < 2) {
-        const bx = aliveBarrels.some((bl) => bl.x < 800) ? 1040 : 540;
+      if (aliveBarrels.length < 4) {
+        const candidates = [880, 1360, 1840, 2320, 480, 2720];
+        const bx = candidates.find((cx) => !aliveBarrels.some((bl) => Math.abs(bl.x - cx) < 180)) ?? 1600;
         const fresh: PvpBarrelNet = { id: room.nextEntityId++, x: bx, y: FLOOR_Y - 34, hp: 28, exploded: false };
         room.barrels = [...aliveBarrels, fresh];
         emitEvent(room, {

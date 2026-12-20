@@ -142,43 +142,76 @@ export interface ArenaSawHazard {
   r: number;
 }
 
-export const PVP_ARENA_WIDTH = 1600;
-export const PVP_ARENA_HEIGHT = 900;
+export const PVP_ARENA_WIDTH = 3200;
+export const PVP_ARENA_HEIGHT = 1300;
 export const PVP_TOTAL_ROUNDS = 5;
 export const PVP_ROUNDS_TO_WIN = 3;
 export const PVP_WEAPON_SELECT_SEC = 10;
 export const PVP_ROUND_DURATION_SEC = 110;
 export const PVP_GRAVITY = 1320;
-export const PVP_FLOOR_Y = 772;
+export const PVP_FLOOR_Y = 1120;
 export const PVP_FIGHTER_HALF_W = 26;
 export const PVP_FIGHTER_HEIGHT = 152;
 
 export const PVP_PLATFORMS: ArenaPlatform[] = [
-  { id: 'main_floor', x: 36, y: PVP_FLOOR_Y, w: 1528, h: 128, oneWay: false, style: 'deck' },
-  { id: 'left_wing', x: 118, y: 560, w: 310, h: 32, oneWay: true, style: 'bridge' },
-  { id: 'right_wing', x: 1172, y: 560, w: 310, h: 32, oneWay: true, style: 'bridge' },
-  { id: 'center_jelly', x: 580, y: 455, w: 440, h: 34, oneWay: true, style: 'reactor' },
-  { id: 'crate_l1', x: 668, y: PVP_FLOOR_Y - 68, w: 68, h: 68, oneWay: false, style: 'crate' },
-  { id: 'crate_m1', x: 740, y: PVP_FLOOR_Y - 68, w: 68, h: 68, oneWay: false, style: 'crate' },
-  { id: 'crate_r1', x: 812, y: PVP_FLOOR_Y - 68, w: 68, h: 68, oneWay: false, style: 'crate' },
-  { id: 'crate_top', x: 740, y: PVP_FLOOR_Y - 136, w: 68, h: 68, oneWay: false, style: 'crate' },
-  { id: 'apex_ledge', x: 635, y: 245, w: 330, h: 28, oneWay: true, style: 'catwalk' },
+  // Heavy reinforced main deck floor
+  { id: 'main_floor', x: 40, y: PVP_FLOOR_Y, w: 3120, h: 180, oneWay: false, style: 'deck' },
+
+  // Outer flank tactical bridges & elevated sniper balconies
+  { id: 'left_balcony', x: 110, y: 830, w: 420, h: 32, oneWay: true, style: 'bridge' },
+  { id: 'right_balcony', x: 2670, y: 830, w: 420, h: 32, oneWay: true, style: 'bridge' },
+  { id: 'left_upper_ledge', x: 220, y: 540, w: 340, h: 28, oneWay: true, style: 'catwalk' },
+  { id: 'right_upper_ledge', x: 2640, y: 540, w: 340, h: 28, oneWay: true, style: 'catwalk' },
+
+  // Mid-flank reactor walkways
+  { id: 'mid_left_deck', x: 740, y: 740, w: 460, h: 34, oneWay: true, style: 'reactor' },
+  { id: 'mid_right_deck', x: 2000, y: 740, w: 460, h: 34, oneWay: true, style: 'reactor' },
+
+  // Central multi-tier command bridge & apex overwatch catwalk
+  { id: 'center_bridge', x: 1320, y: 630, w: 560, h: 36, oneWay: true, style: 'bridge' },
+  { id: 'apex_ledge', x: 1380, y: 360, w: 440, h: 28, oneWay: true, style: 'catwalk' },
+
+  // Ground tactical cover crates — left flank bunker
+  { id: 'crate_fl1', x: 640, y: PVP_FLOOR_Y - 72, w: 72, h: 72, oneWay: false, style: 'crate' },
+  { id: 'crate_fl2', x: 716, y: PVP_FLOOR_Y - 72, w: 72, h: 72, oneWay: false, style: 'crate' },
+  { id: 'crate_fl_top', x: 678, y: PVP_FLOOR_Y - 144, w: 72, h: 72, oneWay: false, style: 'crate' },
+
+  // Central bunker fortress
+  { id: 'crate_l1', x: 1476, y: PVP_FLOOR_Y - 72, w: 72, h: 72, oneWay: false, style: 'crate' },
+  { id: 'crate_m1', x: 1564, y: PVP_FLOOR_Y - 72, w: 72, h: 72, oneWay: false, style: 'crate' },
+  { id: 'crate_r1', x: 1652, y: PVP_FLOOR_Y - 72, w: 72, h: 72, oneWay: false, style: 'crate' },
+  { id: 'crate_top', x: 1564, y: PVP_FLOOR_Y - 144, w: 72, h: 72, oneWay: false, style: 'crate' },
+
+  // Ground tactical cover crates — right flank bunker
+  { id: 'crate_fr1', x: 2412, y: PVP_FLOOR_Y - 72, w: 72, h: 72, oneWay: false, style: 'crate' },
+  { id: 'crate_fr2', x: 2488, y: PVP_FLOOR_Y - 72, w: 72, h: 72, oneWay: false, style: 'crate' },
+  { id: 'crate_fr_top', x: 2450, y: PVP_FLOOR_Y - 144, w: 72, h: 72, oneWay: false, style: 'crate' },
+
+  // Mid-air low jump-stepping decks between flanks and center
+  { id: 'step_l', x: 1030, y: 920, w: 220, h: 28, oneWay: true, style: 'catwalk' },
+  { id: 'step_r', x: 1950, y: 920, w: 220, h: 28, oneWay: true, style: 'catwalk' },
 ];
 
 export const PVP_JUMP_PADS: ArenaJumpPad[] = [
-  { id: 'pad_left', x: 96, y: PVP_FLOOR_Y - 16, w: 96, vxBoost: 240, vyBoost: -980 },
-  { id: 'pad_right', x: 1408, y: PVP_FLOOR_Y - 16, w: 96, vxBoost: -240, vyBoost: -980 },
+  { id: 'pad_far_left', x: 110, y: PVP_FLOOR_Y - 16, w: 104, vxBoost: 300, vyBoost: -1120 },
+  { id: 'pad_mid_left', x: 1140, y: PVP_FLOOR_Y - 16, w: 96, vxBoost: 140, vyBoost: -1020 },
+  { id: 'pad_mid_right', x: 1964, y: PVP_FLOOR_Y - 16, w: 96, vxBoost: -140, vyBoost: -1020 },
+  { id: 'pad_far_right', x: 2986, y: PVP_FLOOR_Y - 16, w: 104, vxBoost: -300, vyBoost: -1120 },
 ];
 
 export const PVP_ROUND_SPIKES: ArenaSpikeStrip[] = [
-  { id: 'spike_l', x: 325, y: PVP_FLOOR_Y - 26, w: 120, h: 26 },
-  { id: 'spike_r', x: 1155, y: PVP_FLOOR_Y - 26, w: 120, h: 26 },
+  { id: 'spike_fl', x: 420, y: PVP_FLOOR_Y - 26, w: 140, h: 26 },
+  { id: 'spike_ml', x: 1280, y: PVP_FLOOR_Y - 26, w: 130, h: 26 },
+  { id: 'spike_mr', x: 1790, y: PVP_FLOOR_Y - 26, w: 130, h: 26 },
+  { id: 'spike_fr', x: 2640, y: PVP_FLOOR_Y - 26, w: 140, h: 26 },
 ];
 
 export const PVP_ROUND_SAWS: ArenaSawHazard[] = [
-  { id: 'saw_l', x: 340, y: 24, r: 58 },
-  { id: 'saw_c', x: 800, y: 24, r: 64 },
-  { id: 'saw_r', x: 1260, y: 24, r: 58 },
+  { id: 'saw_fl', x: 520, y: 28, r: 62 },
+  { id: 'saw_ml', x: 1060, y: 28, r: 60 },
+  { id: 'saw_c', x: 1600, y: 28, r: 68 },
+  { id: 'saw_mr', x: 2140, y: 28, r: 60 },
+  { id: 'saw_fr', x: 2680, y: 28, r: 62 },
 ];
 
 export const AVENGER_HEROES: Record<AvengerHeroId, AvengerHeroDef> = {

@@ -35,7 +35,7 @@ import {
   type AvengerHeroId,
   type WeaponTier,
 } from './avengersConfig';
-import { clientToArenaCoords, PvpArenaRenderer } from './arenaRenderer';
+import { PvpArenaRenderer } from './arenaRenderer';
 import {
   computeAiInput,
   createAiBrainState,
@@ -80,7 +80,7 @@ interface PvpOverlayProps {
 
 type LobbyView = 'MENU' | 'QUEUEING' | 'WAITING_INVITE' | 'BATTLE';
 
-const ARENA_ROUND_LABELS = ['MUSHROOM FOREST', 'SKY-TECH BRIDGE', 'STAR DECK HULL'];
+const ARENA_ROUND_LABELS = ['STEEL FOUNDRY', 'STORM CITADEL', 'ORBITAL HANGAR'];
 
 const BrawlerAvatar: React.FC<{ heroId: AvengerHeroId; size?: number; flip?: boolean }> = React.memo(({
   heroId,
@@ -1093,12 +1093,13 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
       sendWs({ type: 'INPUT', input: inputRef.current });
     }, 33);
 
-    // Auto-adaptive DPR + cached rect + desynchronized low-latency canvas context
+    // Crisp native DPR scaling (capped at 2.0 for blazing 60fps, never drops below 1.0 so visuals stay razor-sharp!)
     const isTouchOrSmall =
       window.innerWidth < 900 ||
       (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0 && window.innerWidth < 1100);
-    const maxDpr = isTouchOrSmall ? 1.0 : Math.min(window.devicePixelRatio || 1, 1.1);
-    const minDpr = 0.75;
+    const nativeDpr = typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1;
+    const maxDpr = Math.min(nativeDpr, isTouchOrSmall ? 1.85 : 2.0);
+    const minDpr = 1.0;
     let cachedW = 0;
     let cachedH = 0;
     let cachedDpr = maxDpr;
@@ -1118,8 +1119,8 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
       if (!c) return;
       cachedW = Math.max(1, c.clientWidth || window.innerWidth);
       cachedH = Math.max(1, c.clientHeight || window.innerHeight);
-      const pw = Math.max(1, Math.floor(cachedW * cachedDpr));
-      const ph = Math.max(1, Math.floor(cachedH * cachedDpr));
+      const pw = Math.max(1, Math.round(cachedW * cachedDpr));
+      const ph = Math.max(1, Math.round(cachedH * cachedDpr));
       if (c.width !== pw || c.height !== ph) {
         c.width = pw;
         c.height = ph;
@@ -1132,6 +1133,10 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
         } catch {
           cachedCtx = c.getContext('2d', { alpha: false });
         }
+      }
+      if (cachedCtx) {
+        cachedCtx.imageSmoothingEnabled = true;
+        cachedCtx.imageSmoothingQuality = 'high';
       }
       canvasRectRef.current = c.getBoundingClientRect();
       lastDraftDrawDone = false;
@@ -1151,16 +1156,16 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
       const dt = Math.min(0.05, Math.max(0.001, rawMs / 1000));
       lastTime = now;
 
-      // Adaptive DPR scaler (keeps any device locked silky-smooth with zero frame buffer!)
+      // Gentle adaptive DPR scaler (keeps 60fps smooth while staying crisp >= 1.0!)
       if (rawMs > 4 && rawMs < 120) {
-        avgFrameMs = avgFrameMs * 0.9 + rawMs * 0.1;
-        if (now - lastDprAdjustAt > 1200) {
-          if (avgFrameMs > 22 && cachedDpr > minDpr) {
-            cachedDpr = Math.max(minDpr, Math.round((cachedDpr - 0.1) * 100) / 100);
+        avgFrameMs = avgFrameMs * 0.92 + rawMs * 0.08;
+        if (now - lastDprAdjustAt > 1600) {
+          if (avgFrameMs > 28 && cachedDpr > minDpr) {
+            cachedDpr = Math.max(minDpr, Math.round((cachedDpr - 0.15) * 100) / 100);
             lastDprAdjustAt = now;
             syncSize();
-          } else if (avgFrameMs < 13 && cachedDpr < maxDpr) {
-            cachedDpr = Math.min(maxDpr, Math.round((cachedDpr + 0.05) * 100) / 100);
+          } else if (avgFrameMs < 15 && cachedDpr < maxDpr) {
+            cachedDpr = Math.min(maxDpr, Math.round((cachedDpr + 0.1) * 100) / 100);
             lastDprAdjustAt = now;
             syncSize();
           }
@@ -1646,7 +1651,7 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
     const handleCanvasPointer = (e: React.PointerEvent<HTMLCanvasElement>) => {
       const rect = canvasRectRef.current || e.currentTarget.getBoundingClientRect();
       canvasRectRef.current = rect;
-      const pt = clientToArenaCoords(e.clientX, e.clientY, rect);
+      const pt = rendererRef.current.screenToWorld(e.clientX, e.clientY, rect);
       inputRef.current.aimX = pt.x;
       inputRef.current.aimY = pt.y;
     };
@@ -1656,7 +1661,7 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
       if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 2) return;
       const rect = canvasRectRef.current || e.currentTarget.getBoundingClientRect();
       canvasRectRef.current = rect;
-      const pt = clientToArenaCoords(e.clientX, e.clientY, rect);
+      const pt = rendererRef.current.screenToWorld(e.clientX, e.clientY, rect);
       inputRef.current.aimX = pt.x;
       inputRef.current.aimY = pt.y;
       inputRef.current.activeSlot = activeSlotRef.current;
