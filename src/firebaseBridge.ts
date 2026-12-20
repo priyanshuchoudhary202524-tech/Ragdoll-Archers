@@ -1143,7 +1143,7 @@ export function subscribeIncomingInvites(
             toUid: String(d.toUid || ''),
             toUsername: String(d.toUsername || ''),
             roomId: String(d.roomId || ''),
-            heroId: String(d.heroId || 'ironman'),
+            heroId: String(d.heroId || 'crimson'),
             status: 'pending',
             createdAtMs,
           });
@@ -1320,7 +1320,7 @@ export async function setPvpPresence(params: {
     await setDoc(doc(db, 'pvpPresence', currentUser.uid), {
       uid: currentUser.uid,
       username: cleanUser,
-      heroId: (params.heroId || 'ironman').slice(0, 32),
+      heroId: (params.heroId || 'crimson').slice(0, 32),
       seekingRandom: Boolean(params.seekingRandom),
       roomId: (params.roomId || '').slice(0, 64),
       updatedAt: serverTimestamp(),
@@ -1362,7 +1362,7 @@ export function subscribePvpPresence(
           rows.push({
             uid: typeof d.uid === 'string' ? d.uid : docSnap.id,
             username: typeof d.username === 'string' ? d.username : '',
-            heroId: typeof d.heroId === 'string' ? d.heroId : 'ironman',
+            heroId: typeof d.heroId === 'string' ? d.heroId : 'crimson',
             seekingRandom: Boolean(d.seekingRandom),
             roomId: typeof d.roomId === 'string' ? d.roomId : '',
             updatedAtMs,
@@ -1386,7 +1386,7 @@ function parsePvpRoomDoc(id: string, d: Record<string, unknown>): PvpRoomSignalR
     guestUid: typeof d.guestUid === 'string' ? d.guestUid : '',
     hostUsername: typeof d.hostUsername === 'string' ? d.hostUsername : '',
     guestUsername: typeof d.guestUsername === 'string' ? d.guestUsername : '',
-    hostHero: typeof d.hostHero === 'string' ? d.hostHero : 'ironman',
+    hostHero: typeof d.hostHero === 'string' ? d.hostHero : 'crimson',
     guestHero: typeof d.guestHero === 'string' ? d.guestHero : '',
     offerSdp: typeof d.offerSdp === 'string' ? d.offerSdp : '',
     answerSdp: typeof d.answerSdp === 'string' ? d.answerSdp : '',

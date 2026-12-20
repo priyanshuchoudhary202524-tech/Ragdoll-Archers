@@ -283,7 +283,7 @@ export class FirebaseWebRtcPvpClient {
         kind: 'random',
         guestUid: opp.uid,
         guestUsername: opp.username,
-        guestHero: isAvengerHeroId(opp.heroId) ? opp.heroId : 'ironman',
+        guestHero: isAvengerHeroId(opp.heroId) ? opp.heroId : 'crimson',
       });
     } else {
       // Wait for host presence update carrying our roomId
@@ -394,7 +394,7 @@ export class FirebaseWebRtcPvpClient {
     this.opponentInfo = {
       uid: params.guestUid,
       username: params.guestUsername || 'rival',
-      heroId: params.guestHero || 'ironman',
+      heroId: params.guestHero || 'crimson',
     };
 
     try {
@@ -431,7 +431,7 @@ export class FirebaseWebRtcPvpClient {
           this.opponentInfo = {
             uid: room.guestUid,
             username: room.guestUsername,
-            heroId: isAvengerHeroId(room.guestHero) ? room.guestHero : 'ironman',
+            heroId: isAvengerHeroId(room.guestHero) ? room.guestHero : 'crimson',
           };
         }
         if (room.answerSdp && !this.pc.currentRemoteDescription) {

@@ -98,45 +98,54 @@ const BrawlerAvatar: React.FC<{ heroId: AvengerHeroId; size?: number; flip?: boo
         className="w-full h-full"
         style={flip ? { transform: 'scaleX(-1)' } : undefined}
       >
-        {/* Shoulders / Torso (borderless flat-vector) */}
-        <rect x="-24" y="2" width="48" height="28" rx="10" fill={heroId === 'thor' ? '#fde047' : h.primaryColor} />
-        <rect x="6" y="4" width="14" height="24" rx="5" fill="#ffffff" opacity="0.16" />
-        {heroId === 'ironman' && (
+        {/* Shoulders / Torso */}
+        <rect x="-24" y="2" width="48" height="28" rx="10" fill={heroId === 'crimson' ? '#fde047' : h.primaryColor} />
+        <rect x="6" y="4" width="14" height="24" rx="5" fill="#ffffff" opacity="0.14" />
+        {heroId === 'trident' && (
           <>
-            {/* Glossy red shoulder pauldrons & curved rib stripes */}
-            <circle cx="-22" cy="8" r="9" fill="#ef4444" />
-            <circle cx="22" cy="8" r="9" fill="#ef4444" />
-            <circle cx="-20" cy="5.5" r="3" fill="#fca5a5" opacity="0.7" />
-            <circle cx="24" cy="5.5" r="3" fill="#fca5a5" opacity="0.7" />
-            <rect x="-15" y="10" width="30" height="4" rx="2" fill="#ef4444" />
-            <rect x="-13" y="18" width="26" height="4" rx="2" fill="#ef4444" />
-            {/* Lime pickle head */}
-            <rect x="-18" y="-26" width="36" height="34" rx="14" fill="#84cc16" />
-            <rect x="4" y="-22" width="9" height="24" rx="4.5" fill="#bef264" opacity="0.55" />
-            {/* Round grey rat ears with pink inner */}
-            <circle cx="-19" cy="-26" r="10" fill="#64748b" />
-            <circle cx="19" cy="-26" r="10" fill="#64748b" />
-            <circle cx="-19" cy="-26" r="5" fill="#f9a8d4" />
-            <circle cx="19" cy="-26" r="5" fill="#f9a8d4" />
-            {/* Pointed grey rat hat with brim, nose dot & X mark */}
-            <polygon points="-24,-20 0,-44 24,-20" fill="#64748b" />
-            <polygon points="-2,-42 22,-20 4,-20" fill="#94a3b8" opacity="0.5" />
-            <circle cx="0" cy="-42" r="3" fill="#1e293b" />
-            <path d="M -4 -31 L 4 -23 M 4 -31 L -4 -23" stroke="#1e293b" strokeWidth="2.5" strokeLinecap="round" />
-            {/* Bright cyan angry eyebrows + bulging white eyes + buck-tooth grin */}
-            <rect x="-9" y="-19" width="12" height="3.5" rx="1.5" fill="#22d3ee" transform="rotate(14 -3 -17)" />
-            <rect x="4" y="-19" width="11" height="3.5" rx="1.5" fill="#22d3ee" transform="rotate(-14 9 -17)" />
-            <circle cx="-2" cy="-10" r="6" fill="#fff" />
-            <circle cx="11" cy="-10" r="5.5" fill="#fff" />
-            <circle cx="0" cy="-10" r="2.6" fill="#0f172a" />
-            <circle cx="12" cy="-10" r="2.3" fill="#0f172a" />
-            <rect x="-6" y="-1" width="20" height="7" rx="3" fill="#1e293b" />
-            <rect x="-3" y="0" width="4" height="3.5" fill="#fff" />
-            <rect x="2" y="0" width="4" height="3.5" fill="#fff" />
-            <rect x="7" y="0" width="4" height="3.5" fill="#fff" />
+            {/* Layered orange scale pauldrons & pink seashell chest badge */}
+            <circle cx="-22" cy="8" r="10" fill="#ea580c" />
+            <circle cx="22" cy="8" r="10" fill="#ea580c" />
+            <circle cx="-22" cy="5" r="6" fill="#fb923c" />
+            <circle cx="22" cy="5" r="6" fill="#fb923c" />
+            <path d="M -6 10 A 6 6 0 0 1 6 10 L 3 16 L -3 16 Z" fill="#f43f5e" />
+            {/* Dark flowing hair & full beard */}
+            <rect x="-22" y="-28" width="44" height="38" rx="17" fill="#4a2511" />
+            <rect x="-14" y="-24" width="28" height="28" rx="12" fill="#eab676" />
+            <path d="M -15 -4 Q 0 19 15 -4 L 15 6 Q 0 21 -15 6 Z" fill="#4a2511" />
+            <rect x="-11" y="-5" width="22" height="6" rx="3" fill="#4a2511" />
+            <path d="M -16 -16 A 16 16 0 0 1 16 -16 Z" fill="#5c2e14" />
+            <rect x="-10" y="-17" width="8.5" height="3" rx="1" fill="#2d1407" />
+            <rect x="2.5" y="-17" width="8.5" height="3" rx="1" fill="#2d1407" />
+            <circle cx="-4" cy="-11" r="2.6" fill="#0f172a" />
+            <circle cx="6.5" cy="-11" r="2.6" fill="#0f172a" />
+            <rect x="-4" y="0" width="8" height="2.4" rx="1" fill="#f3d1ad" />
           </>
         )}
-        {heroId === 'thor' && (
+        {heroId === 'ember' && (
+          <>
+            {/* Sky-blue ruffled dress & scale diamonds */}
+            <circle cx="-22" cy="7" r="9" fill="#38bdf8" />
+            <circle cx="22" cy="7" r="9" fill="#38bdf8" />
+            <polygon points="-8,8 -3,13 -8,18 -13,13" fill="#7dd3fc" />
+            <polygon points="8,8 13,13 8,18 3,13" fill="#7dd3fc" />
+            {/* Silver-white wavy braided hair */}
+            <ellipse cx="-18" cy="-2" rx="10" ry="20" fill="#e2e8f0" />
+            <circle cx="0" cy="-10" r="19" fill={h.skinColor} />
+            <path d="M -19 -14 A 19 19 0 0 1 19 -14 Z" fill="#f1f5f9" />
+            <ellipse cx="-10" cy="-18" rx="8" ry="5" fill="#cbd5e1" transform="rotate(-18 -10 -18)" />
+            {/* Blush cheeks + dot eyes + smile */}
+            <circle cx="-2" cy="-3" r="3" fill="#fb7185" opacity="0.55" />
+            <circle cx="13" cy="-3" r="3" fill="#fb7185" opacity="0.55" />
+            <circle cx="2" cy="-8" r="2.8" fill="#0f172a" />
+            <circle cx="11" cy="-8" r="2.6" fill="#0f172a" />
+            <path d="M 3 -1 Q 7 3 11 -1" fill="none" stroke="#e11d48" strokeWidth="2.4" strokeLinecap="round" />
+            {/* Tiny golden shoulder mini-dragon peek */}
+            <circle cx="21" cy="-16" r="5" fill="#facc15" />
+            <polygon points="25,-18 33,-16 25,-13" fill="#f97316" />
+          </>
+        )}
+        {heroId === 'crimson' && (
           <>
             {/* Crossed katana hilts w/ white diamond grip wrap dots */}
             <line x1="-24" y1="-8" x2="-12" y2="8" stroke="#1e293b" strokeWidth="5.5" strokeLinecap="round" />
@@ -159,41 +168,62 @@ const BrawlerAvatar: React.FC<{ heroId: AvengerHeroId; size?: number; flip?: boo
             <polygon points="16,-14 6,-9 14,-6" fill="#fff" />
           </>
         )}
-        {heroId === 'cap' && (
+        {heroId === 'jester' && (
           <>
-            <ellipse cx="-20" cy="-4" rx="10" ry="18" fill="#451a03" />
-            <circle cx="0" cy="-10" r="20" fill={h.skinColor} />
-            <path d="M -20 -12 A 20 20 0 0 1 20 -12 Z" fill="#451a03" />
-            <rect x="-19" y="-20" width="38" height="7" fill="#facc15" />
-            <circle cx="0" cy="-16.5" r="3.5" fill="#ef4444" />
-            <circle cx="5" cy="-6" r="3" fill="#0f172a" />
-            <circle cx="14" cy="-6" r="2.5" fill="#0f172a" />
-            <circle cx="2" cy="-1" r="2.6" fill="#fb7185" opacity="0.65" />
-            <circle cx="16" cy="-1" r="2.6" fill="#fb7185" opacity="0.65" />
-            <path d="M 4 2 Q 9 6 14 2" fill="none" stroke="#dc2626" strokeWidth="2.5" strokeLinecap="round" />
+            {/* Split red / sky-blue bodice */}
+            <rect x="-24" y="2" width="24" height="22" rx="6" fill="#ef4444" />
+            <rect x="0" y="2" width="24" height="22" rx="6" fill="#0ea5e9" />
+            {/* Twin blonde pigtails with red / sky-blue dyed tips */}
+            <ellipse cx="-24" cy="-8" rx="7" ry="16" fill="#fde047" />
+            <ellipse cx="-27" cy="2" rx="6" ry="9" fill="#f43f5e" />
+            <ellipse cx="24" cy="-8" rx="7" ry="16" fill="#fde047" />
+            <ellipse cx="27" cy="2" rx="6" ry="9" fill="#0ea5e9" />
+            <circle cx="-18" cy="-21" r="4" fill="#dc2626" />
+            <circle cx="18" cy="-21" r="4" fill="#0284c7" />
+            {/* Fair face & blonde crown */}
+            <circle cx="0" cy="-10" r="19" fill={h.skinColor} />
+            <path d="M -19 -14 A 19 19 0 0 1 19 -14 Z" fill="#fde047" />
+            {/* Black domino mask w/ crisp white eyes & red smirk */}
+            <rect x="-15" y="-15" width="30" height="12" rx="6" fill="#0f172a" />
+            <ellipse cx="-4" cy="-9" rx="4" ry="3" fill="#ffffff" />
+            <ellipse cx="9" cy="-9" rx="3.8" ry="2.9" fill="#ffffff" />
+            <circle cx="-3" cy="-9" r="1.6" fill="#0f172a" />
+            <circle cx="10" cy="-9" r="1.6" fill="#0f172a" />
+            <path d="M -1 0 Q 4 5 9 0" fill="none" stroke="#dc2626" strokeWidth="2.5" strokeLinecap="round" />
           </>
         )}
-        {heroId === 'hawkeye' && (
+        {heroId === 'ratmech' && (
           <>
-            {/* Lime crop vest + hot-pink heart */}
-            <rect x="-22" y="2" width="44" height="22" rx="8" fill="#a3e635" />
-            <circle cx="-3" cy="12" r="3.5" fill="#f43f5e" />
-            <circle cx="3" cy="12" r="3.5" fill="#f43f5e" />
-            <polygon points="-6,13 0,20 6,13" fill="#f43f5e" />
-            {/* Hot-pink curved teardrop side ponytail */}
-            <path d="M -12 -24 C -34 -32 -32 8 -18 12 C -12 12 -14 -8 -10 -16 Z" fill="#f43f5e" />
-            <path d="M -16 -20 C -26 -24 -25 2 -19 4" fill="none" stroke="#fda4af" strokeWidth="2.5" strokeLinecap="round" opacity="0.7" />
-            <circle cx="0" cy="-10" r="19" fill={h.skinColor} />
-            <path d="M -19 -12 A 19 19 0 0 1 19 -12 Z" fill="#f43f5e" />
-            {/* Yellow bow */}
-            <polygon points="-14,-28 -4,-24 -14,-19" fill="#fde047" />
-            <polygon points="4,-28 -4,-24 4,-19" fill="#fde047" />
-            <circle cx="-4" cy="-24" r="3" fill="#f59e0b" />
-            <circle cx="5" cy="-6" r="3" fill="#0f172a" />
-            <circle cx="13" cy="-6" r="2.6" fill="#0f172a" />
-            <circle cx="2" cy="-1" r="2.6" fill="#fb7185" opacity="0.65" />
-            <circle cx="16" cy="-1" r="2.6" fill="#fb7185" opacity="0.65" />
-            <path d="M 4 1 Q 9 5 14 1" fill="none" stroke="#e11d48" strokeWidth="2.5" strokeLinecap="round" />
+            {/* Glossy red shoulder pauldrons & curved rib stripes */}
+            <circle cx="-22" cy="8" r="9" fill="#ef4444" />
+            <circle cx="22" cy="8" r="9" fill="#ef4444" />
+            <circle cx="-20" cy="5.5" r="3" fill="#fca5a5" opacity="0.7" />
+            <circle cx="24" cy="5.5" r="3" fill="#fca5a5" opacity="0.7" />
+            <rect x="-15" y="10" width="30" height="4" rx="2" fill="#ef4444" />
+            <rect x="-13" y="18" width="26" height="4" rx="2" fill="#ef4444" />
+            {/* Lime pickle head */}
+            <rect x="-18" y="-26" width="36" height="34" rx="14" fill="#7ed932" />
+            <rect x="4" y="-22" width="9" height="24" rx="4.5" fill="#bef264" opacity="0.55" />
+            {/* Round grey rat ears with pink inner */}
+            <circle cx="-19" cy="-26" r="10" fill="#64748b" />
+            <circle cx="19" cy="-26" r="10" fill="#64748b" />
+            <circle cx="-19" cy="-26" r="5" fill="#f9a8d4" />
+            <circle cx="19" cy="-26" r="5" fill="#f9a8d4" />
+            {/* Pointed grey rat hat with nose dot & X mark */}
+            <polygon points="-24,-20 0,-44 24,-20" fill="#64748b" />
+            <circle cx="0" cy="-42" r="3" fill="#1e293b" />
+            <path d="M -4 -31 L 4 -23 M 4 -31 L -4 -23" stroke="#1e293b" strokeWidth="2.5" strokeLinecap="round" />
+            {/* Bright cyan angry eyebrows + bulging white eyes + buck-tooth grin */}
+            <rect x="-9" y="-19" width="12" height="3.5" rx="1.5" fill="#22d3ee" transform="rotate(14 -3 -17)" />
+            <rect x="4" y="-19" width="11" height="3.5" rx="1.5" fill="#22d3ee" transform="rotate(-14 9 -17)" />
+            <circle cx="-2" cy="-10" r="6" fill="#fff" />
+            <circle cx="11" cy="-10" r="5.5" fill="#fff" />
+            <circle cx="0" cy="-10" r="2.6" fill="#0f172a" />
+            <circle cx="12" cy="-10" r="2.3" fill="#0f172a" />
+            <rect x="-6" y="-1" width="20" height="7" rx="3" fill="#1e293b" />
+            <rect x="-3" y="0" width="4" height="3.5" fill="#fff" />
+            <rect x="2" y="0" width="4" height="3.5" fill="#fff" />
+            <rect x="7" y="0" width="4" height="3.5" fill="#fff" />
           </>
         )}
       </svg>
@@ -209,7 +239,7 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
 }) => {
   const { authUser, progress, lobbyOpen, muted } = state;
 
-  const [selectedHero, setSelectedHero] = useState<AvengerHeroId>('ironman');
+  const [selectedHero, setSelectedHero] = useState<AvengerHeroId>('crimson');
   const [usernameInput, setUsernameInput] = useState('');
   const [usernameBusy, setUsernameBusy] = useState(false);
   const [usernameError, setUsernameError] = useState('');
@@ -275,9 +305,11 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
     firePrimary: false,
     fireSecondary: false,
     special: false,
+    dash: false,
     activeSlot: 0,
     seq: 0,
   });
+  const lastTapRef = useRef<{ dir: 'L' | 'R' | null; time: number }>({ dir: null, time: 0 });
   const activeSlotRef = useRef<0 | 1 | 2>(0);
   const [activeSlotUi, setActiveSlotUi] = useState<0 | 1 | 2>(0);
   const isTouchDevice = useIsTouchGameDevice();
@@ -298,7 +330,7 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
       next.phase === 'WEAPON_SELECT'
         ? `|${Math.ceil(next.phaseTimer)}|${f0.weaponsConfirmed ? 1 : 0}${f1.weaponsConfirmed ? 1 : 0}|${(f0.selectedWeaponIds || []).join(',')}|${(f1.selectedWeaponIds || []).join(',')}`
         : '';
-    const sig = `${next.phase}|${next.round}|${f0.hp}|${f1.hp}|${f0.roundWins}|${f1.roundWins}|${f0.alive}|${f1.alive}${draftSig}`;
+    const sig = `${next.phase}|${next.round}|${f0.hp}|${f1.hp}|${f0.roundWins}|${f1.roundWins}|${f0.alive}|${f1.alive}|${f0.comboCount ?? 0}|${f1.comboCount ?? 0}|${(f0.overdriveTimer ?? 0) > 0 ? 1 : 0}|${(f1.overdriveTimer ?? 0) > 0 ? 1 : 0}|${(f0.shieldHp ?? 0) > 0 ? 1 : 0}|${(f1.shieldHp ?? 0) > 0 ? 1 : 0}|${next.suddenDeath ? 1 : 0}${draftSig}`;
     const now = performance.now();
     if (force || sig !== lastHudSigRef.current || now - lastHudPushRef.current >= 180) {
       lastHudSigRef.current = sig;
@@ -372,6 +404,9 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
   }, [sendWs]);
 
   const selectWeaponSlot = useCallback((slot: 0 | 1 | 2) => {
+    if (activeSlotRef.current !== slot) {
+      pvpSound.playWeaponSwap(slot);
+    }
     activeSlotRef.current = slot;
     inputRef.current.activeSlot = slot;
     setActiveSlotUi(slot);
@@ -446,6 +481,13 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
   const handleTouchSpecial = useCallback((down: boolean) => {
     if (inputRef.current.special !== down) {
       inputRef.current.special = down;
+      flushInput();
+    }
+  }, [flushInput]);
+
+  const handleTouchDash = useCallback((down: boolean) => {
+    if (Boolean(inputRef.current.dash) !== down) {
+      inputRef.current.dash = down;
       flushInput();
     }
   }, [flushInput]);
@@ -543,10 +585,11 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
               const first = playedEventIdsRef.current.values().next().value;
               if (first !== undefined) playedEventIdsRef.current.delete(first);
             }
-            pvpSound.playBlast(ev.kind);
+            pvpSound.playBlast(ev.kind, ev);
           }
         }
       } else if (msg.type === 'MATCH_RESULT') {
+        pvpSound.playVictoryFanfare(msg.won);
         const alreadyRecorded = recordedRoomsRef.current.has(msg.roomId);
         if (!alreadyRecorded) {
           recordedRoomsRef.current.add(msg.roomId);
@@ -898,8 +941,28 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
     if (lobbyView !== 'BATTLE') return;
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.code === 'KeyA' || e.code === 'ArrowLeft') inputRef.current.left = true;
-      if (e.code === 'KeyD' || e.code === 'ArrowRight') inputRef.current.right = true;
+      if (e.code === 'KeyA' || e.code === 'ArrowLeft') {
+        if (!e.repeat && !inputRef.current.left) {
+          const nowT = performance.now();
+          if (lastTapRef.current.dir === 'L' && nowT - lastTapRef.current.time < 240) {
+            inputRef.current.dash = true;
+            flushInput();
+          }
+          lastTapRef.current = { dir: 'L', time: nowT };
+        }
+        inputRef.current.left = true;
+      }
+      if (e.code === 'KeyD' || e.code === 'ArrowRight') {
+        if (!e.repeat && !inputRef.current.right) {
+          const nowT = performance.now();
+          if (lastTapRef.current.dir === 'R' && nowT - lastTapRef.current.time < 240) {
+            inputRef.current.dash = true;
+            flushInput();
+          }
+          lastTapRef.current = { dir: 'R', time: nowT };
+        }
+        inputRef.current.right = true;
+      }
       if (e.code === 'KeyW' || e.code === 'ArrowUp' || e.code === 'Space') inputRef.current.up = true;
       if (e.code === 'KeyS' || e.code === 'ArrowDown') inputRef.current.down = true;
       if (e.code === 'Digit1') selectWeaponSlot(0);
@@ -908,7 +971,13 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
       if (e.code === 'KeyQ') {
         selectWeaponSlot(((activeSlotRef.current + 1) % 3) as 0 | 1 | 2);
       }
-      if (e.code === 'KeyE' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+        if (!inputRef.current.dash) {
+          inputRef.current.dash = true;
+          flushInput();
+        }
+      }
+      if (e.code === 'KeyE' || e.code === 'KeyF') {
         if (!inputRef.current.special) {
           inputRef.current.special = true;
           flushInput();
@@ -936,11 +1005,27 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
-      if (e.code === 'KeyA' || e.code === 'ArrowLeft') inputRef.current.left = false;
-      if (e.code === 'KeyD' || e.code === 'ArrowRight') inputRef.current.right = false;
+      if (e.code === 'KeyA' || e.code === 'ArrowLeft') {
+        inputRef.current.left = false;
+        if (inputRef.current.dash) {
+          inputRef.current.dash = false;
+          flushInput();
+        }
+      }
+      if (e.code === 'KeyD' || e.code === 'ArrowRight') {
+        inputRef.current.right = false;
+        if (inputRef.current.dash) {
+          inputRef.current.dash = false;
+          flushInput();
+        }
+      }
       if (e.code === 'KeyW' || e.code === 'ArrowUp' || e.code === 'Space') inputRef.current.up = false;
       if (e.code === 'KeyS' || e.code === 'ArrowDown') inputRef.current.down = false;
-      if (e.code === 'KeyE' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+        inputRef.current.dash = false;
+        flushInput();
+      }
+      if (e.code === 'KeyE' || e.code === 'KeyF') {
         inputRef.current.special = false;
         flushInput();
       }
@@ -988,6 +1073,7 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
       inputRef.current.firePrimary = false;
       inputRef.current.fireSecondary = false;
       inputRef.current.special = false;
+      inputRef.current.dash = false;
       flushInput();
     };
 
@@ -1127,14 +1213,16 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
                 const first = playedEventIdsRef.current.values().next().value;
                 if (first !== undefined) playedEventIdsRef.current.delete(first);
               }
-              pvpSound.playBlast(ev.kind);
+              pvpSound.playBlast(ev.kind, ev);
             }
           }
           if (matchEndedNow) {
             const meF = curRoom.fighters[0];
             const aiF = curRoom.fighters[1];
+            const wonNow = curRoom.matchWinnerUid === meF.uid;
+            pvpSound.playVictoryFanfare(wonNow);
             setMatchResultBanner({
-              won: curRoom.matchWinnerUid === meF.uid,
+              won: wonNow,
               winnerUid: curRoom.matchWinnerUid,
               p1Rounds: meF.roundWins,
               p2Rounds: aiF?.roundWins ?? 0,
@@ -1616,7 +1704,7 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
         >
           {/* Left Player HUD */}
           {me && (() => {
-            const safeMax = Math.max(1, me.maxHp || 230);
+            const safeMax = Math.max(1, me.maxHp || 460);
             const hpVal = Math.max(0, Math.round(me.hp ?? safeMax));
             const hpPct = Math.max(0, Math.min(100, (hpVal / safeMax) * 100));
             const safeMaxE = Math.max(1, me.maxEnergy || 100);
@@ -1682,7 +1770,7 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
                     </div>
                   </div>
                   <div style={{ marginTop: '6px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    {[0, 1].map((idx) => (
+                    {[0, 1, 2].map((idx) => (
                       <div
                         key={idx}
                         style={{
@@ -1714,25 +1802,69 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
                       {AVENGER_HEROES[me.heroId].name}
                     </span>
                   </div>
-                  <div
-                    style={{
-                      marginTop: '5px',
-                      width: '132px',
-                      height: '9px',
-                      borderRadius: '9999px',
-                      backgroundColor: 'rgba(10,16,30,0.8)',
-                      border: '1.5px solid rgba(255,255,255,0.55)',
-                      overflow: 'hidden',
-                    }}
-                  >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '5px', flexWrap: 'wrap' }}>
                     <div
                       style={{
-                        height: '100%',
-                        width: `${enPct}%`,
-                        backgroundColor: '#22d3ee',
-                        transition: 'width 80ms linear',
+                        width: '132px',
+                        height: '9px',
+                        borderRadius: '9999px',
+                        backgroundColor: 'rgba(10,16,30,0.8)',
+                        border: '1.5px solid rgba(255,255,255,0.55)',
+                        overflow: 'hidden',
                       }}
-                    />
+                    >
+                      <div
+                        style={{
+                          height: '100%',
+                          width: `${enPct}%`,
+                          backgroundColor: (me.overdriveTimer ?? 0) > 0 ? '#facc15' : '#22d3ee',
+                          transition: 'width 80ms linear',
+                        }}
+                      />
+                    </div>
+                    {(me.comboCount ?? 0) >= 2 && (
+                      <span
+                        style={{
+                          fontSize: '10px',
+                          fontWeight: 900,
+                          color: '#0f172a',
+                          backgroundColor: '#fde047',
+                          padding: '1px 6px',
+                          borderRadius: '6px',
+                          boxShadow: '0 2px 6px rgba(0,0,0,0.45)',
+                        }}
+                      >
+                        x{me.comboCount} COMBO
+                      </span>
+                    )}
+                    {(me.overdriveTimer ?? 0) > 0 && (
+                      <span
+                        style={{
+                          fontSize: '10px',
+                          fontWeight: 900,
+                          color: '#0f172a',
+                          backgroundColor: '#facc15',
+                          padding: '1px 6px',
+                          borderRadius: '6px',
+                        }}
+                      >
+                        2X OVERDRIVE
+                      </span>
+                    )}
+                    {(me.shieldHp ?? 0) > 0 && (
+                      <span
+                        style={{
+                          fontSize: '10px',
+                          fontWeight: 900,
+                          color: '#082f49',
+                          backgroundColor: '#38bdf8',
+                          padding: '1px 6px',
+                          borderRadius: '6px',
+                        }}
+                      >
+                        SHIELD {me.shieldHp}
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
@@ -1745,13 +1877,15 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
             style={{
               padding: '6px 18px',
               borderRadius: '16px',
-              backgroundColor: 'rgba(13,21,42,0.88)',
-              border: '2px solid rgba(255,255,255,0.45)',
+              backgroundColor: snap?.suddenDeath ? 'rgba(127,29,29,0.92)' : 'rgba(13,21,42,0.88)',
+              border: snap?.suddenDeath ? '2px solid #fca5a5' : '2px solid rgba(255,255,255,0.45)',
               boxShadow: '0 8px 24px rgba(0,0,0,0.45)',
             }}
           >
-            <div style={{ fontSize: '10px', fontWeight: 900, letterSpacing: '0.1em', color: '#fde047', textTransform: 'uppercase' }}>
-              R{snap?.round || 1}/3 · {ARENA_ROUND_LABELS[((snap?.round || 1) - 1) % 3]}
+            <div style={{ fontSize: '10px', fontWeight: 900, letterSpacing: '0.1em', color: snap?.suddenDeath ? '#fecaca' : '#fde047', textTransform: 'uppercase' }}>
+              {snap?.suddenDeath
+                ? `SUDDEN DEATH · 1.35X DMG`
+                : `R${snap?.round || 1}/${snap?.totalRounds || 5} · ${ARENA_ROUND_LABELS[((snap?.round || 1) - 1) % 3]}`}
             </div>
             <div className="font-display" style={{ fontSize: '24px', fontWeight: 800, color: '#ffffff', lineHeight: 1.05, marginTop: '2px' }}>
               {snap?.phase === 'ROUND_ACTIVE'
@@ -1767,7 +1901,7 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
           {/* Right Opponent HUD + Exit */}
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
             {opp && (() => {
-              const safeMax = Math.max(1, opp.maxHp || 230);
+              const safeMax = Math.max(1, opp.maxHp || 460);
               const hpVal = Math.max(0, Math.round(opp.hp ?? safeMax));
               const hpPct = Math.max(0, Math.min(100, (hpVal / safeMax) * 100));
               return (
@@ -1842,7 +1976,7 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
                       >
                         {AVENGER_HEROES[opp.heroId].name}
                       </span>
-                      {[0, 1].map((idx) => (
+                      {[0, 1, 2].map((idx) => (
                         <div
                           key={idx}
                           style={{
@@ -1910,7 +2044,7 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
             <div className="px-8 py-5 rounded-2xl bg-[#0c111d]/92 border border-sky-400/45 text-center shadow-2xl">
               <p className="text-xs font-mono uppercase tracking-widest text-amber-300 font-bold">
                 {snap.phase === 'COUNTDOWN'
-                  ? `MATCH ${snap.round} OF 3 · TIER ${snap.tier} ARSENAL`
+                  ? `MATCH ${snap.round} OF ${snap.totalRounds} · TIER ${snap.tier} ARSENAL`
                   : `MATCH ${snap.round} COMPLETE`}
               </p>
               <h2 className="font-display text-5xl font-extrabold text-white mt-1 tracking-wide">
@@ -2117,17 +2251,18 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
                 gap: '7px',
                 padding: '6px 11px',
                 borderRadius: '12px',
-                backgroundColor: '#1e1b4b',
-                border: '2px solid rgba(192,132,252,0.55)',
+                backgroundColor: me && me.specialCd <= 0 ? '#4c1d95' : '#1e1b4b',
+                border: me && me.specialCd <= 0 ? '2px solid #fde047' : '2px solid rgba(192,132,252,0.55)',
+                boxShadow: me && me.specialCd <= 0 ? '0 0 14px rgba(250,204,21,0.35)' : 'none',
               }}
             >
-              <Zap className="w-4 h-4 text-purple-300 shrink-0" />
+              <Zap className="w-4 h-4 text-purple-200 shrink-0" />
               <div>
                 <div style={{ fontSize: '11px', fontWeight: 900, color: '#ffffff', lineHeight: 1.1 }}>
                   [E] {myHero.specialName}
                 </div>
-                <div style={{ fontSize: '9px', fontWeight: 700, color: '#d8b4fe', fontFamily: 'monospace' }}>
-                  {me && me.specialCd > 0 ? `CD ${me.specialCd.toFixed(1)}s` : 'READY'}
+                <div style={{ fontSize: '9px', fontWeight: 700, color: me && me.specialCd <= 0 ? '#fde047' : '#d8b4fe', fontFamily: 'monospace' }}>
+                  {me && me.specialCd > 0 ? `CD ${me.specialCd.toFixed(1)}s` : 'READY!'}
                 </div>
               </div>
             </div>
@@ -2143,7 +2278,7 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
                 borderRadius: '8px',
               }}
             >
-              WASD Move/Jump · Keys 1 / 2 / 3 / Q / Wheel Swap Weapons · LMB Fire Active · RMB Quick Combo · E Special
+              WASD Move · Shift / Double-Tap Dash · 1/2/3/Q/Wheel Swap · LMB Fire · RMB Combo · E Special
             </p>
           )}
         </div>
@@ -2157,6 +2292,7 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
             onJumpPress={handleTouchJump}
             onComboPress={handleTouchCombo}
             onSpecialPress={handleTouchSpecial}
+            onDashPress={handleTouchDash}
           />
         )}
       </div>
@@ -2186,7 +2322,7 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
                 <span className="text-neutral-600" aria-hidden="true">·</span>
                 <span className="text-sky-300 font-bold">@{progress.username}</span>
                 <span className="text-neutral-600" aria-hidden="true">·</span>
-                <span>3 Arenas (Mushroom → Sky-Tech → Star Deck)</span>
+                <span>Best of 5 · First to 3 Crowns · 3 Arenas</span>
               </p>
             </div>
           </div>
@@ -2217,7 +2353,7 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
               <p className="text-[11px] uppercase tracking-wider font-bold text-cyan-300 mb-2">
                 Select Your Custom Brawler
               </p>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                 {AVENGER_HERO_ORDER.map((hid) => {
                   const h = AVENGER_HEROES[hid];
                   const active = selectedHero === hid;
@@ -2277,7 +2413,7 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
                     >
                       <div className="flex items-center justify-between text-xs font-mono font-bold">
                         <span>
-                          Round {tier} · Tier {tier} {tier === 1 ? '(Starter)' : tier === 2 ? '(Heavy)' : '(Ultimate)'}
+                          Tier {tier} Arsenal {tier === 1 ? '(R1 Starter)' : tier === 2 ? '(R2–R3 Heavy)' : '(R4–R5 Ultimate)'}
                         </span>
                         <span className="text-[10px] text-neutral-400">
                           10s Draft · Pick 3 / {pool.length}

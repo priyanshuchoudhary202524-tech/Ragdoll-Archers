@@ -404,15 +404,16 @@ export interface PvpTouchControlsProps {
   onJumpPress: (down: boolean) => void;
   onComboPress: (down: boolean) => void;
   onSpecialPress: (down: boolean) => void;
+  onDashPress?: (down: boolean) => void;
 }
 
 /**
  * Dual-stick translucent mobile/tablet overlay:
  * - Bottom-left: Move / Jump / Drop translucent joystick
- * - Bottom-right: Aim & Auto-Fire translucent joystick + Jump/Combo/Special translucent buttons
+ * - Bottom-right: Aim & Auto-Fire translucent joystick + Jump/Dash/Combo/Special translucent buttons
  */
 export const PvpTouchControls: React.FC<PvpTouchControlsProps> = React.memo(
-  ({ canFly, onMoveVector, onAimFireVector, onJumpPress, onComboPress, onSpecialPress }) => {
+  ({ canFly, onMoveVector, onAimFireVector, onJumpPress, onComboPress, onSpecialPress, onDashPress }) => {
     return (
       <div
         className="pointer-events-none"
@@ -462,14 +463,26 @@ export const PvpTouchControls: React.FC<PvpTouchControlsProps> = React.memo(
               marginBottom: '6px',
             }}
           >
-            <TouchActionButton
-              label={canFly ? 'FLY' : 'JUMP'}
-              size={48}
-              bg="rgba(14, 165, 233, 0.30)"
-              border="rgba(125, 211, 252, 0.72)"
-              color="#e0f2fe"
-              onPressChange={onJumpPress}
-            />
+            <div style={{ display: 'flex', gap: '8px' }}>
+              {onDashPress && (
+                <TouchActionButton
+                  label="DASH"
+                  size={44}
+                  bg="rgba(14, 165, 233, 0.34)"
+                  border="rgba(56, 189, 248, 0.78)"
+                  color="#e0f2fe"
+                  onPressChange={onDashPress}
+                />
+              )}
+              <TouchActionButton
+                label={canFly ? 'FLY' : 'JUMP'}
+                size={48}
+                bg="rgba(14, 165, 233, 0.30)"
+                border="rgba(125, 211, 252, 0.72)"
+                color="#e0f2fe"
+                onPressChange={onJumpPress}
+              />
+            </div>
             <div style={{ display: 'flex', gap: '8px' }}>
               <TouchActionButton
                 label="SP"

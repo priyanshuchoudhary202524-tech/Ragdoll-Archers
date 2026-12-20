@@ -1,10 +1,12 @@
 import {
   AVENGER_HERO_ORDER,
   AVENGER_HEROES,
-  PVP_ARENA_HEIGHT,
   PVP_ARENA_WIDTH,
   PVP_PLATFORMS,
+  getDefaultLoadout,
+  getWeaponById,
   type AvengerHeroId,
+  type AvengerWeaponDef,
 } from './avengersConfig';
 import { clamp, type SimFighter, type SimRoom } from './pvpSimulation';
 import type { PvpInputState } from './pvpTypes';
@@ -19,35 +21,39 @@ interface DiffTuning {
   specialChance: number;
   fireChance: number;
   aggression: number;
+  dashChance: number;
 }
 
 const TUNING: Record<AiDifficulty, DiffTuning> = {
   easy: {
     reactionInterval: 0.28,
     aimErrorPx: 92,
-    leadFactor: 0.22,
-    dodgeChance: 0.24,
-    specialChance: 0.22,
-    fireChance: 0.45,
-    aggression: 0.45,
+    leadFactor: 0.24,
+    dodgeChance: 0.26,
+    specialChance: 0.25,
+    fireChance: 0.52,
+    aggression: 0.48,
+    dashChance: 0.14,
   },
   normal: {
-    reactionInterval: 0.14,
-    aimErrorPx: 42,
-    leadFactor: 0.62,
-    dodgeChance: 0.56,
-    specialChance: 0.52,
-    fireChance: 0.72,
-    aggression: 0.7,
+    reactionInterval: 0.13,
+    aimErrorPx: 40,
+    leadFactor: 0.65,
+    dodgeChance: 0.6,
+    specialChance: 0.58,
+    fireChance: 0.8,
+    aggression: 0.74,
+    dashChance: 0.42,
   },
   boss: {
     reactionInterval: 0.06,
     aimErrorPx: 14,
     leadFactor: 0.94,
     dodgeChance: 0.88,
-    specialChance: 0.82,
-    fireChance: 0.92,
-    aggression: 0.9,
+    specialChance: 0.84,
+    fireChance: 0.94,
+    aggression: 0.92,
+    dashChance: 0.72,
   },
 };
 
@@ -61,6 +67,9 @@ export interface AiBrainState {
   wantFirePrimary: boolean;
   wantFireSecondary: boolean;
   wantSpecial: boolean;
+  wantDash: boolean;
+  activeSlot: 0 | 1 | 2;
+  swapTimer: number;
 }
 
 export function createAiBrainState(): AiBrainState {
@@ -74,13 +83,20 @@ export function createAiBrainState(): AiBrainState {
     wantFirePrimary: false,
     wantFireSecondary: false,
     wantSpecial: false,
+    wantDash: false,
+    activeSlot: 0,
+    swapTimer: 0.5,
   };
 }
 
 export function pickAiHero(choice: AvengerHeroId | 'random', playerHero: AvengerHeroId): AvengerHeroId {
   if (choice !== 'random') return choice;
   const pool = AVENGER_HERO_ORDER.filter((h) => h !== playerHero);
-  return pool[Math.floor(Math.random() * pool.length)] || 'thor';
+  return pool[Math.floor(Math.random() * pool.length)] || 'crimson';
+}
+
+function getSlotCd(ai: SimFighter, slot: 0 | 1 | 2): number {
+  return slot === 0 ? ai.primaryCd : slot === 1 ? ai.secondaryCd : (ai.tertiaryCd ?? 0);
 }
 
 export function computeAiInput(
@@ -93,30 +109,41 @@ export function computeAiInput(
 ): PvpInputState {
   const cfg = TUNING[difficulty];
   const hero = AVENGER_HEROES[ai.heroId];
-  const [w1, w2] = hero.weapons[room.tier];
+  const defaults = getDefaultLoadout(room.tier);
+  const slotWeapons: [AvengerWeaponDef, AvengerWeaponDef, AvengerWeaponDef] = [
+    getWeaponById(ai.selectedWeaponIds[0] ?? defaults[0], room.tier),
+    getWeaponById(ai.selectedWeaponIds[1] ?? defaults[1], room.tier),
+    getWeaponById(ai.selectedWeaponIds[2] ?? defaults[2], room.tier),
+  ];
 
   brain.timer -= dt;
   brain.strafeTimer -= dt;
+  brain.swapTimer -= dt;
   brain.jumpHoldTimer = Math.max(0, brain.jumpHoldTimer - dt);
 
   const dx = enemy.x - ai.x;
   const dy = (enemy.y - 46) - (ai.y - 46);
   const dist = Math.hypot(dx, dy);
 
-  // Target selection: grab Arc Core if low HP/energy & nearby
+  // Contest power-ups smartly (always chase Overdrive/Shield/Ult, chase Medkit when hurt)
   let moveTargetX = enemy.x;
   let moveTargetY = enemy.y;
   let chasingPickup = false;
-  if (ai.hp < ai.maxHp * 0.6 || ai.energy < ai.maxEnergy * 0.35) {
-    let bestPickupDist = 420;
-    for (const p of room.pickups) {
-      const pd = Math.hypot(p.x - ai.x, p.y - (ai.y - 40));
-      if (pd < bestPickupDist) {
-        bestPickupDist = pd;
-        moveTargetX = p.x;
-        moveTargetY = p.y;
-        chasingPickup = true;
-      }
+  let bestScore = -1;
+  for (const p of room.pickups) {
+    const pd = Math.hypot(p.x - ai.x, p.y - (ai.y - 40));
+    if (pd > 520) continue;
+    let priority = 0;
+    if (p.kind === 'overdrive') priority = 1.4;
+    else if (p.kind === 'super_charge' && ai.specialCd > 0.8) priority = 1.15;
+    else if (p.kind === 'shield' && (ai.shieldHp ?? 0) < 30) priority = 1.05;
+    else if (p.kind === 'arc_core' && (ai.hp < ai.maxHp * 0.7 || ai.energy < ai.maxEnergy * 0.4)) priority = 1.3;
+    const score = priority * (560 - pd);
+    if (score > bestScore && priority > 0) {
+      bestScore = score;
+      moveTargetX = p.x;
+      moveTargetY = p.y;
+      chasingPickup = true;
     }
   }
 
@@ -130,7 +157,7 @@ export function computeAiInput(
     const pdy = (ai.y - 46) - proj.y;
     const pdist = Math.hypot(pdx, pdy);
     const movingToward = pdx * proj.vx + pdy * proj.vy > 0;
-    if (pdist < 240 && movingToward) {
+    if (pdist < 260 && movingToward) {
       incomingThreat = true;
       threatDir = proj.vx >= 0 ? 1 : -1;
       if (proj.y < ai.y - 90) threatFromAbove = true;
@@ -138,45 +165,71 @@ export function computeAiInput(
     }
   }
 
-  // Update tactical aim & firing decisions at difficulty-scaled reaction cadence
+  // Tactical aim, weapon-slot switching, dash & firing decisions
   if (brain.timer <= 0) {
     brain.timer = cfg.reactionInterval;
     brain.aimOffsetX = (Math.random() - 0.5) * 2 * cfg.aimErrorPx;
     brain.aimOffsetY = (Math.random() - 0.5) * 2 * cfg.aimErrorPx;
 
-    // Smart firing selection
-    const hasLineOrArc = dist < 1150;
-    const canPrimary = ai.primaryCd <= 0.05 && ai.energy >= w1.energyCost;
-    const canSecondary = ai.secondaryCd <= 0.05 && ai.energy >= w2.energyCost;
+    // Pick best drafted weapon slot dynamically!
+    if (brain.swapTimer <= 0 || getSlotCd(ai, brain.activeSlot) > 0.28) {
+      let bestSlot: 0 | 1 | 2 = brain.activeSlot;
+      let bestVal = -999;
+      for (const s of [0, 1, 2] as const) {
+        const w = slotWeapons[s];
+        const cd = getSlotCd(ai, s);
+        let val = w.damage - cd * 42;
+        if (w.behavior === 'rocket' || w.behavior === 'unibeam' || w.behavior === 'sky_lightning') {
+          val += dist > 260 ? 14 : -4;
+        }
+        if (w.behavior === 'flame_orb' || w.behavior === 'melee_wave' || w.gunStyle === 'smg') {
+          val += dist < 340 ? 16 : -6;
+        }
+        if (ai.energy < w.energyCost) val -= 25;
+        if (val > bestVal) {
+          bestVal = val;
+          bestSlot = s;
+        }
+      }
+      brain.activeSlot = bestSlot;
+      brain.swapTimer = 0.7 + Math.random() * 0.9;
+    }
 
-    // Prefer secondary when strong/explosive & off cooldown
-    const preferSecondary =
-      canSecondary &&
-      (w2.behavior === 'sky_lightning' ||
-        w2.behavior === 'unibeam' ||
-        w2.behavior === 'rocket' ||
-        w2.behavior === 'boomerang_hammer' ||
-        dist < 520 ||
-        Math.random() < 0.55);
+    const activeW = slotWeapons[brain.activeSlot];
+    const altSlot = ((brain.activeSlot + 1) % 3) as 0 | 1 | 2;
+    const altW = slotWeapons[altSlot];
+    const hasRange = dist < 1200;
+    const canPrimary = getSlotCd(ai, brain.activeSlot) <= 0.05 && ai.energy >= Math.min(activeW.energyCost, 4);
+    const canSecondary = getSlotCd(ai, altSlot) <= 0.05 && ai.energy >= Math.min(altW.energyCost, 4);
 
-    brain.wantFireSecondary = hasLineOrArc && preferSecondary && Math.random() < cfg.fireChance;
-    brain.wantFirePrimary =
-      hasLineOrArc && !brain.wantFireSecondary && canPrimary && Math.random() < cfg.fireChance;
+    brain.wantFirePrimary = hasRange && canPrimary && Math.random() < cfg.fireChance;
+    brain.wantFireSecondary = hasRange && !brain.wantFirePrimary && canSecondary && Math.random() < cfg.fireChance;
 
-    // Trigger special smartly
+    // Trigger hero Special smartly
     const specialReady = ai.specialCd <= 0 && ai.energy >= hero.specialEnergyCost;
     brain.wantSpecial = false;
     if (specialReady && Math.random() < cfg.specialChance) {
-      if (ai.heroId === 'cap' && incomingThreat) brain.wantSpecial = true;
-      else if (ai.heroId === 'thor' && dist < 210) brain.wantSpecial = true;
-      else if (ai.heroId === 'ironman' && (incomingThreat || dist > 560)) brain.wantSpecial = true;
-      else if (ai.heroId === 'hawkeye' && dist < 260) brain.wantSpecial = true;
+      if (ai.heroId === 'trident' && (incomingThreat || dist < 380)) brain.wantSpecial = true;
+      else if (ai.heroId === 'crimson' && dist < 290) brain.wantSpecial = true;
+      else if (ai.heroId === 'jester' && dist < 310) brain.wantSpecial = true;
+      else if (ai.heroId === 'ratmech' && (incomingThreat || dist > 520)) brain.wantSpecial = true;
+      else if (ai.heroId === 'ember' && dist < 480) brain.wantSpecial = true;
+    }
+
+    // Reactive dash (evade rockets or aggressively close in!)
+    brain.wantDash = false;
+    if ((ai.dashCd ?? 0) <= 0) {
+      if (incomingThreat && Math.random() < cfg.dashChance) {
+        brain.wantDash = true;
+      } else if (dist > 520 && Math.random() < cfg.dashChance * 0.25) {
+        brain.wantDash = true;
+      }
     }
 
     // Reactive dodge jump
     if (incomingThreat && Math.random() < cfg.dodgeChance) {
       if (ai.onGround && !threatFromAbove) {
-        brain.jumpHoldTimer = hero.canFly ? 0.42 : 0.16;
+        brain.jumpHoldTimer = hero.canFly ? 0.42 : 0.18;
       } else if (hero.canFly && ai.energy > 28) {
         brain.jumpHoldTimer = 0.35;
       }
@@ -185,9 +238,10 @@ export function computeAiInput(
 
   // Movement & spacing per hero archetype
   const preferredDist =
-    ai.heroId === 'hawkeye' ? 480 :
-    ai.heroId === 'ironman' ? 400 :
-    ai.heroId === 'thor' ? 240 : 210;
+    ai.heroId === 'ember' ? 440 :
+    ai.heroId === 'ratmech' ? 390 :
+    ai.heroId === 'jester' ? 260 :
+    ai.heroId === 'crimson' ? 240 : 220;
 
   let left = false;
   let right = false;
@@ -200,49 +254,43 @@ export function computeAiInput(
     if (moveTargetY < ai.y - 60 && (ai.onGround || hero.canFly)) up = true;
   } else {
     if (brain.strafeTimer <= 0) {
-      brain.strafeTimer = 0.45 + Math.random() * 0.75;
+      brain.strafeTimer = 0.42 + Math.random() * 0.68;
       const roll = Math.random();
       if (dist > preferredDist + 130) {
         brain.strafeDir = dx >= 0 ? 1 : -1;
-      } else if (dist < preferredDist - 100 && Math.random() > cfg.aggression * 0.4) {
+      } else if (dist < preferredDist - 100 && Math.random() > cfg.aggression * 0.45) {
         brain.strafeDir = dx >= 0 ? -1 : 1;
       } else {
         brain.strafeDir = roll < 0.45 ? 1 : roll < 0.9 ? -1 : 0;
       }
     }
 
-    // Avoid hugging walls
-    if (ai.x < 130) brain.strafeDir = 1;
-    else if (ai.x > PVP_ARENA_WIDTH - 130) brain.strafeDir = -1;
+    if (ai.x < 140) brain.strafeDir = 1;
+    else if (ai.x > PVP_ARENA_WIDTH - 140) brain.strafeDir = -1;
 
     if (brain.strafeDir < 0) left = true;
     else if (brain.strafeDir > 0) right = true;
 
-    // Climb platforms to chase elevated opponent or stay airborne as Iron Man
     if (enemy.y < ai.y - 95) {
       if (ai.onGround || (hero.canFly && ai.energy > 22) || (hero.canGlide && ai.vy > 80)) {
         up = true;
       }
     } else if (enemy.y > ai.y + 110 && ai.onGround && ai.y < 765) {
-      // Drop through one-way platforms toward player below
       const onOneWay = PVP_PLATFORMS.some(
         (pl) => pl.oneWay && Math.abs(ai.y - pl.y) < 10 && ai.x >= pl.x && ai.x <= pl.x + pl.w
       );
       if (onOneWay && Math.random() < 0.08) down = true;
     }
 
-    // Iron Man occasional aerial combat hovering
     if (hero.canFly && !ai.onGround && ai.y > 420 && ai.energy > 55 && Math.random() < 0.14) {
       up = true;
     }
 
-    // Cap shield guard vs incoming shot
-    if (hero.canShieldGuard && incomingThreat && ai.onGround && Math.random() < cfg.dodgeChance * 0.75) {
+    if (hero.canShieldGuard && incomingThreat && ai.onGround && Math.random() < cfg.dodgeChance * 0.72) {
       down = true;
       left = false;
       right = false;
       up = false;
-      // Step slightly away if threat is very close
       if (threatDir !== 0 && dist < 120) {
         if (threatDir > 0) left = true;
         else right = true;
@@ -250,22 +298,36 @@ export function computeAiInput(
     }
   }
 
-  // Predictive target lead for crisp, fair aim
-  const projSpeed = brain.wantFireSecondary ? w2.speed : w1.speed;
-  const travelTime = clamp(dist / Math.max(400, projSpeed), 0, 0.55) * cfg.leadFactor;
-  let aimX = enemy.x + enemy.vx * travelTime + brain.aimOffsetX;
-  let aimY = enemy.y - 78 + enemy.vy * travelTime * 0.5 + brain.aimOffsetY;
-
-  // Gravity arc compensation for arrows / grenades / rockets
-  const activeWeapon = brain.wantFireSecondary ? w2 : w1;
-  if (activeWeapon.gravity > 100 && activeWeapon.behavior !== 'sky_lightning') {
-    aimY -= 0.5 * activeWeapon.gravity * travelTime * travelTime;
+  // Opportunistic explosive barrel shot when enemy stands near an intact barrel!
+  let aimX = enemy.x;
+  let aimY = enemy.y - 78;
+  let shotBarrel = false;
+  if (difficulty !== 'easy') {
+    for (const barrel of room.barrels) {
+      if (barrel.exploded) continue;
+      if (Math.hypot(enemy.x - barrel.x, (enemy.y - 50) - barrel.y) < 150) {
+        aimX = barrel.x;
+        aimY = barrel.y;
+        shotBarrel = true;
+        brain.wantFirePrimary = true;
+        break;
+      }
+    }
   }
 
-  // Thor Bifrost sky lightning aims straight at enemy feet!
-  if (brain.wantFireSecondary && w2.behavior === 'sky_lightning') {
-    aimX = enemy.x + enemy.vx * 0.16 * cfg.leadFactor + brain.aimOffsetX * 0.5;
-    aimY = enemy.y;
+  const activeWeapon = slotWeapons[brain.activeSlot];
+  if (!shotBarrel) {
+    const travelTime = clamp(dist / Math.max(400, activeWeapon.speed), 0, 0.55) * cfg.leadFactor;
+    aimX = enemy.x + enemy.vx * travelTime + brain.aimOffsetX;
+    aimY = enemy.y - 78 + enemy.vy * travelTime * 0.5 + brain.aimOffsetY;
+
+    if (activeWeapon.gravity > 100 && activeWeapon.behavior !== 'sky_lightning') {
+      aimY -= 0.5 * activeWeapon.gravity * travelTime * travelTime;
+    }
+    if (activeWeapon.behavior === 'sky_lightning') {
+      aimX = enemy.x + enemy.vx * 0.16 * cfg.leadFactor + brain.aimOffsetX * 0.5;
+      aimY = enemy.y;
+    }
   }
 
   return {
@@ -274,10 +336,12 @@ export function computeAiInput(
     up,
     down,
     aimX: clamp(aimX, 60, PVP_ARENA_WIDTH - 60),
-    aimY: clamp(aimY, 40, PVP_ARENA_HEIGHT - 60),
+    aimY: clamp(aimY, 40, 840),
     firePrimary: brain.wantFirePrimary,
     fireSecondary: brain.wantFireSecondary,
     special: brain.wantSpecial,
+    dash: brain.wantDash,
+    activeSlot: brain.activeSlot,
     seq: Math.floor(Math.random() * 100000),
   };
 }

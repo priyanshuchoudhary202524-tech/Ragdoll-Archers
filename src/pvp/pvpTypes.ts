@@ -10,6 +10,7 @@ export interface PvpInputState {
   firePrimary: boolean;
   fireSecondary: boolean;
   special: boolean;
+  dash?: boolean;
   activeSlot?: 0 | 1 | 2;
   seq: number;
 }
@@ -47,6 +48,13 @@ export interface PvpFighterNet {
   selectedWeaponIds?: string[];
   weaponsConfirmed?: boolean;
   activeSlot?: 0 | 1 | 2;
+  comboCount?: number;
+  comboTimer?: number;
+  overdriveTimer?: number;
+  shieldHp?: number;
+  dashCd?: number;
+  dashTimer?: number;
+  lastStandActive?: boolean;
 }
 
 export interface PvpProjectileNet {
@@ -65,11 +73,13 @@ export interface PvpProjectileNet {
   age: number;
 }
 
+export type PvpPickupKind = 'arc_core' | 'overdrive' | 'shield' | 'super_charge';
+
 export interface PvpPickupNet {
   id: number;
   x: number;
   y: number;
-  kind: 'arc_core';
+  kind: PvpPickupKind;
 }
 
 export interface PvpBarrelNet {
@@ -94,7 +104,17 @@ export interface PvpEffectEvent {
     | 'land'
     | 'ko'
     | 'pickup'
-    | 'jump_pad';
+    | 'jump_pad'
+    | 'dash'
+    | 'wall_slam'
+    | 'clash'
+    | 'combo'
+    | 'overdrive'
+    | 'last_stand'
+    | 'sudden_death'
+    | 'barrel_spawn'
+    | 'countdown_tick'
+    | 'callout';
   x: number;
   y: number;
   x2?: number;
@@ -107,6 +127,9 @@ export interface PvpEffectEvent {
   vx?: number;
   vy?: number;
   heroId?: AvengerHeroId;
+  weaponStyle?: GunStyle;
+  text?: string;
+  pickupKind?: PvpPickupKind;
 }
 
 export type PvpRoomPhase =
@@ -131,6 +154,7 @@ export interface PvpSnapshot {
   projectiles: PvpProjectileNet[];
   pickups: PvpPickupNet[];
   barrels?: PvpBarrelNet[];
+  suddenDeath?: boolean;
   events: PvpEffectEvent[];
 }
 

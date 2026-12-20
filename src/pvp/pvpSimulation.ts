@@ -11,6 +11,7 @@ import {
   PVP_ROUND_DURATION_SEC,
   PVP_ROUND_SAWS,
   PVP_ROUND_SPIKES,
+  PVP_ROUNDS_TO_WIN,
   PVP_TOTAL_ROUNDS,
   PVP_WEAPON_SELECT_SEC,
   TIER_WEAPON_POOL,
@@ -49,8 +50,18 @@ export interface SimFighter extends PvpFighterNet {
   weaponsConfirmed: boolean;
   activeSlot: 0 | 1 | 2;
   hazardCooldown: number;
+  lastStandUsed?: boolean;
+  lastStandActive?: boolean;
   fireBufferTimer?: number;
   secBufferTimer?: number;
+  prevDash?: boolean;
+  airDashReady?: boolean;
+  dashCd?: number;
+  dashTimer?: number;
+  comboCount?: number;
+  comboTimer?: number;
+  overdriveTimer?: number;
+  shieldHp?: number;
   input: PvpInputState;
 }
 
@@ -80,6 +91,10 @@ export interface SimRoom {
   events: PvpEffectEvent[];
   nextEntityId: number;
   pickupSpawnTimer: number;
+  barrelSpawnTimer?: number;
+  suddenDeathActive?: boolean;
+  lastCountdownBeep?: number;
+  pickupCycleIndex?: number;
   resultEmitted: boolean;
 }
 
@@ -104,6 +119,7 @@ export function defaultInput(facing: 1 | -1): PvpInputState {
     firePrimary: false,
     fireSecondary: false,
     special: false,
+    dash: false,
     activeSlot: 0,
     seq: 0,
   };
@@ -123,6 +139,7 @@ export function sanitizeInput(raw: Partial<PvpInputState> | null | undefined, fi
     firePrimary: Boolean(raw.firePrimary),
     fireSecondary: Boolean(raw.fireSecondary),
     special: Boolean(raw.special),
+    dash: Boolean(raw.dash),
     activeSlot,
     seq: typeof raw.seq === 'number' && Number.isFinite(raw.seq) ? raw.seq : 0,
   };
@@ -180,8 +197,17 @@ export function createSimFighter(
     weaponsConfirmed: false,
     activeSlot: 0,
     hazardCooldown: 0,
+    lastStandActive: false,
     fireBufferTimer: 0,
     secBufferTimer: 0,
+    prevDash: false,
+    airDashReady: true,
+    dashCd: 0,
+    dashTimer: 0,
+    comboCount: 0,
+    comboTimer: 0,
+    overdriveTimer: 0,
+    shieldHp: 0,
     input: defaultInput(facing),
   };
 }
@@ -272,6 +298,10 @@ export function createSimRoom(
     events: [],
     nextEntityId: 1,
     pickupSpawnTimer: 8.5,
+    barrelSpawnTimer: 16,
+    suddenDeathActive: false,
+    lastCountdownBeep: 3,
+    pickupCycleIndex: 0,
     resultEmitted: false,
   };
 }
@@ -445,10 +475,20 @@ function applyDamage(
   impactY?: number
 ): void {
   if (!target.alive || target.invulnTimer > 0 || room.phase !== 'ROUND_ACTIVE') return;
-  let dmg = rawDamage * (isHeadshot ? 1.3 : 1);
+  const isSelfHit = attacker.uid === target.uid;
+
+  // Punchier global combat scaling + Combo + Overdrive + Sudden Death + Air Juggle!
+  const comboCount = !isSelfHit ? (attacker.comboCount ?? 0) : 0;
+  const comboMult = 1 + Math.min(0.4, comboCount * 0.08);
+  const overdriveMult = !isSelfHit && (attacker.overdriveTimer ?? 0) > 0 ? 1.25 : 1;
+  const suddenMult = room.suddenDeathActive ? 1.35 : 1;
+  const airJuggleBonus = !isSelfHit && !target.onGround && (target.hitStun ?? 0) > 0.04;
+  const juggleMult = airJuggleBonus ? 1.15 : 1;
+
+  let dmg = rawDamage * 1.28 * (isHeadshot ? 1.32 : 1) * comboMult * overdriveMult * suddenMult * juggleMult;
   const blocked = target.isGuarding;
   if (blocked) {
-    dmg *= 0.38;
+    dmg *= 0.36;
     emitEvent(room, {
       kind: 'shield_clang',
       x: impactX ?? target.x,
@@ -458,29 +498,89 @@ function applyDamage(
       blocked: true,
     });
   }
-  const applied = Math.max(1, Math.round(dmg));
-  target.hp = Math.max(0, target.hp - applied);
-  attacker.damageDealt += applied;
 
-  const kbScale = blocked ? 0.32 : 1;
-  target.vx = clamp(target.vx + knockbackX * kbScale, -920, 920);
-  target.vy = clamp(target.vy + knockbackY * kbScale, -760, 760);
-  if (Math.abs(knockbackY * kbScale) > 120) {
+  let applied = Math.max(1, Math.round(dmg));
+
+  // Absorb damage with active energy shield bubble first
+  if ((target.shieldHp ?? 0) > 0 && !blocked) {
+    const curShield = target.shieldHp ?? 0;
+    const absorbed = Math.min(curShield, applied);
+    target.shieldHp = Math.max(0, curShield - absorbed);
+    applied -= absorbed;
+    emitEvent(room, {
+      kind: 'shield_clang',
+      x: impactX ?? target.x,
+      y: impactY ?? target.y - 68,
+      radius: 56,
+      color: '#38bdf8',
+      blocked: true,
+    });
+    if (target.shieldHp <= 0 && curShield > 0) {
+      emitEvent(room, {
+        kind: 'callout',
+        x: target.x,
+        y: target.y - 135,
+        radius: 0,
+        color: '#38bdf8',
+        text: 'SHIELD BREAK!',
+      });
+    }
+  }
+
+  target.hp = Math.max(0, target.hp - applied);
+  if (!isSelfHit) {
+    attacker.damageDealt += Math.max(1, Math.round(dmg));
+    const nextCombo = (attacker.comboTimer ?? 0) > 0 ? (attacker.comboCount ?? 0) + 1 : 1;
+    attacker.comboCount = nextCombo;
+    attacker.comboTimer = 2.6;
+    attacker.energy = Math.min(attacker.maxEnergy, attacker.energy + (isHeadshot ? 8 : 4));
+    if (nextCombo === 3 || nextCombo === 5 || nextCombo === 7 || (nextCombo > 7 && nextCombo % 3 === 0)) {
+      const label =
+        nextCombo >= 7
+          ? `GODLIKE x${nextCombo}!`
+          : nextCombo >= 5
+            ? `ON FIRE x${nextCombo}!`
+            : `COMBO x${nextCombo}!`;
+      emitEvent(room, {
+        kind: 'combo',
+        x: target.x,
+        y: target.y - 152,
+        radius: 52,
+        color: nextCombo >= 5 ? '#fb923c' : '#fde047',
+        amount: nextCombo,
+        text: label,
+      });
+    } else if (airJuggleBonus && !blocked && Math.random() < 0.55) {
+      emitEvent(room, {
+        kind: 'callout',
+        x: target.x,
+        y: target.y - 122,
+        radius: 0,
+        color: '#38bdf8',
+        text: 'AIR JUGGLE!',
+      });
+    }
+  }
+
+  const kbScale = blocked ? 0.32 : 1.08;
+  target.vx = clamp(target.vx + knockbackX * kbScale, -960, 960);
+  target.vy = clamp(target.vy + knockbackY * kbScale, -800, 800);
+  if (Math.abs(knockbackY * kbScale) > 110) {
     target.onGround = false;
   }
 
   target.hitFlash = 1.0;
-  target.hitStun = Math.min(0.42, (blocked ? 0.08 : 0.16) + Math.abs(knockbackX) * 0.0003);
+  target.hitStun = Math.min(0.46, (blocked ? 0.08 : 0.18) + Math.abs(knockbackX) * 0.00032);
   target.lastHitDir = knockbackX >= 0 ? 1 : -1;
 
   emitEvent(room, {
     kind: 'hit',
     x: impactX ?? target.x,
     y: impactY ?? target.y - (isHeadshot ? 68 : 44),
-    radius: isHeadshot ? 36 : 22,
+    radius: isHeadshot ? 40 : 24,
     color: isHeadshot ? '#facc15' : blocked ? '#93c5fd' : '#fb7185',
-    amount: applied,
-    crit: isHeadshot && !blocked,
+    amount: Math.max(1, Math.round(dmg)),
+    crit: (isHeadshot || airJuggleBonus) && !blocked,
     blocked,
     vx: knockbackX,
     vy: knockbackY,
@@ -492,10 +592,10 @@ function applyDamage(
       kind: 'ko',
       x: target.x,
       y: target.y - 42,
-      radius: 115,
+      radius: 125,
       color: AVENGER_HEROES[target.heroId].accentColor,
-      vx: clamp(knockbackX * 1.35 + target.vx * 0.6, -780, 780),
-      vy: Math.min(-320, knockbackY * 1.15 - 160),
+      vx: clamp(knockbackX * 1.45 + target.vx * 0.65, -860, 860),
+      vy: Math.min(-340, knockbackY * 1.2 - 170),
       heroId: target.heroId,
     });
   }
@@ -584,6 +684,7 @@ function spawnWeaponProjectiles(
     radius: weapon.behavior === 'unibeam' ? 48 : weapon.behavior === 'rocket' ? 30 : 20,
     color: weapon.glowColor,
     heroId: shooter.heroId,
+    weaponStyle: weapon.gunStyle,
   });
 
   // Instant Sky Pillar (Thor Bifrost)
@@ -730,7 +831,7 @@ function triggerSpecial(room: SimRoom, fighter: SimFighter, enemy: SimFighter): 
   fighter.specialCd = hero.specialCooldownSec;
 
   const angle = fighter.aimAngle;
-  if (fighter.heroId === 'ironman') {
+  if (fighter.heroId === 'ratmech') {
     fighter.vx = Math.cos(angle) * 860;
     fighter.vy = Math.sin(angle) * 580 - 120;
     fighter.invulnTimer = 0.36;
@@ -738,19 +839,19 @@ function triggerSpecial(room: SimRoom, fighter: SimFighter, enemy: SimFighter): 
     emitEvent(room, {
       kind: 'thruster',
       x: fighter.x,
-      y: fighter.y - 42,
-      radius: 95,
+      y: fighter.y - 54,
+      radius: 105,
       color: '#38bdf8',
       vx: -Math.cos(angle) * 400,
       vy: -Math.sin(angle) * 400,
     });
     const dist = Math.hypot(enemy.x - fighter.x, enemy.y - fighter.y);
-    if (dist < 145) {
-      applyDamage(room, fighter, enemy, 26, Math.cos(angle) * 480, -280, false, enemy.x, enemy.y - 44);
+    if (dist < 155) {
+      applyDamage(room, fighter, enemy, 30, Math.cos(angle) * 480, -280, false, enemy.x, enemy.y - 56);
     }
-  } else if (fighter.heroId === 'thor') {
+  } else if (fighter.heroId === 'crimson') {
     fighter.vy = fighter.onGround ? -380 : 720;
-    fighter.invulnTimer = 0.3;
+    fighter.invulnTimer = 0.32;
     emitEvent(room, {
       kind: 'lightning',
       x: fighter.x,
@@ -758,56 +859,90 @@ function triggerSpecial(room: SimRoom, fighter: SimFighter, enemy: SimFighter): 
       x2: fighter.x,
       y2: fighter.y,
       radius: 175,
-      color: '#93c5fd',
+      color: '#f87171',
     });
     emitEvent(room, {
       kind: 'explosion',
       x: fighter.x,
       y: fighter.y,
       radius: 155,
-      color: '#60a5fa',
+      color: '#ef4444',
     });
     const dist = Math.hypot(enemy.x - fighter.x, enemy.y - fighter.y);
-    if (dist < 185) {
+    if (dist < 190) {
       const dir = enemy.x >= fighter.x ? 1 : -1;
-      applyDamage(room, fighter, enemy, 36, dir * 560, -340, false, enemy.x, enemy.y - 42);
+      applyDamage(room, fighter, enemy, 38, dir * 560, -340, false, enemy.x, enemy.y - 54);
     }
-  } else if (fighter.heroId === 'cap') {
-    fighter.invulnTimer = 0.55;
+  } else if (fighter.heroId === 'trident') {
+    fighter.invulnTimer = 0.6;
     emitEvent(room, {
       kind: 'shield_clang',
       x: fighter.x,
-      y: fighter.y - 44,
-      radius: 135,
-      color: '#60a5fa',
+      y: fighter.y - 56,
+      radius: 145,
+      color: '#38bdf8',
+    });
+    emitEvent(room, {
+      kind: 'lightning',
+      x: fighter.x,
+      y: Math.max(0, fighter.y - 360),
+      x2: fighter.x,
+      y2: fighter.y - 10,
+      radius: 140,
+      color: '#67e8f9',
     });
     for (const proj of room.projectiles) {
-      if (proj.ownerUid !== fighter.uid && Math.hypot(proj.x - fighter.x, proj.y - (fighter.y - 44)) < 140) {
+      if (proj.ownerUid !== fighter.uid && Math.hypot(proj.x - fighter.x, proj.y - (fighter.y - 56)) < 155) {
         proj.ownerUid = fighter.uid;
         proj.vx = -proj.vx * 1.25;
         proj.vy = -proj.vy * 1.25;
-        proj.damage = Math.round(proj.damage * 1.3);
+        proj.damage = Math.round(proj.damage * 1.25);
         proj.hitUids.clear();
         emitEvent(room, { kind: 'ricochet', x: proj.x, y: proj.y, radius: 28, color: '#93c5fd' });
       }
     }
     const dist = Math.hypot(enemy.x - fighter.x, enemy.y - fighter.y);
-    if (dist < 140) {
+    if (dist < 160) {
       const dir = enemy.x >= fighter.x ? 1 : -1;
-      applyDamage(room, fighter, enemy, 28, dir * 520, -260, false, enemy.x, enemy.y - 42);
+      applyDamage(room, fighter, enemy, 32, dir * 520, -280, false, enemy.x, enemy.y - 54);
     }
-  } else {
+  } else if (fighter.heroId === 'ember') {
     const backDir = Math.cos(angle) >= 0 ? -1 : 1;
-    fighter.vx = backDir * 660;
-    fighter.vy = -540;
+    fighter.vx = backDir * 440;
+    fighter.vy = -420;
     fighter.invulnTimer = 0.34;
     fighter.onGround = false;
+    spawnWeaponProjectiles(room, fighter, enemy, {
+      ...hero.weapons[room.tier][1],
+      behavior: 'flame_orb',
+      burstCount: 3,
+      spreadRad: 0.22,
+      damage: 20,
+      splashRadius: 68,
+      speed: 880,
+      color: '#fb923c',
+      glowColor: '#fde047',
+    });
+  } else {
+    // jester: acrobatic vault + booming mallet slam wave!
+    const backDir = Math.cos(angle) >= 0 ? -1 : 1;
+    fighter.vx = backDir * 580;
+    fighter.vy = -560;
+    fighter.invulnTimer = 0.34;
+    fighter.onGround = false;
+    emitEvent(room, {
+      kind: 'explosion',
+      x: fighter.x,
+      y: fighter.y - 20,
+      radius: 130,
+      color: '#f472b6',
+    });
     const w = hero.weapons[room.tier][0];
     spawnWeaponProjectiles(room, fighter, enemy, {
       ...w,
       burstCount: 3,
-      spreadRad: 0.18,
-      damage: Math.round(w.damage * 0.85),
+      spreadRad: 0.2,
+      damage: Math.round(w.damage * 0.9),
     });
   }
 }
@@ -827,7 +962,15 @@ function stepFighter(room: SimRoom, f: SimFighter, enemy: SimFighter, dt: number
   f.hitStun = Math.max(0, f.hitStun - dt);
   f.recoil = Math.max(0, f.recoil - dt * 6.5);
   f.hazardCooldown = Math.max(0, f.hazardCooldown - dt);
-  f.energy = Math.min(f.maxEnergy, f.energy + hero.energyRegenPerSec * dt);
+  f.dashCd = Math.max(0, (f.dashCd ?? 0) - dt);
+  f.dashTimer = Math.max(0, (f.dashTimer ?? 0) - dt);
+  f.overdriveTimer = Math.max(0, (f.overdriveTimer ?? 0) - dt);
+  if ((f.comboTimer ?? 0) > 0) {
+    f.comboTimer = Math.max(0, (f.comboTimer ?? 0) - dt);
+    if (f.comboTimer <= 0) f.comboCount = 0;
+  }
+  const regenMult = (room.suddenDeathActive ? 1.5 : 1) * ((f.overdriveTimer ?? 0) > 0 ? 1.45 : 1);
+  f.energy = Math.min(f.maxEnergy, f.energy + hero.energyRegenPerSec * regenMult * dt);
 
   const dx = inp.aimX - f.x;
   const dy = inp.aimY - (f.y - 78);
@@ -835,10 +978,38 @@ function stepFighter(room: SimRoom, f: SimFighter, enemy: SimFighter, dt: number
   f.facing = dx >= 0 ? 1 : -1;
 
   const moveDir = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
-  f.isGuarding = Boolean(hero.canShieldGuard && inp.down && f.onGround && f.hitStun <= 0);
-  const speedMult = f.isGuarding ? 0.52 : f.hitStun > 0 ? 0.35 : 1;
+
+  // Turbo Dash / Dodge Roll with brief i-frames + afterimages!
+  const dashJustPressed = Boolean(inp.dash) && !f.prevDash;
+  if (
+    dashJustPressed &&
+    (f.dashCd ?? 0) <= 0 &&
+    (f.onGround || f.airDashReady !== false) &&
+    f.hitStun <= 0.16
+  ) {
+    const dashDir = moveDir !== 0 ? moveDir : f.facing;
+    f.dashCd = 1.45;
+    f.dashTimer = 0.2;
+    f.invulnTimer = Math.max(f.invulnTimer, 0.22);
+    if (!f.onGround) f.airDashReady = false;
+    f.vx = dashDir * 860;
+    f.vy = f.onGround ? -110 : Math.min(f.vy * 0.2, -90);
+    emitEvent(room, {
+      kind: 'dash',
+      x: f.x,
+      y: f.y - 68,
+      radius: 56,
+      color: (f.overdriveTimer ?? 0) > 0 ? '#facc15' : hero.glowColor,
+      vx: dashDir,
+    });
+  }
+  f.prevDash = Boolean(inp.dash);
+
+  f.isGuarding = Boolean(hero.canShieldGuard && inp.down && f.onGround && f.hitStun <= 0 && (f.dashTimer ?? 0) <= 0);
+  const overdriveSpeed = (f.overdriveTimer ?? 0) > 0 ? 1.24 : 1;
+  const speedMult = (f.isGuarding ? 0.52 : f.hitStun > 0 ? 0.35 : 1) * overdriveSpeed;
   const targetVx = moveDir * hero.moveSpeed * speedMult;
-  const accel = f.onGround ? (f.hitStun > 0 ? 4 : 20) : f.hitStun > 0 ? 2.5 : 10.5;
+  const accel = (f.dashTimer ?? 0) > 0 ? 2.2 : f.onGround ? (f.hitStun > 0 ? 4 : 22) : f.hitStun > 0 ? 2.5 : 11.5;
   f.vx += (targetVx - f.vx) * Math.min(1, accel * dt);
 
   if (inp.down && f.onGround && f.y < FLOOR_Y - 6) {
@@ -903,15 +1074,31 @@ function stepFighter(room: SimRoom, f: SimFighter, enemy: SimFighter, dt: number
     f.x += f.vx * subDt;
     f.y += f.vy * subDt;
 
-    // World wall containment aligned cleanly to the steel deck edges
+    // World wall containment aligned cleanly to the steel deck edges + WALL SLAM bonus!
     if (f.x < ARENA_LEFT + FIGHTER_HALF_W) {
       f.x = ARENA_LEFT + FIGHTER_HALF_W;
-      if (f.vx < -240) emitEvent(room, { kind: 'ricochet', x: ARENA_LEFT + 4, y: f.y - 42, radius: 18, color: '#38bdf8' });
-      f.vx = f.hitStun > 0 ? -f.vx * 0.35 : Math.max(0, f.vx);
+      if (f.hitStun > 0.04 && f.vx < -340) {
+        emitEvent(room, { kind: 'wall_slam', x: ARENA_LEFT + 6, y: f.y - 68, radius: 74, color: '#facc15', text: 'WALL SLAM!' });
+        f.vx = Math.abs(f.vx) * 0.52;
+        f.vy = Math.min(f.vy, -340);
+        f.onGround = false;
+        applyDamage(room, enemy, f, 20, 180, -180, false, ARENA_LEFT + 18, f.y - 68);
+      } else {
+        if (f.vx < -240) emitEvent(room, { kind: 'ricochet', x: ARENA_LEFT + 4, y: f.y - 42, radius: 18, color: '#38bdf8' });
+        f.vx = f.hitStun > 0 ? -f.vx * 0.38 : Math.max(0, f.vx);
+      }
     } else if (f.x > ARENA_RIGHT - FIGHTER_HALF_W) {
       f.x = ARENA_RIGHT - FIGHTER_HALF_W;
-      if (f.vx > 240) emitEvent(room, { kind: 'ricochet', x: ARENA_RIGHT - 4, y: f.y - 42, radius: 18, color: '#38bdf8' });
-      f.vx = f.hitStun > 0 ? -f.vx * 0.35 : Math.min(0, f.vx);
+      if (f.hitStun > 0.04 && f.vx > 340) {
+        emitEvent(room, { kind: 'wall_slam', x: ARENA_RIGHT - 6, y: f.y - 68, radius: 74, color: '#facc15', text: 'WALL SLAM!' });
+        f.vx = -Math.abs(f.vx) * 0.52;
+        f.vy = Math.min(f.vy, -340);
+        f.onGround = false;
+        applyDamage(room, enemy, f, 20, -180, -180, false, ARENA_RIGHT - 18, f.y - 68);
+      } else {
+        if (f.vx > 240) emitEvent(room, { kind: 'ricochet', x: ARENA_RIGHT - 4, y: f.y - 42, radius: 18, color: '#38bdf8' });
+        f.vx = f.hitStun > 0 ? -f.vx * 0.38 : Math.min(0, f.vx);
+      }
     }
 
     // Ceiling clamp
@@ -931,6 +1118,7 @@ function stepFighter(room: SimRoom, f: SimFighter, enemy: SimFighter, dt: number
         f.vy = 0;
         f.onGround = true;
         f.airJumpsLeft = hero.extraJumps;
+        f.airDashReady = true;
         break;
       }
 
@@ -959,6 +1147,7 @@ function stepFighter(room: SimRoom, f: SimFighter, enemy: SimFighter, dt: number
       f.vy = 0;
       f.onGround = true;
       f.airJumpsLeft = hero.extraJumps;
+      f.airDashReady = true;
     }
   }
 
@@ -990,21 +1179,86 @@ function stepFighter(room: SimRoom, f: SimFighter, enemy: SimFighter, dt: number
     }
   }
 
-  // Pickups (Red/White Heart Medkits)
+  // Dynamic Contestable Power-Ups (Medkit, 2X Overdrive, Shield Bubble, Super Charge!)
   for (let i = room.pickups.length - 1; i >= 0; i--) {
     const p = room.pickups[i];
-    if (Math.hypot(p.x - f.x, p.y - (f.y - 64)) < 64) {
-      f.energy = Math.min(f.maxEnergy, f.energy + 45);
-      f.hp = Math.min(f.maxHp, f.hp + 38);
-      emitEvent(room, {
-        kind: 'pickup',
-        x: p.x,
-        y: p.y,
-        radius: 52,
-        color: '#22c55e',
-        amount: 38,
-      });
+    if (Math.hypot(p.x - f.x, p.y - (f.y - 72)) < 74) {
+      if (p.kind === 'overdrive') {
+        f.overdriveTimer = 6.5;
+        f.energy = f.maxEnergy;
+        emitEvent(room, {
+          kind: 'overdrive',
+          x: p.x,
+          y: p.y,
+          radius: 92,
+          color: '#facc15',
+          text: 'OVERDRIVE 2X!',
+        });
+      } else if (p.kind === 'shield') {
+        f.shieldHp = Math.min(120, (f.shieldHp ?? 0) + 90);
+        emitEvent(room, {
+          kind: 'pickup',
+          x: p.x,
+          y: p.y,
+          radius: 74,
+          color: '#38bdf8',
+          amount: 90,
+          pickupKind: 'shield',
+          text: '+90 SHIELD',
+        });
+      } else if (p.kind === 'super_charge') {
+        f.energy = f.maxEnergy;
+        f.specialCd = 0;
+        f.dashCd = 0;
+        emitEvent(room, {
+          kind: 'pickup',
+          x: p.x,
+          y: p.y,
+          radius: 82,
+          color: '#c084fc',
+          amount: 100,
+          pickupKind: 'super_charge',
+          text: 'ULT READY!',
+        });
+      } else {
+        f.energy = Math.min(f.maxEnergy, f.energy + 65);
+        f.hp = Math.min(f.maxHp, f.hp + 95);
+        emitEvent(room, {
+          kind: 'pickup',
+          x: p.x,
+          y: p.y,
+          radius: 68,
+          color: '#22c55e',
+          amount: 95,
+          pickupKind: 'arc_core',
+          text: '+95 HP',
+        });
+      }
       room.pickups.splice(i, 1);
+    }
+  }
+
+  // Unique "LAST STAND" comeback surge when dropping below 30% HP once per round!
+  if (f.alive && !f.lastStandUsed && f.hp > 0 && f.hp <= f.maxHp * 0.3) {
+    f.lastStandUsed = true;
+    f.lastStandActive = true;
+    f.hp = Math.min(f.maxHp, f.hp + 50);
+    f.energy = f.maxEnergy;
+    f.specialCd = 0;
+    f.invulnTimer = Math.max(f.invulnTimer, 0.6);
+    emitEvent(room, {
+      kind: 'last_stand',
+      x: f.x,
+      y: f.y - 68,
+      radius: 155,
+      color: '#facc15',
+      text: 'LAST STAND!',
+    });
+    if (Math.hypot(enemy.x - f.x, enemy.y - f.y) < 220) {
+      const push = enemy.x >= f.x ? 1 : -1;
+      enemy.vx += push * 480;
+      enemy.vy = Math.min(enemy.vy, -320);
+      enemy.onGround = false;
     }
   }
 
@@ -1055,14 +1309,18 @@ function stepFighter(room: SimRoom, f: SimFighter, enemy: SimFighter, dt: number
   const wantsPrimary = inp.firePrimary || (f.fireBufferTimer ?? 0) > 0;
   const wantsSecondary = inp.fireSecondary || (f.secBufferTimer ?? 0) > 0;
 
+  const fireRateMult = (f.overdriveTimer ?? 0) > 0 ? 0.56 : 1;
+  const costMult = (f.overdriveTimer ?? 0) > 0 ? 0.55 : 1;
+
   if (wantsPrimary) {
     const slot = f.activeSlot;
     const wid = f.selectedWeaponIds[slot] ?? getDefaultLoadout(room.tier)[slot];
     const w = getWeaponById(wid, room.tier);
-    const affordable = f.energy >= w.energyCost || f.energy >= Math.min(w.energyCost, 4);
+    const eCost = Math.max(1, Math.round(w.energyCost * costMult));
+    const affordable = f.energy >= eCost || f.energy >= Math.min(eCost, 4);
     if (getSlotCd(slot) <= 0 && affordable) {
-      f.energy = Math.max(0, f.energy - w.energyCost);
-      setSlotCd(slot, w.cooldownSec);
+      f.energy = Math.max(0, f.energy - eCost);
+      setSlotCd(slot, w.cooldownSec * fireRateMult);
       f.fireBufferTimer = 0;
       spawnWeaponProjectiles(room, f, enemy, w);
     }
@@ -1070,10 +1328,11 @@ function stepFighter(room: SimRoom, f: SimFighter, enemy: SimFighter, dt: number
     const slot = ((f.activeSlot + 1) % 3) as 0 | 1 | 2;
     const wid = f.selectedWeaponIds[slot] ?? getDefaultLoadout(room.tier)[slot];
     const w = getWeaponById(wid, room.tier);
-    const affordable = f.energy >= w.energyCost || f.energy >= Math.min(w.energyCost, 4);
+    const eCost = Math.max(1, Math.round(w.energyCost * costMult));
+    const affordable = f.energy >= eCost || f.energy >= Math.min(eCost, 4);
     if (getSlotCd(slot) <= 0 && affordable) {
-      f.energy = Math.max(0, f.energy - w.energyCost);
-      setSlotCd(slot, w.cooldownSec);
+      f.energy = Math.max(0, f.energy - eCost);
+      setSlotCd(slot, w.cooldownSec * fireRateMult);
       f.secBufferTimer = 0;
       spawnWeaponProjectiles(room, f, enemy, w);
     }
@@ -1273,9 +1532,9 @@ function stepProjectiles(room: SimRoom, f0: SimFighter, f1: SimFighter, dt: numb
     // 3. Swept Hit Check against HUGE Enemy Fighter (big head circle + chunky torso capsule)
     if (enemy.alive && !p.hitUids.has(enemy.uid)) {
       const headX = enemy.x;
-      const headY = enemy.y - 104;
+      const headY = enemy.y - 122;
       const torsoX = enemy.x;
-      const torsoY = enemy.y - 54;
+      const torsoY = enemy.y - 68;
       const headR = 26 + p.radius;
       const torsoR = 34 + p.radius;
 
@@ -1311,6 +1570,51 @@ function stepProjectiles(room: SimRoom, f0: SimFighter, f1: SimFighter, dt: numb
       }
     }
   }
+
+  // Mid-Air Projectile CLASH! Opposing rockets/orbs/saws collide for hype explosions!
+  for (let i = room.projectiles.length - 1; i >= 0; i--) {
+    const p1 = room.projectiles[i];
+    if (!p1) continue;
+    const clashable1 =
+      p1.behavior === 'rocket' ||
+      p1.behavior === 'homing_missile' ||
+      p1.behavior === 'toxic_bubble' ||
+      p1.behavior === 'frost_orb' ||
+      p1.behavior === 'shock_orb' ||
+      p1.behavior === 'boomerang_hammer' ||
+      p1.behavior === 'ricochet_shield' ||
+      p1.behavior === 'melee_wave';
+    if (!clashable1) continue;
+    for (let j = i - 1; j >= 0; j--) {
+      const p2 = room.projectiles[j];
+      if (!p2 || p1.ownerUid === p2.ownerUid) continue;
+      const d = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+      if (d < Math.max(24, p1.radius + p2.radius + 6)) {
+        const cx = (p1.x + p2.x) * 0.5;
+        const cy = (p1.y + p2.y) * 0.5;
+        emitEvent(room, {
+          kind: 'clash',
+          x: cx,
+          y: cy,
+          radius: 66,
+          color: '#fef08a',
+          text: 'CLASH!',
+        });
+        emitEvent(room, {
+          kind: 'explosion',
+          x: cx,
+          y: cy,
+          radius: 72,
+          color: '#facc15',
+        });
+        const keep1 = p1.behavior === 'boomerang_hammer' || p1.behavior === 'ricochet_shield';
+        const keep2 = p2.behavior === 'boomerang_hammer' || p2.behavior === 'ricochet_shield';
+        if (!keep1) room.projectiles.splice(i, 1);
+        if (!keep2) room.projectiles.splice(j, 1);
+        break;
+      }
+    }
+  }
 }
 
 export function resetSimFightersForRound(room: SimRoom): void {
@@ -1338,6 +1642,9 @@ export function resetSimFightersForRound(room: SimRoom): void {
   room.barrels = createRoundBarrels();
   room.events = [];
   room.pickupSpawnTimer = 8.5;
+  room.barrelSpawnTimer = 16;
+  room.suddenDeathActive = false;
+  room.lastCountdownBeep = 3;
   room.roundWinnerUid = null;
 }
 
@@ -1352,27 +1659,90 @@ export function stepSimRoom(room: SimRoom, dt: number): { matchEnded: boolean } 
       finalizeFighterLoadout(a, room.tier);
       finalizeFighterLoadout(b, room.tier);
       room.phase = 'COUNTDOWN';
-      room.phaseTimer = 1.8;
+      room.phaseTimer = 2.2;
+      room.lastCountdownBeep = 3;
     }
     return { matchEnded: false };
   }
 
   if (room.phase === 'COUNTDOWN') {
     room.phaseTimer -= dt;
+    const sec = Math.ceil(room.phaseTimer);
+    if (sec < (room.lastCountdownBeep ?? 3) && sec >= 1) {
+      room.lastCountdownBeep = sec;
+      emitEvent(room, { kind: 'countdown_tick', x: 800, y: 360, radius: 0, color: '#facc15', amount: sec });
+    }
     if (room.phaseTimer <= 0) {
       room.phase = 'ROUND_ACTIVE';
       room.phaseTimer = PVP_ROUND_DURATION_SEC;
+      emitEvent(room, { kind: 'countdown_tick', x: 800, y: 360, radius: 0, color: '#4ade80', amount: 0, text: 'FIGHT!' });
     }
     return { matchEnded: false };
   }
 
   if (room.phase === 'ROUND_ACTIVE') {
     room.phaseTimer -= dt;
+
+    // SUDDEN DEATH frenzy in final 25 seconds!
+    if (!room.suddenDeathActive && room.phaseTimer <= 25) {
+      room.suddenDeathActive = true;
+      emitEvent(room, {
+        kind: 'sudden_death',
+        x: 800,
+        y: 340,
+        radius: 160,
+        color: '#ef4444',
+        text: 'SUDDEN DEATH!',
+      });
+    }
+
+    // Rotating contestable power-up spawns (Medkit, 2X Overdrive, Shield Orb, Ult Orb!)
     room.pickupSpawnTimer -= dt;
     if (room.pickupSpawnTimer <= 0 && room.pickups.length < 2) {
       room.pickupSpawnTimer = 9.5;
-      const spot = Math.random() < 0.5 ? { x: 800, y: 472 } : { x: 800, y: 212 };
-      room.pickups.push({ id: room.nextEntityId++, x: spot.x, y: spot.y, kind: 'arc_core' });
+      const roll = Math.random();
+      const spot =
+        roll < 0.28
+          ? { x: 800, y: 416 }
+          : roll < 0.56
+            ? { x: 270, y: 520 }
+            : roll < 0.84
+              ? { x: 1330, y: 520 }
+              : { x: 800, y: 208 };
+      const kinds: PvpPickupNet['kind'][] = ['overdrive', 'shield', 'super_charge', 'arc_core'];
+      const idx = (room.pickupCycleIndex ?? 0) % kinds.length;
+      room.pickupCycleIndex = idx + 1;
+      const kind = (a.hp < a.maxHp * 0.45 || b.hp < b.maxHp * 0.45) && Math.random() < 0.45
+        ? 'arc_core'
+        : kinds[idx];
+      room.pickups.push({ id: room.nextEntityId++, x: spot.x, y: spot.y, kind });
+      emitEvent(room, {
+        kind: 'callout',
+        x: spot.x,
+        y: spot.y - 44,
+        radius: 0,
+        color: kind === 'overdrive' ? '#facc15' : kind === 'shield' ? '#38bdf8' : kind === 'super_charge' ? '#c084fc' : '#4ade80',
+        text: kind === 'overdrive' ? '2X DROP!' : kind === 'shield' ? 'SHIELD!' : kind === 'super_charge' ? 'ULT ORB!' : 'MEDKIT!',
+      });
+    }
+
+    // Respawning explosive barrels keep the arena chaotic all match!
+    room.barrelSpawnTimer = (room.barrelSpawnTimer ?? 16) - dt;
+    if (room.barrelSpawnTimer <= 0) {
+      room.barrelSpawnTimer = 15;
+      const aliveBarrels = room.barrels.filter((bl) => !bl.exploded);
+      if (aliveBarrels.length < 2) {
+        const bx = aliveBarrels.some((bl) => bl.x < 800) ? 1040 : 540;
+        const fresh: PvpBarrelNet = { id: room.nextEntityId++, x: bx, y: FLOOR_Y - 34, hp: 28, exploded: false };
+        room.barrels = [...aliveBarrels, fresh];
+        emitEvent(room, {
+          kind: 'barrel_spawn',
+          x: bx,
+          y: FLOOR_Y - 34,
+          radius: 48,
+          color: '#facc15',
+        });
+      }
     }
 
     stepFighter(room, a, b, dt);
@@ -1408,7 +1778,8 @@ export function stepSimRoom(room: SimRoom, dt: number): { matchEnded: boolean } 
     }
 
     if (ended) {
-      if (room.round >= PVP_TOTAL_ROUNDS) {
+      const reachedGoal = a.roundWins >= PVP_ROUNDS_TO_WIN || b.roundWins >= PVP_ROUNDS_TO_WIN;
+      if (reachedGoal || room.round >= PVP_TOTAL_ROUNDS) {
         room.phase = 'MATCH_OVER';
         room.phaseTimer = 0;
         if (a.roundWins > b.roundWins) {
@@ -1491,6 +1862,13 @@ export function buildSimSnapshot(room: SimRoom): PvpSnapshot {
       selectedWeaponIds: [...f.selectedWeaponIds],
       weaponsConfirmed: f.weaponsConfirmed,
       activeSlot: f.activeSlot,
+      comboCount: f.comboCount ?? 0,
+      comboTimer: Number((f.comboTimer ?? 0).toFixed(2)),
+      overdriveTimer: Number((f.overdriveTimer ?? 0).toFixed(2)),
+      shieldHp: Math.round(f.shieldHp ?? 0),
+      dashCd: Number((f.dashCd ?? 0).toFixed(2)),
+      dashTimer: Number((f.dashTimer ?? 0).toFixed(2)),
+      lastStandActive: Boolean(f.lastStandActive),
     })) as [PvpFighterNet, PvpFighterNet],
     projectiles: room.projectiles.map((p) => ({
       id: p.id,
@@ -1509,6 +1887,7 @@ export function buildSimSnapshot(room: SimRoom): PvpSnapshot {
     })),
     pickups: room.pickups,
     barrels: room.barrels,
+    suddenDeath: Boolean(room.suddenDeathActive),
     events: room.events.splice(0, room.events.length),
   };
 }

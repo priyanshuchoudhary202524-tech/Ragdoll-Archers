@@ -322,7 +322,7 @@ async function authenticateSession(
     }
     session.uid = decoded.uid;
     session.username = uname;
-    session.heroId = isAvengerHeroId(heroId) ? heroId : 'ironman';
+    session.heroId = isAvengerHeroId(heroId) ? heroId : 'crimson';
     session.authenticated = true;
     session.lastSeenAt = Date.now();
     onlineByUid.set(session.uid, session);
@@ -558,7 +558,7 @@ async function startServer(): Promise<void> {
       lastSeenAt: Date.now(),
       uid: '',
       username: '',
-      heroId: 'ironman',
+      heroId: 'crimson',
       roomId: null,
       authenticated: false,
     };
@@ -740,7 +740,7 @@ export class ErrorOverlay extends HTMLElement {}
       lastSeenAt: Date.now(),
       uid: '',
       username: '',
-      heroId: 'ironman',
+      heroId: 'crimson',
       roomId: null,
       authenticated: false,
     };
