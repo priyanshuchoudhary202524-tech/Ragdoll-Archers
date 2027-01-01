@@ -30,6 +30,20 @@ export default defineConfig(() => {
     ],
     build: {
       chunkSizeWarningLimit: 1200,
+      rollupOptions: {
+        output: {
+          manualChunks(id: string) {
+            if (id.includes('node_modules')) {
+              if (id.includes('firebase')) return 'vendor-firebase';
+              if (id.includes('lucide-react')) return 'vendor-icons';
+              if (id.includes('react-dom') || id.includes('/react/')) return 'vendor-react';
+              return 'vendor';
+            }
+            if (id.includes('/src/pvp/engine/')) return 'pvp-engine';
+            if (id.includes('/src/pvp/components/CustomCharacterPreview')) return 'pvp-avatars';
+          },
+        },
+      },
     },
     resolve: {
       alias: {

@@ -13,13 +13,13 @@ import {
   PVP_WEAPON_SELECT_SEC,
   tierForRound,
   type AvengerHeroId,
-} from './src/pvp/avengersConfig';
+} from './src/pvp/config/avengersConfig';
 import {
   sanitizeCustomLook,
   sanitizeStatLevels,
   type CustomCharacterConfig,
   type FighterStatLevels,
-} from './src/pvp/customCharacter';
+} from './src/pvp/config/customCharacter';
 import {
   applyWeaponSelection,
   buildSimSnapshot,
@@ -28,11 +28,11 @@ import {
   sanitizeInput,
   stepSimRoom,
   type SimRoom,
-} from './src/pvp/pvpSimulation';
+} from './src/pvp/engine/pvpSimulation';
 import type {
   ClientToServerMsg,
   ServerToClientMsg,
-} from './src/pvp/pvpTypes';
+} from './src/pvp/types/pvpTypes';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -695,7 +695,7 @@ async function startServer(): Promise<void> {
     res.json({ ok: true });
   });
 
-  setInterval(() => {
+  const sessionSweepTimer = setInterval(() => {
     const now = Date.now();
     for (const session of Array.from(httpSessions.values())) {
       if (now - session.lastSeenAt > 30000) {
@@ -703,11 +703,26 @@ async function startServer(): Promise<void> {
       }
     }
   }, 10000);
+  sessionSweepTimer.unref();
 
   if (process.env.NODE_ENV === 'production') {
     const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
+    app.use(
+      express.static(distDir, {
+        etag: true,
+        setHeaders: (res, filePath) => {
+          if (filePath.endsWith('.html')) {
+            res.setHeader('Cache-Control', 'no-cache');
+          } else if (/\.(js|css|woff2?)$/i.test(filePath)) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          } else if (/\.(jpg|jpeg|png|webp|svg|wav|mp3|ogg)$/i.test(filePath)) {
+            res.setHeader('Cache-Control', 'public, max-age=604800');
+          }
+        },
+      })
+    );
     app.get('*', (_req, res) => {
+      res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(path.join(distDir, 'index.html'));
     });
   } else {

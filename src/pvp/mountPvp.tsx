@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import type { AuthUserSummary, PlayerProgress } from '../firebaseBridge';
-import { PvpOverlay, type PvpBridgeState } from './PvpOverlay';
+import type { AuthUserSummary, PlayerProgress } from '../services/firebaseBridge';
+import { PvpOverlay, type PvpBridgeState } from './components/PvpOverlay';
 
 const PvpMountApp: React.FC = () => {
   const [bridgeState, setBridgeState] = useState<PvpBridgeState>(() => ({
