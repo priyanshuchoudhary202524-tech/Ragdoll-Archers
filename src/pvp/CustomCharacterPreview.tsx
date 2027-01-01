@@ -3,7 +3,7 @@ import type { AvengerHeroId } from './avengersConfig';
 import {
   DEFAULT_CUSTOM_LOOK_BOY,
   darkenHex,
-  isFullDressStyle,
+  isBareLegPantStyle,
   lightenHex,
   type CustomCharacterConfig,
   type CustomGender,
@@ -14,6 +14,8 @@ import {
   type SignatureOutfitDef,
 } from './customCharacter';
 
+const INK = '#0a0f1c';
+
 interface CustomCharacterSvgProps {
   look?: CustomCharacterConfig;
   className?: string;
@@ -21,10 +23,11 @@ interface CustomCharacterSvgProps {
   size?: number;
 }
 
-/**
- * Reusable flat-vector hairstyle + facial hair renderer matching the 4 user reference sheets.
- * Centered at head origin (cx=60, cy=38).
- */
+/* -------------------------------------------------------------------------- */
+/* HAIR BACK / FRONT / BEARD — Ink-Outlined Layered Comic Cel Style (40 cuts) */
+/* Head origin: center (60, 38), box roughly x:[38..82], y:[18..58]           */
+/* -------------------------------------------------------------------------- */
+
 const RagdollHairBack: React.FC<{
   style: CustomHairStyle;
   hair: string;
@@ -33,164 +36,199 @@ const RagdollHairBack: React.FC<{
   accent: string;
 }> = ({ style, hair, hairDark, hairHi, accent }) => {
   switch (style) {
+    case 'samurai_topknot':
+    case 'manbun_beard':
+      return (
+        <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round">
+          <ellipse cx="60" cy="9.5" rx="9.5" ry="7.8" fill={hairDark} />
+          <path d="M55 6 Q60 3 65 7" fill="none" stroke={hairHi} strokeWidth="2" strokeLinecap="round" opacity="0.65" />
+          <rect x="51.5" y="14" width="17" height="4.8" rx="2.2" fill={accent} />
+        </g>
+      );
+    case 'dreadlocks':
+    case 'blue_dreads': {
+      const long = style === 'blue_dreads';
+      return (
+        <g stroke={INK} strokeWidth="1.9" strokeLinecap="round">
+          {[
+            [38, 28, 26, long ? 64 : 56],
+            [43, 27, 34, long ? 70 : 61],
+            [77, 27, 86, long ? 70 : 61],
+            [82, 28, 94, long ? 64 : 56],
+          ].map(([x1, y1, x2, y2], idx) => (
+            <g key={idx}>
+              <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={INK} strokeWidth="8.2" />
+              <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={idx % 2 === 0 ? hairDark : hair} strokeWidth="4.8" />
+            </g>
+          ))}
+        </g>
+      );
+    }
+    case 'mullet':
+    case 'wolf_fade':
+      return (
+        <g stroke={INK} strokeWidth="2" strokeLinejoin="round">
+          <path
+            d="M35 34 L25 56 L36 53 L34 65 L48 56 L72 56 L86 65 L84 53 L95 56 L85 34 Z"
+            fill={hairDark}
+          />
+          <path d="M31 53 L36 44 M89 53 L84 44" stroke={hairHi} strokeWidth="1.8" opacity="0.45" />
+        </g>
+      );
+    case 'bandana_wrap':
+      return (
+        <g stroke={INK} strokeWidth="2" strokeLinejoin="round">
+          <path d="M38 33 L21 43 L28 49 L40 39 Z" fill="#1d4ed8" />
+          <path d="M38 36 L23 52 L31 56 L42 42 Z" fill="#2563eb" />
+        </g>
+      );
     case 'high_pony':
       return (
-        <g>
-          <path d="M44 26 C22 20 13 42 20 72 C27 59 33 44 43 36 Z" fill={hairDark} />
-          <path d="M42 28 C26 28 20 45 23 64 C29 52 35 40 43 33 Z" fill={hair} />
-          <ellipse cx="42" cy="27" rx="4.5" ry="3.8" fill={accent} />
+        <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round">
+          <path d="M44 26 C20 16 10 42 20 74 C29 60 35 45 43 35 Z" fill={hairDark} />
+          <path d="M42 28 C25 27 19 45 23 64 C30 52 36 40 43 33 Z" fill={hair} stroke="none" />
+          <path d="M31 32 Q24 44 25 55" stroke={hairHi} strokeWidth="2.4" fill="none" strokeLinecap="round" opacity="0.65" />
+          <ellipse cx="42.5" cy="27" rx="5.2" ry="4.2" fill={accent} />
         </g>
       );
     case 'side_pony':
       return (
-        <g>
-          <path d="M42 24 C24 30 18 52 24 80 C31 74 37 64 42 48 Z" fill={hairDark} />
-          <path d="M41 28 C28 36 25 56 29 73 C34 64 38 52 42 40 Z" fill={hair} />
-          <ellipse cx="43" cy="28" rx="4" ry="3.2" fill={accent} />
+        <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round">
+          <path d="M77 25 C98 26 106 49 95 81 C88 73 83 61 79 44 Z" fill={hairDark} />
+          <path d="M78 28 C91 33 95 52 91 71 C86 63 82 51 78 39 Z" fill={hair} stroke="none" />
+          <path d="M88 36 Q93 48 91 60" stroke={hairHi} strokeWidth="2.2" fill="none" strokeLinecap="round" opacity="0.6" />
+          <ellipse cx="77" cy="27" rx="4.6" ry="3.8" fill={accent} />
         </g>
       );
-    case 'twin_tails':
+    case 'twin_pigtails':
       return (
-        <g>
-          <path d="M39 28 C20 24 12 46 18 78 C26 67 31 48 39 38 Z" fill={hairDark} />
-          <path d="M81 28 C100 24 108 46 102 78 C94 67 89 48 81 38 Z" fill={hairDark} />
-          <path d="M38 30 C24 31 19 48 22 68 C28 57 32 43 39 36 Z" fill={hair} />
-          <path d="M82 30 C96 31 101 48 98 68 C92 57 88 43 81 36 Z" fill={hair} />
-          <circle cx="39" cy="29" r="4" fill={accent} />
-          <circle cx="81" cy="29" r="4" fill={accent} />
+        <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round">
+          <path d="M39 27 C19 20 12 42 20 69 C28 58 33 43 39 36 Z" fill={hairDark} />
+          <path d="M81 27 C101 20 108 42 100 69 C92 58 87 43 81 36 Z" fill={hairDark} />
+          <path d="M38 29 C25 28 20 44 24 60 C29 51 33 41 39 35 Z" fill={hair} stroke="none" />
+          <path d="M82 29 C95 28 100 44 96 60 C91 51 87 41 81 35 Z" fill={hair} stroke="none" />
+          <circle cx="39" cy="28" r="4.4" fill={accent} />
+          <circle cx="81" cy="28" r="4.4" fill={accent} />
         </g>
       );
-    case 'twin_braids':
+    case 'twin_tails_low':
       return (
-        <g>
-          <path d="M42 36 C32 46 28 62 31 82 L39 80 C38 64 40 50 45 40 Z" fill={hairDark} />
-          <path d="M78 36 C88 46 92 62 89 82 L81 80 C82 64 80 50 75 40 Z" fill={hairDark} />
-          {[46, 56, 66].map((by) => (
+        <g stroke={INK} strokeWidth="2" strokeLinejoin="round">
+          <path d="M40 36 C23 40 17 59 24 79 C31 70 36 55 41 44 Z" fill={hairDark} />
+          <path d="M80 36 C97 40 103 59 96 79 C89 70 84 55 79 44 Z" fill={hairDark} />
+          <circle cx="40" cy="39" r="4" fill={accent} />
+          <circle cx="80" cy="39" r="4" fill={accent} />
+        </g>
+      );
+    case 'long_braids':
+      return (
+        <g stroke={INK} strokeWidth="2" strokeLinejoin="round">
+          <path d="M42 36 C31 46 27 64 31 85 L40 82 C38 64 41 50 46 40 Z" fill={hairDark} />
+          <path d="M78 36 C89 46 93 64 89 85 L80 82 C82 64 79 50 74 40 Z" fill={hairDark} />
+          {[47, 56, 65].map((by) => (
             <g key={by} stroke={hairHi} strokeWidth="2.2" strokeLinecap="round">
               <line x1="30" y1={by} x2="39" y2={by + 3} />
               <line x1="90" y1={by} x2="81" y2={by + 3} />
             </g>
           ))}
-          <rect x="29" y="71" width="11" height="4" rx="2" fill={accent} />
-          <rect x="80" y="71" width="11" height="4" rx="2" fill={accent} />
+          <rect x="29" y="72" width="11.5" height="4.8" rx="2" fill={accent} />
+          <rect x="79.5" y="72" width="11.5" height="4.8" rx="2" fill={accent} />
         </g>
       );
-    case 'side_braid':
+    case 'space_braids':
       return (
-        <g>
-          <path d="M42 29 C30 40 27 64 31 92 L41 88 C38 66 41 46 47 36 Z" fill={hairDark} />
-          <path d="M35 42 C32 58 34 74 37 87" stroke={hair} strokeWidth="7" strokeLinecap="round" fill="none" />
-          {[46, 56, 66, 76].map((by) => (
-            <line key={by} x1="30" y1={by} x2="41" y2={by + 4} stroke={hairHi} strokeWidth="2.1" strokeLinecap="round" />
-          ))}
-          <rect x="29" y="83" width="13" height="4.5" rx="2" fill="#ef4444" />
-        </g>
-      );
-    case 'long_wavy':
-      return (
-        <g>
-          <path d="M35 28 C23 42 21 68 27 89 C32 82 36 86 42 90 L78 90 C84 86 88 82 93 89 C99 68 97 42 85 28 Z" fill={hairDark} />
-          <path d="M33 42 C28 56 30 70 33 83" stroke={hairHi} strokeWidth="3" strokeLinecap="round" fill="none" opacity="0.45" />
-          <path d="M87 42 C92 56 90 70 87 83" stroke={hairHi} strokeWidth="3" strokeLinecap="round" fill="none" opacity="0.45" />
-        </g>
-      );
-    case 'side_locks':
-      return (
-        <g>
-          <path d="M34 30 C25 46 25 70 31 92 L43 88 L43 32 Z" fill={hairDark} />
-          <path d="M86 30 C95 46 95 70 89 92 L77 88 L77 32 Z" fill={hairDark} />
-        </g>
-      );
-    case 'twin_buns':
-      return (
-        <g>
-          <circle cx="34" cy="21" r="10.5" fill={hairDark} />
-          <circle cx="86" cy="21" r="10.5" fill={hairDark} />
-          <circle cx="32" cy="18" r="4.2" fill={hairHi} opacity="0.5" />
-          <circle cx="84" cy="18" r="4.2" fill={hairHi} opacity="0.5" />
-          <rect x="35" y="25" width="9" height="3.5" rx="1.8" fill={accent} />
-          <rect x="76" y="25" width="9" height="3.5" rx="1.8" fill={accent} />
-        </g>
-      );
-    case 'curly_updo':
-      return (
-        <g>
-          <circle cx="60" cy="10" r="11" fill={hairDark} />
-          <circle cx="51" cy="15" r="7" fill={hair} />
-          <circle cx="69" cy="15" r="7" fill={hair} />
-          <circle cx="59" cy="7" r="5" fill={hairHi} opacity="0.5" />
-        </g>
-      );
-    case 'pinned_bun':
-      return (
-        <g>
-          <circle cx="83" cy="28" r="9.5" fill={hairDark} />
-          <circle cx="84" cy="26" r="4" fill={hairHi} opacity="0.45" />
-          <rect x="74" y="23" width="12" height="3" rx="1.5" fill="#facc15" transform="rotate(-24 80 24)" />
-        </g>
-      );
-    case 'bun_ponytail':
-      return (
-        <g>
-          <circle cx="60" cy="12" r="9.5" fill={hairDark} />
-          <circle cx="58" cy="10" r="4" fill={hairHi} opacity="0.5" />
-          <path d="M41 44 C26 48 22 66 28 83 C35 76 38 64 43 52 Z" fill={hairDark} />
-          <ellipse cx="42" cy="46" rx="4" ry="3.2" fill={accent} />
-        </g>
-      );
-    case 'royal_crown':
-      return (
-        <g>
-          <path d="M36 30 C28 48 28 70 34 86 L86 86 C92 70 92 48 84 30 Z" fill={hairDark} />
-          <polygon points="44,21 48,8 55,17 60,4 65,17 72,8 76,21" fill="#facc15" />
-          <circle cx="60" cy="15" r="2.6" fill="#ec4899" />
-        </g>
-      );
-    case 'star_drills':
-      return (
-        <g>
-          {[0, 1, 2].map((i) => (
-            <g key={i}>
-              <ellipse cx={30 - i * 2} cy={38 + i * 16} rx={8 - i * 1.2} ry={9} fill={i % 2 === 0 ? hairDark : hair} />
-              <ellipse cx={90 + i * 2} cy={38 + i * 16} rx={8 - i * 1.2} ry={9} fill={i % 2 === 0 ? hairDark : hair} />
+        <g stroke={INK} strokeWidth="1.9">
+          {[32, 46, 60].map((cy, i) => (
+            <g key={cy}>
+              <circle cx={34 - i * 2} cy={cy} r={8.2 - i * 0.8} fill={hair} />
+              <circle cx={86 + i * 2} cy={cy} r={8.2 - i * 0.8} fill={hair} />
+              <rect x={28 - i * 2} y={cy + 5.5} width="12" height="3.2" rx="1.5" fill={accent} />
+              <rect x={80 + i * 2} y={cy + 5.5} width="12" height="3.2" rx="1.5" fill={accent} />
             </g>
           ))}
-          <polygon points="36,18 39,24 45,25 40,29 41,35 36,31 31,35 32,29 27,25 33,24" fill="#facc15" />
-          <polygon points="84,18 87,24 93,25 88,29 89,35 84,31 79,35 80,29 75,25 81,24" fill="#facc15" />
         </g>
       );
-    case 'curly_bob':
+    case 'messy_bun':
       return (
-        <g fill={hairDark}>
-          <circle cx="34" cy="36" r="11" />
-          <circle cx="86" cy="36" r="11" />
-          <circle cx="32" cy="49" r="10" />
-          <circle cx="88" cy="49" r="10" />
-          <circle cx="38" cy="58" r="8" />
-          <circle cx="82" cy="58" r="8" />
+        <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round">
+          <circle cx="60" cy="11" r="11" fill={hairDark} />
+          <circle cx="54" cy="14" r="5.5" fill={hair} stroke="none" />
+          <circle cx="66" cy="13" r="5" fill={hair} stroke="none" />
+          <path d="M49 15 L42 9" stroke={INK} strokeWidth="2.2" strokeLinecap="round" />
+          <path d="M55 6 Q60 3 66 7" fill="none" stroke={hairHi} strokeWidth="2" strokeLinecap="round" opacity="0.65" />
+          <rect x="51" y="16" width="18" height="4.2" rx="2" fill={accent} />
         </g>
       );
-    case 'wolf_cut':
-      return <path d="M35 32 L29 55 L38 50 L36 63 L46 53 L74 53 L84 63 L82 50 L91 55 L85 32 Z" fill={hairDark} />;
-    case 'top_knot':
-    case 'manbun_beard':
+    case 'half_up_bun':
       return (
-        <g>
-          <ellipse cx="60" cy="10" rx="9" ry="7.5" fill={hairDark} />
-          <rect x="52" y="15" width="16" height="4" rx="2" fill={accent} />
+        <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round">
+          <path d="M35 30 C27 49 26 70 33 85 L87 85 C94 70 93 49 85 30 Z" fill={hairDark} />
+          <circle cx="60" cy="11" r="9.5" fill={hair} />
+          <rect x="52" y="15.5" width="16" height="4" rx="2" fill={accent} />
         </g>
       );
-    case 'dreads':
+    case 'curly_afro':
       return (
-        <g stroke={hairDark} strokeWidth="5.4" strokeLinecap="round">
-          <line x1="39" y1="30" x2="31" y2="64" />
-          <line x1="44" y1="28" x2="39" y2="66" />
-          <line x1="76" y1="28" x2="81" y2="66" />
-          <line x1="81" y1="30" x2="89" y2="64" />
+        <g stroke={INK} strokeWidth="2">
+          <circle cx="37" cy="28" r="13" fill={hairDark} />
+          <circle cx="83" cy="28" r="13" fill={hairDark} />
+          <circle cx="32" cy="43" r="12" fill={hairDark} />
+          <circle cx="88" cy="43" r="12" fill={hairDark} />
+          <circle cx="60" cy="17" r="15" fill={hairDark} />
+          <circle cx="46" cy="20" r="13" fill={hair} stroke="none" />
+          <circle cx="74" cy="20" r="13" fill={hair} stroke="none" />
         </g>
       );
-    case 'wavy_beard':
-      return <path d="M34 30 C28 40 30 56 38 58 L82 58 C90 56 92 40 86 30 Z" fill={hairDark} />;
+    case 'double_buns':
+      return (
+        <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round">
+          <circle cx="34" cy="20" r="11" fill={hairDark} />
+          <circle cx="86" cy="20" r="11" fill={hairDark} />
+          <circle cx="32" cy="17" r="4.2" fill={hairHi} stroke="none" opacity="0.55" />
+          <circle cx="84" cy="17" r="4.2" fill={hairHi} stroke="none" opacity="0.55" />
+          <rect x="34" y="25" width="10" height="4.2" rx="1.8" fill={accent} />
+          <rect x="76" y="25" width="10" height="4.2" rx="1.8" fill={accent} />
+        </g>
+      );
+    case 'braided_crown':
+    case 'long_straight':
+    case 'side_swept':
+      return (
+        <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round">
+          <path d="M35 28 C26 48 26 72 32 88 L88 88 C94 72 94 48 85 28 Z" fill={hairDark} />
+          <line x1="34" y1="42" x2="34" y2="82" stroke={hairHi} strokeWidth="2.6" opacity="0.4" />
+          <line x1="86" y1="42" x2="86" y2="82" stroke={hairHi} strokeWidth="2.6" opacity="0.4" />
+        </g>
+      );
+    case 'wolf_shag':
+      return (
+        <g stroke={INK} strokeWidth="2" strokeLinejoin="round">
+          <path d="M34 30 L24 58 L35 55 L31 74 L48 64 L72 64 L89 74 L85 55 L96 58 L86 30 Z" fill={hairDark} />
+        </g>
+      );
+    case 'wavy_bob':
+      return (
+        <g stroke={INK} strokeWidth="2">
+          <circle cx="34" cy="40" r="10.5" fill={hairDark} />
+          <circle cx="86" cy="40" r="10.5" fill={hairDark} />
+          <circle cx="35" cy="52" r="9.5" fill={hairDark} />
+          <circle cx="85" cy="52" r="9.5" fill={hairDark} />
+        </g>
+      );
+    case 'gothic_bangs':
+    case 'neon_highlights':
+      return (
+        <g stroke={INK} strokeWidth="2" strokeLinejoin="round">
+          <path d="M33 34 L30 74 L43 72 L44 34 Z" fill={hairDark} />
+          <path d="M87 34 L90 74 L77 72 L76 34 Z" fill={hairDark} />
+          {style === 'neon_highlights' && (
+            <>
+              <path d="M35 38 L33 70" stroke="#ec4899" strokeWidth="3.8" strokeLinecap="round" />
+              <path d="M85 38 L87 70" stroke="#22d3ee" strokeWidth="3.8" strokeLinecap="round" />
+            </>
+          )}
+        </g>
+      );
     default:
       return null;
   }
@@ -204,190 +242,242 @@ const RagdollHairFront: React.FC<{
   accent: string;
 }> = ({ style, hair, hairDark, hairHi, accent }) => {
   switch (style) {
-    case 'spiky':
+    case 'cyber_spiky':
       return (
-        <g>
-          <path d="M38 35 L31 21 L43 24 L46 8 L56 20 L63 5 L71 20 L83 10 L79 25 L90 21 L82 35 C73 26 47 26 38 35 Z" fill={hair} />
-          <path d="M51 20 L62 11 L65 20" fill={hairHi} opacity="0.55" />
+        <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round">
+          <path d="M36 35 L27 19 L41 22 L45 5 L56 18 L63 3 L71 19 L84 7 L80 24 L93 18 L83 35 C74 26 46 26 36 35 Z" fill={hair} />
+          <path d="M48 21 L62 8 L66 20" fill={hairHi} stroke="none" opacity="0.7" />
+          {/* Sculpted Cyber Goggles with bright reflective glass! */}
+          <rect x="38.5" y="25.5" width="43" height="9" rx="4" fill="#0f172a" />
+          <rect x="41.5" y="27.2" width="16" height="5.6" rx="2.2" fill="#38bdf8" stroke="none" />
+          <rect x="62.5" y="27.2" width="16" height="5.6" rx="2.2" fill="#38bdf8" stroke="none" />
+          <path d="M43 28.5 L49 28.5 M64 28.5 L70 28.5" stroke="#e0f2fe" strokeWidth="1.6" strokeLinecap="round" />
         </g>
       );
-    case 'flame_spikes':
+    case 'curtain_fade':
       return (
-        <g>
-          <path d="M37 36 L29 19 L40 22 L43 4 L55 18 L61 2 L69 17 L79 4 L80 22 L92 16 L83 36 C74 26 46 26 37 36 Z" fill={hair} />
-          <path d="M44 10 L51 18 L61 7 L68 18 L77 10" stroke="#facc15" strokeWidth="2.5" fill="none" strokeLinecap="round" opacity="0.85" />
+        <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round">
+          <rect x="39" y="27" width="42" height="7" rx="2" fill={hairDark} stroke="none" opacity="0.55" />
+          <path d="M36 39 C34 14 57 11 60 24 C63 11 86 14 84 39 C78 29 66 27 60 35 C54 27 42 29 36 39 Z" fill={hair} />
+          <path d="M44 21 Q53 16 58 24 M76 21 Q67 16 62 24" stroke={hairHi} strokeWidth="2.4" fill="none" strokeLinecap="round" opacity="0.65" />
         </g>
       );
-    case 'cyber_mohawk':
+    case 'wolf_fade':
       return (
-        <g>
-          <rect x="39" y="27" width="42" height="7" rx="3" fill={hairDark} opacity="0.55" />
-          <path d="M49 27 L48 12 L58 6 L68 3 L74 17 L72 28 Z" fill={hair} />
-          <path d="M55 24 L66 9 L69 24" fill={accent} opacity="0.85" />
+        <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round">
+          <path d="M35 40 L28 24 L40 23 L45 10 L56 18 L63 9 L72 17 L82 11 L82 24 L92 27 L85 41 L78 33 L72 42 L65 31 L60 40 L54 30 L46 41 L41 33 Z" fill={hair} />
+          <path d="M45 20 Q60 14 75 20" stroke={hairHi} strokeWidth="2.6" fill="none" strokeLinecap="round" opacity="0.6" />
         </g>
       );
-    case 'quiff_fade':
+    case 'slick_back':
+      return (
+        <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round">
+          <rect x="39" y="27" width="42" height="7" rx="2" fill={hairDark} stroke="none" opacity="0.55" />
+          <path d="M38 30 C35 12 85 12 82 30 C74 22 46 22 38 30 Z" fill={hair} />
+          <path d="M47 20 Q60 14 73 20" stroke={hairHi} strokeWidth="2.4" fill="none" strokeLinecap="round" opacity="0.6" />
+          <path d="M52 24 L52 17 M60 23 L60 15 M68 24 L68 17" stroke={hairDark} strokeWidth="1.5" opacity="0.5" />
+        </g>
+      );
+    case 'cornrows':
+      return (
+        <g stroke={INK} strokeWidth="1.9" strokeLinecap="round">
+          <path d="M38 31 C39 14 81 14 82 31 Z" fill={hairDark} />
+          {[46, 53, 60, 67, 74].map((x) => (
+            <line key={x} x1={x} y1={17 + Math.abs(x - 60) * 0.25} x2={x} y2={30} stroke={hair} strokeWidth="3.6" />
+          ))}
+        </g>
+      );
+    case 'messy_shaggy':
+      return (
+        <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round">
+          <path d="M34 40 L28 26 L39 24 L43 12 L53 19 L60 10 L68 18 L77 12 L81 24 L92 26 L86 40 L79 34 L73 41 L66 32 L60 39 L53 31 L46 41 L41 34 Z" fill={hair} />
+          <path d="M45 21 Q60 15 75 21" stroke={hairHi} strokeWidth="2.6" fill="none" strokeLinecap="round" opacity="0.58" />
+        </g>
+      );
+    case 'mohawk_punk':
+      return (
+        <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round">
+          <rect x="39" y="26" width="42" height="8" rx="3" fill={hairDark} stroke="none" opacity="0.4" />
+          <path d="M51 28 L48 10 L56 16 L60 1 L66 15 L73 8 L70 28 Z" fill={hair} />
+          <path d="M55 24 L60 8 L66 24" fill={hairHi} stroke="none" opacity="0.6" />
+        </g>
+      );
+    case 'undercut':
     case 'quiff_beard':
       return (
-        <g>
-          <rect x="39" y="28" width="42" height="7" rx="2" fill={hairDark} opacity="0.5" />
-          <path d="M38 31 C36 12 67 6 87 18 C90 22 86 30 82 32 C74 23 48 22 38 31 Z" fill={hair} />
-          <path d="M47 16 Q66 11 79 20" stroke={hairHi} strokeWidth="2.8" fill="none" strokeLinecap="round" opacity="0.6" />
+        <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round">
+          <rect x="39" y="27" width="42" height="8" rx="2" fill={hairDark} stroke="none" opacity="0.5" />
+          <path d="M38 30 C36 11 69 6 86 19 C88 23 84 30 80 31 C71 22 48 22 38 30 Z" fill={hair} />
+          <path d="M47 16 Q65 11 78 20" stroke={hairHi} strokeWidth="2.8" fill="none" strokeLinecap="round" opacity="0.65" />
         </g>
       );
-    case 'faux_hawk':
+    case 'afro_fade':
       return (
-        <g>
-          <rect x="39" y="27" width="42" height="8" rx="3" fill={hairDark} opacity="0.45" />
-          <path d="M40 31 C40 16 54 14 60 3 C66 14 80 16 80 31 C71 23 49 23 40 31 Z" fill={hair} />
-          <path d="M55 18 L60 9 L65 18" fill={hairHi} opacity="0.55" />
+        <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round">
+          <rect x="39" y="27" width="42" height="7" rx="2" fill={hairDark} stroke="none" opacity="0.45" />
+          <path d="M36 29 C35 8 85 8 84 29 Z" fill={hair} />
+          <path d="M44 14 Q60 10 76 14" stroke={hairHi} strokeWidth="3" fill="none" strokeLinecap="round" opacity="0.45" />
         </g>
       );
-    case 'curtain_flow':
+    case 'beanie':
       return (
-        <g>
-          <path d="M36 37 C34 15 58 12 60 22 C62 12 86 15 84 37 C76 26 65 25 60 31 C55 25 44 26 36 37 Z" fill={hair} />
-          <path d="M46 21 Q53 16 58 24 M74 21 Q67 16 62 24" stroke={hairHi} strokeWidth="2.4" fill="none" strokeLinecap="round" opacity="0.5" />
+        <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round">
+          <path d="M37 30 C36 7 84 7 83 30 Z" fill="#334155" />
+          <line x1="48" y1="14" x2="46" y2="27" stroke="#1e293b" strokeWidth="2" />
+          <line x1="60" y1="10" x2="60" y2="27" stroke="#1e293b" strokeWidth="2" />
+          <line x1="72" y1="14" x2="74" y2="27" stroke="#1e293b" strokeWidth="2" />
+          <rect x="35" y="24" width="50" height="11" rx="4.5" fill={accent} />
+          <rect x="37" y="25.5" width="46" height="3.2" rx="1.6" fill={lightenHex(accent, 0.3)} stroke="none" opacity="0.6" />
         </g>
       );
-    case 'shaggy_bangs':
-      return (
-        <g>
-          <path d="M35 42 C34 14 86 14 85 42 L78 35 L73 41 L66 32 L60 40 L54 32 L47 41 L42 35 Z" fill={hair} />
-          <path d="M45 20 Q60 15 75 20" stroke={hairHi} strokeWidth="2.5" fill="none" strokeLinecap="round" opacity="0.5" />
-        </g>
-      );
-    case 'curly_mop':
-      return (
-        <g fill={hair}>
-          <circle cx="44" cy="24" r="10" />
-          <circle cx="56" cy="18" r="11" />
-          <circle cx="68" cy="19" r="11" />
-          <circle cx="78" cy="25" r="9.5" />
-          <circle cx="40" cy="31" r="7" />
-          <circle cx="80" cy="31" r="7" />
-          <circle cx="56" cy="16" r="4.5" fill={hairHi} opacity="0.5" />
-          <circle cx="70" cy="17" r="4.2" fill={hairHi} opacity="0.5" />
-        </g>
-      );
-    case 'buzz_fade':
-      return (
-        <g>
-          <path d="M39 30 C40 16 80 16 81 30 C74 24 46 24 39 30 Z" fill={hairDark} />
-          <path d="M43 26 C44 17 76 17 77 26 C70 22 50 22 43 26 Z" fill={hair} />
-        </g>
-      );
-    case 'side_sweep':
-    case 'sweep_goatee':
-      return (
-        <g>
-          <path d="M37 36 C34 13 62 9 86 22 C88 26 84 35 80 39 C74 26 52 24 40 39 Z" fill={hair} />
-          <path d="M47 18 Q65 13 78 23" stroke={hairHi} strokeWidth="2.6" fill="none" strokeLinecap="round" opacity="0.55" />
-        </g>
-      );
-    case 'bowl_cut':
-      return (
-        <g>
-          <path d="M35 36 C34 12 86 12 85 36 C74 34 46 34 35 36 Z" fill={hair} />
-          <path d="M43 22 Q60 15 77 22" stroke={hairHi} strokeWidth="3.2" fill="none" strokeLinecap="round" opacity="0.48" />
-        </g>
-      );
-    case 'pomp_stache':
-      return (
-        <g>
-          <rect x="39" y="27" width="42" height="8" rx="2" fill={hairDark} opacity="0.5" />
-          <path d="M39 29 C35 8 76 4 86 21 C88 25 84 30 80 30 C72 22 47 22 39 29 Z" fill={hair} />
-          <path d="M46 15 Q68 9 80 20" stroke={hairHi} strokeWidth="2.8" fill="none" strokeLinecap="round" opacity="0.6" />
-        </g>
-      );
-    case 'fade_stache':
-      return (
-        <g>
-          <rect x="39" y="28" width="42" height="7" rx="2" fill={hairDark} opacity="0.5" />
-          <path d="M40 30 L39 19 L50 21 L57 9 L66 19 L76 13 L81 30 C73 24 47 24 40 30 Z" fill={hair} />
-        </g>
-      );
-    case 'wavy_beard':
-      return (
-        <g>
-          <path d="M35 35 C30 12 66 7 90 22 C88 30 83 34 79 34 C68 23 48 25 38 39 Z" fill={hair} />
-          <path d="M45 19 Q68 12 82 23" stroke={hairHi} strokeWidth="2.8" fill="none" strokeLinecap="round" opacity="0.55" />
-        </g>
-      );
-    case 'wolf_cut':
-      return (
-        <g>
-          <path d="M36 39 C35 15 85 15 84 39 L78 44 L73 30 L64 38 L60 26 L52 38 L45 30 L42 44 Z" fill={hair} />
-          <path d="M47 21 Q60 16 73 21" stroke={hairHi} strokeWidth="2.5" fill="none" strokeLinecap="round" opacity="0.48" />
-        </g>
-      );
-    case 'top_knot':
+    case 'samurai_topknot':
     case 'manbun_beard':
       return (
-        <g>
-          <path d="M38 34 C39 16 81 16 82 34 C72 25 48 25 38 34 Z" fill={hair} />
-          <path d="M46 25 L60 17 L74 25" stroke={hairHi} strokeWidth="2.2" fill="none" opacity="0.5" />
+        <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round">
+          <path d="M38 33 C39 15 81 15 82 33 C72 24 48 24 38 33 Z" fill={hair} />
+          <path d="M46 24 L60 17 L74 24" stroke={hairHi} strokeWidth="2.2" fill="none" opacity="0.55" />
         </g>
       );
-    case 'dreads':
+    case 'dreadlocks':
+    case 'blue_dreads':
       return (
-        <g>
-          <path d="M38 33 C40 16 80 16 82 33 Z" fill={hair} />
-          <rect x="38" y="28" width="44" height="5.5" rx="2.5" fill={accent} />
+        <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round">
+          <path d="M37 33 C39 14 81 14 83 33 C74 25 46 25 37 33 Z" fill={hair} />
+          <line x1="48" y1="18" x2="44" y2="29" stroke={hairDark} strokeWidth="2.6" strokeLinecap="round" />
+          <line x1="60" y1="16" x2="60" y2="29" stroke={hairDark} strokeWidth="2.6" strokeLinecap="round" />
+          <line x1="72" y1="18" x2="76" y2="29" stroke={hairDark} strokeWidth="2.6" strokeLinecap="round" />
+        </g>
+      );
+    case 'buzz_cut':
+      return (
+        <g stroke={INK} strokeWidth="2" strokeLinejoin="round">
+          <path d="M39 30 C40 16 80 16 81 30 C74 24 46 24 39 30 Z" fill={hairDark} />
+          <path d="M42 26 C44 18 76 18 78 26 C70 22 50 22 42 26 Z" fill={hair} stroke="none" />
+        </g>
+      );
+    case 'side_part':
+      return (
+        <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round">
+          <path d="M37 35 C35 12 66 9 86 22 C88 27 84 34 79 37 C72 25 51 24 40 37 Z" fill={hair} />
+          <path d="M49 17 L48 25" stroke={hairDark} strokeWidth="2.2" strokeLinecap="round" />
+          <path d="M54 17 Q68 14 78 22" stroke={hairHi} strokeWidth="2.4" fill="none" strokeLinecap="round" opacity="0.6" />
+        </g>
+      );
+    case 'bandana_wrap':
+      return (
+        <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round">
+          <path d="M37 32 C37 13 83 13 83 32 Z" fill="#1d4ed8" />
+          <rect x="36" y="25" width="48" height="8" rx="3" fill="#1e3a8a" />
+          <circle cx="50" cy="21" r="2.2" fill="#93c5fd" stroke="none" />
+          <circle cx="65" cy="19" r="2" fill="#93c5fd" stroke="none" />
+          <circle cx="72" cy="24" r="1.8" fill="#93c5fd" stroke="none" />
+        </g>
+      );
+    case 'mullet':
+      return (
+        <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round">
+          <path d="M36 37 C35 14 85 14 84 37 L77 32 L70 37 L61 28 L52 37 L44 31 Z" fill={hair} />
+          <path d="M46 21 Q60 15 74 21" stroke={hairHi} strokeWidth="2.5" fill="none" opacity="0.55" />
+        </g>
+      );
+    case 'spiky_orange':
+      return (
+        <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round">
+          <path d="M36 36 L26 16 L40 20 L43 2 L54 17 L61 1 L69 17 L80 2 L81 20 L94 15 L84 36 C74 26 46 26 36 36 Z" fill={hair} />
+          <path d="M44 10 L51 18 L61 6 L68 18 L77 10" stroke="#fde047" strokeWidth="2.6" fill="none" strokeLinecap="round" />
+        </g>
+      );
+    // Girl Hair Fronts
+    case 'bob_cut':
+      return (
+        <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round">
+          <path d="M34 55 C32 14 88 14 86 55 L76 53 C78 34 72 30 60 30 C48 30 42 34 44 53 Z" fill={hair} />
+          <path d="M43 23 Q60 17 77 23" stroke={hairHi} strokeWidth="3.2" fill="none" strokeLinecap="round" opacity="0.55" />
         </g>
       );
     case 'bow_bob':
       return (
-        <g>
-          <path d="M35 56 C33 16 87 16 85 56 L77 54 C79 34 73 29 60 30 C47 29 41 34 43 54 Z" fill={hair} />
-          {/* Iconic Red Bow from Reference Sheet! */}
-          <path d="M60 21 L44 13 L45 27 Z" fill="#ef4444" />
-          <path d="M60 21 L76 13 L75 27 Z" fill="#ef4444" />
-          <circle cx="60" cy="20" r="4.2" fill="#dc2626" />
-          <circle cx="60" cy="20" r="2" fill="#fca5a5" />
+        <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round">
+          <path d="M34 56 C32 15 88 15 86 56 L76 54 C78 34 72 29 60 30 C48 29 42 34 44 54 Z" fill={hair} />
+          <path d="M60 20 L43 11 L44 26 Z" fill="#ef4444" />
+          <path d="M60 20 L77 11 L76 26 Z" fill="#ef4444" />
+          <circle cx="60" cy="19.5" r="4.5" fill="#dc2626" />
         </g>
       );
-    case 'blunt_bob':
+    case 'pixie':
       return (
-        <g>
-          <path d="M35 57 C33 16 87 16 85 57 L76 55 C78 34 72 30 60 30 C48 30 42 34 44 55 Z" fill={hair} />
-          <path d="M43 24 Q60 18 77 24" stroke={hairHi} strokeWidth="3.2" fill="none" strokeLinecap="round" opacity="0.55" />
+        <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round">
+          <path d="M35 43 C32 14 82 11 85 37 C86 43 80 48 77 47 C77 31 58 28 40 38 Z" fill={hair} />
+          <path d="M45 21 Q64 15 79 25" stroke={hairHi} strokeWidth="2.8" fill="none" strokeLinecap="round" opacity="0.6" />
         </g>
       );
-    case 'flick_bob':
+    case 'curly_afro':
       return (
-        <g>
-          <path d="M34 52 C32 16 88 16 86 52 L93 56 L78 51 C79 34 73 29 60 30 C47 29 41 34 42 51 L27 56 Z" fill={hair} />
-          <path d="M48 24 L46 34 M59 23 L59 34 M71 24 L73 34" stroke={hairDark} strokeWidth="2" opacity="0.45" />
+        <g stroke={INK} strokeWidth="2">
+          <circle cx="44" cy="24" r="10" fill={hair} />
+          <circle cx="56" cy="18" r="11" fill={hair} />
+          <circle cx="68" cy="19" r="11" fill={hair} />
+          <circle cx="78" cy="25" r="9.5" fill={hair} />
+          <circle cx="56" cy="16" r="4.2" fill={hairHi} stroke="none" opacity="0.5" />
         </g>
       );
-    case 'pixie_sweep':
+    case 'braided_crown':
       return (
-        <g>
-          <path d="M35 45 C32 15 80 12 85 37 C86 43 80 49 77 48 C77 32 58 28 40 38 Z" fill={hair} />
-          <path d="M45 22 Q64 15 79 26" stroke={hairHi} strokeWidth="3" fill="none" strokeLinecap="round" opacity="0.55" />
+        <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round">
+          <path d="M36 39 C35 15 85 15 84 39 C76 28 44 28 36 39 Z" fill={hair} />
+          <path d="M38 25 Q60 16 82 25" stroke={INK} strokeWidth="8.5" fill="none" strokeLinecap="round" />
+          <path d="M38 25 Q60 16 82 25" stroke={hairHi} strokeWidth="5.4" fill="none" strokeLinecap="round" />
+          <path d="M38 25 Q60 16 82 25" stroke={hairDark} strokeWidth="2" fill="none" strokeDasharray="4 4" />
         </g>
       );
-    case 'curly_bob':
+    case 'wolf_shag':
       return (
-        <g>
-          <path d="M36 42 C34 15 86 15 84 42 C76 28 44 28 36 42 Z" fill={hair} />
-          <circle cx="48" cy="24" r="6" fill={hairHi} opacity="0.45" />
-          <circle cx="71" cy="23" r="6" fill={hairHi} opacity="0.45" />
+        <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round">
+          <path d="M34 48 C32 14 88 14 86 48 L79 44 L73 30 L64 38 L60 27 L52 38 L45 30 L40 44 Z" fill={hair} />
+          <path d="M46 21 Q60 15 74 21" stroke={hairHi} strokeWidth="2.8" fill="none" opacity="0.55" />
         </g>
       );
-    case 'side_locks':
+    case 'side_swept':
       return (
-        <g>
-          <path d="M36 48 C34 15 86 15 84 48 L79 44 C78 29 68 26 52 29 C43 31 39 38 36 48 Z" fill={hair} />
-          <rect x="35" y="42" width="7" height="32" rx="3.5" fill={hair} />
-          <rect x="78" y="42" width="7" height="32" rx="3.5" fill={hair} />
+        <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round">
+          <path d="M35 48 C33 13 84 12 86 40 C86 46 80 48 77 46 C77 31 61 26 42 40 Z" fill={hair} />
+          <path d="M46 20 Q65 15 79 25" stroke={hairHi} strokeWidth="3" fill="none" strokeLinecap="round" opacity="0.6" />
+        </g>
+      );
+    case 'wavy_bob':
+      return (
+        <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round">
+          <path d="M35 46 C33 15 87 15 85 46 L79 44 C78 30 68 27 52 29 C44 30 40 37 35 46 Z" fill={hair} />
+          <path d="M45 23 Q60 17 75 23" stroke={hairHi} strokeWidth="2.8" fill="none" opacity="0.55" />
+        </g>
+      );
+    case 'gothic_bangs':
+      return (
+        <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round">
+          <path d="M34 52 C33 15 87 15 86 52 L77 52 L77 32 L43 32 L43 52 Z" fill={hair} />
+          <path d="M43 22 Q60 16 77 22" stroke={hairHi} strokeWidth="2.8" fill="none" opacity="0.5" />
+        </g>
+      );
+    case 'neon_highlights':
+      return (
+        <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round">
+          <path d="M35 49 C33 15 87 15 85 49 L77 45 C77 31 67 28 53 30 C44 31 40 38 35 49 Z" fill={hair} />
+          <path d="M43 20 L40 34" stroke="#ec4899" strokeWidth="3.8" strokeLinecap="round" />
+          <path d="M77 20 L80 34" stroke="#22d3ee" strokeWidth="3.8" strokeLinecap="round" />
+          <path d="M56 17 L55 29" stroke="#ec4899" strokeWidth="2.6" strokeLinecap="round" />
+        </g>
+      );
+    case 'long_straight':
+      return (
+        <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round">
+          <path d="M35 46 C34 14 86 14 85 46 L78 44 C77 29 66 25 60 29 C54 25 43 29 42 44 Z" fill={hair} />
+          <path d="M46 21 Q60 16 74 21" stroke={hairHi} strokeWidth="2.8" fill="none" opacity="0.55" />
         </g>
       );
     default:
       return (
-        <g>
-          <path d="M36 41 C35 16 85 16 84 41 C77 30 62 27 48 31 C42 33 39 37 36 41 Z" fill={hair} />
+        <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round">
+          <path d="M36 41 C35 15 85 15 84 41 C77 30 62 27 48 31 C42 33 39 37 36 41 Z" fill={hair} />
           <path d="M46 22 Q60 17 75 23" stroke={hairHi} strokeWidth="2.8" fill="none" strokeLinecap="round" opacity="0.55" />
         </g>
       );
@@ -399,48 +489,721 @@ const RagdollBeard: React.FC<{ style: CustomHairStyle; hair: string; hairDark: s
   hair,
   hairDark,
 }) => {
-  switch (style) {
-    case 'quiff_beard':
-      return (
-        <g>
-          <path d="M41 44 C41 60 52 63 60 63 C68 63 79 60 79 44 L74 44 C73 53 67 55 60 55 C53 55 47 53 46 44 Z" fill={hairDark} />
-          <path d="M51 49 Q60 45 69 49 Q60 51 51 49 Z" fill={hair} />
-        </g>
-      );
-    case 'manbun_beard':
-    case 'wavy_beard':
-      return (
-        <g>
-          <path d="M39 42 C39 62 50 70 60 73 C70 70 81 62 81 42 L74 42 C73 53 67 56 60 56 C53 56 47 53 46 42 Z" fill={hairDark} />
-          <path d="M49 48 Q60 44 71 48 Q60 52 49 48 Z" fill={hair} />
-        </g>
-      );
-    case 'pomp_stache':
-      return (
-        <g>
-          <path d="M40 43 C40 60 51 64 60 64 C69 64 80 60 80 43 L74 43 C73 54 67 56 60 56 C53 56 47 54 46 43 Z" fill={hairDark} />
-          <path d="M46 49 C47 45 55 44 60 47 C65 44 73 45 74 49 C74 52 70 52 68 49 C64 51 56 51 52 49 C50 52 46 52 46 49 Z" fill={hair} />
-        </g>
-      );
-    case 'fade_stache':
-      return <path d="M47 49 C48 45 55 45 60 48 C65 45 72 45 73 49 C72 52 68 52 66 50 C63 51 57 51 54 50 C52 52 48 52 47 49 Z" fill={hairDark} />;
-    case 'sweep_goatee':
-      return (
-        <g>
-          <path d="M51 50 Q60 47 69 50 Q60 53 51 50 Z" fill={hairDark} />
-          <path d="M53 55 C55 61 65 61 67 55 Z" fill={hairDark} />
-        </g>
-      );
-    default:
-      return null;
+  if (style === 'quiff_beard') {
+    return (
+      <g stroke={INK} strokeWidth="1.9" strokeLinejoin="round">
+        <path d="M40 43 C40 60 52 64 60 64 C68 64 80 60 80 43 L74 43 C73 53 67 55 60 55 C53 55 47 53 46 43 Z" fill={hairDark} />
+        <path d="M50 49 Q60 44.5 70 49 Q60 51.5 50 49 Z" fill={hair} />
+      </g>
+    );
   }
+  if (style === 'manbun_beard') {
+    return (
+      <g stroke={INK} strokeWidth="1.9" strokeLinejoin="round">
+        <path d="M38 42 C38 62 50 70 60 73 C70 70 82 62 82 42 L74 42 C73 53 67 56 60 56 C53 56 47 53 46 42 Z" fill={hairDark} />
+        <path d="M49 48 Q60 43.5 71 48 Q60 52.5 49 48 Z" fill={hair} />
+      </g>
+    );
+  }
+  return null;
 };
 
-/**
- * 100% EXACT flat-vector jointed ragdoll character matching the 5 readymade heroes in gameplay:
- * tall slender tubular legs, circular knee/elbow/hip pin joints, flat-vector torso shading,
- * rounded-rect comic head, bold hair/beards from all 4 sheets, and layered dresses/outfits!
- */
+/* -------------------------------------------------------------------------- */
+/* REAL-WORLD INK-OUTLINED TOPS, JACKETS & ARMOR (30 crisp styles)            */
+/* Drawn inside torso box roughly x:[38..82], y:[61..110]                     */
+/* -------------------------------------------------------------------------- */
+
+const TopGarmentSvg: React.FC<{
+  style: CustomShirtStyle;
+  shirt: string;
+  shoulderHalf: number;
+  waistHalf: number;
+}> = ({ style, shirt, shoulderHalf, waistHalf }) => {
+  const dark = darkenHex(shirt, 0.72);
+  const hi = lightenHex(shirt, 0.34);
+  const left = 60 - shoulderHalf;
+  const right = 60 + shoulderHalf;
+  const wL = 60 - waistHalf;
+  const wR = 60 + waistHalf;
+
+  // Base contoured jacket/shirt silhouette
+  const bodyPath = `M${left + 2} 62 Q60 58 ${right - 2} 62 L${right} 66 L${wR} 105 Q60 110 ${wL} 105 L${left} 66 Z`;
+
+  return (
+    <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round" strokeLinecap="round">
+      {/* Main garment base */}
+      <path d={bodyPath} fill={style === 'cyber_hoodie' ? '#334155' : style === 'skeleton_hoodie' ? '#0f172a' : style === 'karate_gi' ? '#f8fafc' : shirt} />
+
+      {/* Style-specific layered real-world tailoring */}
+      {style === 'cyber_hoodie' && (
+        <g>
+          {/* Hood cowl behind collar */}
+          <path d="M47 61 Q60 53 73 61 L70 67 Q60 63 50 67 Z" fill={dark} />
+          {/* Cyan upper chest yoke */}
+          <path d={`M${left + 2} 62 Q60 58 ${right - 2} 62 L${right - 2} 79 L${left + 2} 79 Z`} fill={shirt} />
+          {/* Tactile harness straps + center buckle */}
+          <path d="M45 62 L51 86 M75 62 L69 86 M43 76 L77 76" stroke="#0f172a" strokeWidth="3.6" fill="none" />
+          <line x1="60" y1="62" x2="60" y2="107" stroke={hi} strokeWidth="2.4" />
+          <rect x="55" y="72" width="10" height="8" rx="2" fill="#38bdf8" />
+          {/* Ribbed hem */}
+          <rect x={wL} y="101" width={wR - wL} height="6" rx="2" fill="#1e293b" />
+        </g>
+      )}
+
+      {style === 'puffer_jacket' && (
+        <g>
+          {/* High insulated stand-up collar */}
+          <path d="M47 61 L73 61 L71 54 L49 54 Z" fill={dark} />
+          {/* Glossy quilted horizontal baffles */}
+          {[71, 82, 93].map((by) => (
+            <g key={by}>
+              <line x1={left + 2} y1={by} x2={right - 2} y2={by} stroke={INK} strokeWidth="1.8" />
+              <line x1={left + 4} y1={by - 5} x2={right - 6} y2={by - 5} stroke={hi} strokeWidth="2.2" opacity="0.55" />
+            </g>
+          ))}
+          {/* Center matte black zipper & side zip pockets */}
+          <line x1="60" y1="54" x2="60" y2="107" stroke="#0f172a" strokeWidth="3.4" />
+          <line x1="60" y1="54" x2="60" y2="107" stroke="#94a3b8" strokeWidth="1" strokeDasharray="2 2" />
+          <rect x="44" y="88" width="9" height="10" rx="2" fill={dark} />
+          <rect x="67" y="88" width="9" height="10" rx="2" fill={dark} />
+        </g>
+      )}
+
+      {style === 'cropped_tech' && (
+        <g>
+          <path d="M47 61 Q60 54 73 61 L69 68 L51 68 Z" fill="#0f172a" />
+          {/* Sharp diagonal techwear color block */}
+          <polygon points={`${left + 2},62 ${right - 2},62 ${right - 3},78 ${left + 3},88`} fill="#0f172a" />
+          <line x1={left + 3} y1="88" x2={right - 3} y2="78" stroke="#2dd4bf" strokeWidth="2.6" />
+          {/* Chest strap + magnetic buckle */}
+          <rect x="43" y="71" width="34" height="5" rx="1.5" fill="#334155" />
+          <rect x="55" y="70" width="10" height="7" rx="1.5" fill="#2dd4bf" />
+          {/* Angled zip pockets */}
+          <line x1="45" y1="92" x2="53" y2="97" stroke="#2dd4bf" strokeWidth="2.2" />
+          <line x1="75" y1="92" x2="67" y2="97" stroke="#2dd4bf" strokeWidth="2.2" />
+        </g>
+      )}
+
+      {style === 'flannel_layer' && (
+        <g>
+          {/* Inner dark hoodie tee */}
+          <rect x="52" y="61" width="16" height="46" fill="#1e293b" />
+          <path d="M51 61 Q60 55 69 61 L66 67 Q60 64 54 67 Z" fill="#0f172a" />
+          {/* Crisp tartan plaid grid lines */}
+          <g stroke="#0f172a" strokeWidth="2.2" opacity="0.55">
+            <line x1="44" y1="64" x2="44" y2="104" />
+            <line x1="76" y1="64" x2="76" y2="104" />
+            <line x1={left + 2} y1="74" x2="52" y2="74" />
+            <line x1="68" y1="74" x2={right - 2} y2="74" />
+            <line x1={left + 2} y1="89" x2="52" y2="89" />
+            <line x1="68" y1="89" x2={right - 2} y2="89" />
+          </g>
+          <g stroke="#f8fafc" strokeWidth="1" opacity="0.55">
+            <line x1={left + 2} y1="81" x2="52" y2="81" />
+            <line x1="68" y1="81" x2={right - 2} y2="81" />
+          </g>
+          {/* Hoodie strings */}
+          <line x1="56" y1="64" x2="56" y2="79" stroke="#f8fafc" strokeWidth="1.8" />
+          <line x1="64" y1="64" x2="64" y2="79" stroke="#f8fafc" strokeWidth="1.8" />
+        </g>
+      )}
+
+      {style === 'denim_shearling' && (
+        <g>
+          {/* Fluffy cream sherpa collar */}
+          <path d="M44 60 Q60 55 76 60 L72 70 L60 65 L48 70 Z" fill="#fef3c7" />
+          {/* Denim seams & brass buttons */}
+          <line x1="60" y1="66" x2="60" y2="106" stroke={INK} strokeWidth="2" />
+          <line x1="49" y1="69" x2="49" y2="103" stroke="#facc15" strokeWidth="1" opacity="0.65" />
+          <line x1="71" y1="69" x2="71" y2="103" stroke="#facc15" strokeWidth="1" opacity="0.65" />
+          <rect x="42" y="75" width="11" height="8" rx="1.5" fill={dark} />
+          <rect x="67" y="75" width="11" height="8" rx="1.5" fill={dark} />
+          {[73, 83, 93].map((cy) => (
+            <circle key={cy} cx="60" cy={cy} r="1.9" fill="#eab308" stroke={INK} strokeWidth="1" />
+          ))}
+        </g>
+      )}
+
+      {style === 'street_camo' && (
+        <g>
+          <path d="M47 61 L73 61 L69 68 L51 68 Z" fill="#1e293b" />
+          {/* Multi-tone street art floral/camo pops */}
+          <circle cx="46" cy="76" r="5" fill="#15803d" stroke="none" />
+          <circle cx="72" cy="72" r="5.5" fill="#1e293b" stroke="none" />
+          <circle cx="51" cy="95" r="4.8" fill="#f97316" stroke="none" />
+          <circle cx="70" cy="92" r="4.5" fill="#ec4899" stroke="none" />
+          <circle cx="55" cy="74" r="3" fill="#facc15" stroke="none" />
+          <line x1="60" y1="62" x2="60" y2="107" stroke="#0f172a" strokeWidth="2.8" />
+        </g>
+      )}
+
+      {style === 'desert_field' && (
+        <g>
+          <path d="M46 61 L74 61 L71 67 L49 67 Z" fill="#a16207" />
+          <rect x="43" y="72" width="11" height="9" rx="1.5" fill="#ca8a04" />
+          <rect x="66" y="72" width="11" height="9" rx="1.5" fill="#ca8a04" />
+          <rect x="43" y="88" width="11" height="10" rx="1.5" fill="#ca8a04" />
+          <rect x="66" y="88" width="11" height="10" rx="1.5" fill="#ca8a04" />
+          <line x1="60" y1="62" x2="60" y2="107" stroke="#713f12" strokeWidth="2.5" />
+          <rect x={wL} y="83" width={wR - wL} height="4.5" rx="1.5" fill="#713f12" />
+        </g>
+      )}
+
+      {style === 'infernal_jacket' && (
+        <g>
+          <rect x="50" y="61" width="20" height="46" fill="#18181b" />
+          <rect x="54" y="61" width="12" height="46" fill="#f8fafc" />
+          <line x1="50" y1="61" x2="50" y2="107" stroke="#facc15" strokeWidth="2.5" />
+          <line x1="70" y1="61" x2="70" y2="107" stroke="#facc15" strokeWidth="2.5" />
+          <ellipse cx={left + 2} cy="66" rx="9" ry="5.5" fill="#18181b" />
+          <ellipse cx={right - 2} cy="66" rx="9" ry="5.5" fill="#18181b" />
+          <path d="M44 82 L49 85 M76 82 L71 85" stroke="#facc15" strokeWidth="2" />
+        </g>
+      )}
+
+      {style === 'samurai_haori' && (
+        <g>
+          <rect x="51" y="61" width="18" height="46" fill="#0f172a" />
+          <line x1="50.5" y1="61" x2="50.5" y2="107" stroke="#facc15" strokeWidth="2.8" />
+          <line x1="69.5" y1="61" x2="69.5" y2="107" stroke="#facc15" strokeWidth="2.8" />
+          {/* Layered Samurai Shoulder Plates (Sode) */}
+          <rect x={left - 5} y="62" width="12" height="14" rx="3" fill={dark} />
+          <rect x={right - 7} y="62" width="12" height="14" rx="3" fill={dark} />
+          <line x1={left - 4} y1="69" x2={left + 6} y2="69" stroke="#facc15" strokeWidth="2" />
+          <line x1={right - 6} y1="69" x2={right + 4} y2="69" stroke="#facc15" strokeWidth="2" />
+          {/* Obi Sash */}
+          <rect x={wL - 1} y="94" width={wR - wL + 2} height="9.5" rx="2" fill="#dc2626" />
+          <circle cx="60" cy="98.8" r="3.8" fill="#facc15" />
+        </g>
+      )}
+
+      {style === 'neon_armor' && (
+        <g>
+          <path d={`M${left + 2} 65 L${right - 2} 65 L${right - 4} 84 L${left + 4} 84 Z`} fill="#1e293b" />
+          <path d={`M${wL + 2} 86 L${wR - 2} 86 L${wR - 4} 102 L${wL + 4} 102 Z`} fill={dark} />
+          <polygon points="60,67 67,75 60,83 53,75" fill="#ec4899" />
+          <circle cx="60" cy="75" r="3" fill="#22d3ee" stroke="none" />
+          <ellipse cx={left} cy="66" rx="9.5" ry="6" fill="#ec4899" />
+          <ellipse cx={right} cy="66" rx="9.5" ry="6" fill="#ec4899" />
+        </g>
+      )}
+
+      {style === 'pirate_coat' && (
+        <g>
+          <rect x="50" y="61" width="20" height="46" fill="#f8fafc" />
+          <path d="M50 61 L59 77 L49 87 Z M70 61 L61 77 L71 87 Z" fill="#b91c1c" />
+          <rect x={wL - 1} y="95" width={wR - wL + 2} height="7.5" rx="1.5" fill="#18181b" />
+          <rect x="55" y="95" width="10" height="7.5" rx="1.5" fill="#facc15" />
+          {[73, 83].map((cy) => (
+            <g key={cy} fill="#facc15" stroke={INK} strokeWidth="0.9">
+              <circle cx="46" cy={cy} r="2" />
+              <circle cx="74" cy={cy} r="2" />
+            </g>
+          ))}
+        </g>
+      )}
+
+      {style === 'retro_track' && (
+        <g>
+          <path d={`M${left + 2} 62 Q60 58 ${right - 2} 62 L${right - 1} 76 L${left + 1} 76 Z`} fill={hi} />
+          <rect x={left + 1} y="75" width={right - left - 2} height="5" fill="#ef4444" />
+          <line x1="60" y1="60" x2="60" y2="107" stroke="#f8fafc" strokeWidth="2.4" />
+          <rect x={wL} y="100" width={wR - wL} height="6" rx="2" fill="#f8fafc" />
+        </g>
+      )}
+
+      {style === 'ninja_gi' && (
+        <g>
+          <path d={`M${left + 3} 62 L60 88 L${right - 3} 62`} stroke="#475569" strokeWidth="3.8" fill="none" />
+          <rect x={wL - 1} y="94" width={wR - wL + 2} height="9" rx="2" fill="#0f172a" />
+          <path d="M56 98 L47 115 L54 115 L60 101 Z" fill="#dc2626" />
+          <rect x="54" y="93.5" width="12" height="10" rx="2" fill="#dc2626" />
+        </g>
+      )}
+
+      {style === 'archer_vest' && (
+        <g>
+          <rect x="51" y="61" width="18" height="46" fill="#f1f5f9" />
+          <path d="M51 61 L60 76 L69 61" fill="none" stroke="#94a3b8" strokeWidth="2" />
+          <path d={`M${left + 2} 63 L72 103`} stroke="#451a03" strokeWidth="5.2" />
+          <rect x={wL - 1} y="95" width={wR - wL + 2} height="7" rx="1.5" fill="#451a03" />
+          <rect x="55.5" y="94.5" width="9" height="8" rx="1.5" fill="#eab308" />
+        </g>
+      )}
+
+      {style === 'urban_hoodie' && (
+        <g>
+          {/* Relaxed hood cowl + drawstrings + kangaroo pocket */}
+          <path d="M46 61 Q60 53 74 61 L71 67 Q60 63 49 67 Z" fill={dark} />
+          <line x1="53" y1="64" x2="53" y2="81" stroke="#f8fafc" strokeWidth="2" />
+          <line x1="67" y1="64" x2="67" y2="81" stroke="#f8fafc" strokeWidth="2" />
+          <path d={`M${wL + 4} 87 L${wR - 4} 87 L${wR - 1} 102 L${wL + 1} 102 Z`} fill={dark} />
+          <rect x={wL} y="101" width={wR - wL} height="6" rx="2" fill="#0f172a" />
+        </g>
+      )}
+
+      {style === 'royal_plate' && (
+        <g>
+          <rect x={left + 2} y="63" width={right - left - 4} height="22" rx="5" fill="#e2e8f0" />
+          <rect x={wL + 3} y="87" width={wR - wL - 6} height="16" rx="4" fill="#94a3b8" />
+          <polygon points="60,66 67,75 60,83 53,75" fill="#0284c7" />
+          <ellipse cx={left} cy="66" rx="9.5" ry="6" fill="#facc15" />
+          <ellipse cx={right} cy="66" rx="9.5" ry="6" fill="#facc15" />
+        </g>
+      )}
+
+      {style === 'camo_jacket' && (
+        <g>
+          <path d="M46 61 L74 61 L70 68 L50 68 Z" fill="#3f6212" />
+          <circle cx="46" cy="75" r="5" fill="#3f6212" stroke="none" />
+          <circle cx="71" cy="78" r="6" fill="#1a2e05" stroke="none" opacity="0.7" />
+          <circle cx="52" cy="95" r="5.5" fill="#a3e635" stroke="none" opacity="0.38" />
+          <line x1="60" y1="62" x2="60" y2="107" stroke="#1a2e05" strokeWidth="2.6" />
+        </g>
+      )}
+
+      {style === 'wizard_robe' && (
+        <g>
+          <path d={`M${left + 2} 62 L60 77 L${right - 2} 62`} stroke="#facc15" strokeWidth="4" fill="none" />
+          <line x1="60" y1="75" x2="60" y2="107" stroke="#facc15" strokeWidth="3.2" />
+          <rect x={wL - 1} y="94" width={wR - wL + 2} height="7.5" rx="2" fill="#facc15" />
+          <circle cx="60" cy="97.8" r="3.8" fill="#38bdf8" />
+        </g>
+      )}
+
+      {style === 'bomber_jacket' && (
+        <g>
+          <path d="M45 60 L75 60 L72 68 L48 68 Z" fill="#fef3c7" />
+          <line x1="60" y1="68" x2="60" y2="106" stroke={INK} strokeWidth="2.4" />
+          <rect x="43" y="87" width="11" height="8" rx="2" fill={dark} />
+          <rect x="66" y="87" width="11" height="8" rx="2" fill={dark} />
+          <rect x={wL} y="101" width={wR - wL} height="6" rx="2" fill="#451a03" />
+        </g>
+      )}
+
+      {style === 'varsity_jacket' && (
+        <g>
+          <rect x={wL} y="100" width={wR - wL} height="6.5" rx="2" fill="#f8fafc" />
+          <line x1={wL + 1} y1="103" x2={wR - 1} y2="103" stroke={shirt} strokeWidth="1.5" />
+          {[70, 80, 90].map((cy) => (
+            <circle key={cy} cx="60" cy={cy} r="2" fill="#f8fafc" stroke={INK} strokeWidth="0.9" />
+          ))}
+          <text x="48" y="84" textAnchor="middle" fill="#facc15" stroke={INK} strokeWidth="0.6" fontSize="14" fontWeight="900" fontFamily="sans-serif">
+            V
+          </text>
+        </g>
+      )}
+
+      {style === 'leather_biker' && (
+        <g>
+          <rect x="52" y="61" width="16" height="46" fill="#334155" />
+          <path d="M51 61 L59 79 L47 80 Z M69 61 L61 79 L73 80 Z" fill="#0f172a" />
+          <line x1="56" y1="66" x2="69" y2="104" stroke="#cbd5e1" strokeWidth="2.2" />
+          <rect x={wL} y="99" width={wR - wL} height="6.5" rx="1.5" fill="#0f172a" />
+          <rect x="56" y="99" width="8" height="6.5" rx="1" fill="#cbd5e1" />
+        </g>
+      )}
+
+      {style === 'hawaiian_shirt' && (
+        <g>
+          <path d="M49 61 L60 73 L71 61" fill="#f8fafc" />
+          <circle cx="46" cy="78" r="4.6" fill="#facc15" stroke="none" />
+          <circle cx="71" cy="73" r="4.2" fill="#34d399" stroke="none" />
+          <circle cx="52" cy="95" r="4.4" fill="#f472b6" stroke="none" />
+          <circle cx="70" cy="96" r="4.6" fill="#facc15" stroke="none" />
+          <circle cx="60" cy="83" r="3" fill="#ffffff" stroke="none" />
+        </g>
+      )}
+
+      {style === 'golden_armor' && (
+        <g>
+          <rect x={left + 2} y="64" width={right - left - 4} height="22" rx="5" fill="#fde047" />
+          <rect x={wL + 2} y="88" width={wR - wL - 4} height="16" rx="4" fill="#b45309" />
+          <polygon points="60,68 66,76 60,84 54,76" fill="#dc2626" />
+          <ellipse cx={left} cy="66" rx="9.5" ry="6.2" fill="#facc15" />
+          <ellipse cx={right} cy="66" rx="9.5" ry="6.2" fill="#facc15" />
+        </g>
+      )}
+
+      {style === 'skeleton_hoodie' && (
+        <g>
+          <path d="M46 61 Q60 53 74 61 L71 67 Q60 63 49 67 Z" fill="#1e293b" />
+          <rect x="58" y="66" width="4" height="36" rx="2" fill="#f8fafc" stroke="none" />
+          {[72, 80, 88, 96].map((ry) => (
+            <rect key={ry} x="46" y={ry} width="28" height="4.2" rx="2" fill="#f8fafc" stroke="none" />
+          ))}
+        </g>
+      )}
+
+      {style === 'space_suit' && (
+        <g>
+          <rect x="47" y="59" width="26" height="6" rx="3" fill="#0284c7" />
+          <rect x="45" y="70" width="30" height="21" rx="3.5" fill="#e2e8f0" />
+          <rect x="48" y="74" width="13" height="8" rx="1.5" fill="#38bdf8" />
+          <circle cx="68.5" cy="77" r="2.6" fill="#ef4444" stroke="none" />
+          <circle cx="68.5" cy="84" r="2.4" fill="#22c55e" stroke="none" />
+          <rect x={wL - 1} y="95" width={wR - wL + 2} height="7" rx="2" fill="#0284c7" />
+        </g>
+      )}
+
+      {style === 'tactical_vest' && (
+        <g>
+          <rect x={left + 2} y="63" width={right - left - 4} height="42" rx="4" fill="#1a2e05" stroke="none" opacity="0.55" />
+          <rect x="43" y="83" width="10" height="15" rx="2" fill="#334155" />
+          <rect x="55" y="83" width="10" height="15" rx="2" fill="#334155" />
+          <rect x="67" y="83" width="10" height="15" rx="2" fill="#334155" />
+          <rect x="47" y="68" width="26" height="10" rx="2" fill={dark} />
+        </g>
+      )}
+
+      {style === 'karate_gi' && (
+        <g>
+          <path d={`M${left + 3} 62 L60 88 L${right - 3} 62`} stroke="#cbd5e1" strokeWidth="3.2" fill="none" />
+          <rect x={wL - 1} y="93" width={wR - wL + 2} height="8" rx="2" fill="#0f172a" />
+          <path d="M58 97 L48 113 L54 113 L60 100 L66 113 L72 113 L62 97 Z" fill="#0f172a" />
+        </g>
+      )}
+
+      {style === 'parka' && (
+        <g>
+          <path d="M43 60 Q60 53 77 60 L74 69 L46 69 Z" fill="#d6d3d1" />
+          <line x1="60" y1="69" x2="60" y2="107" stroke={INK} strokeWidth="2.4" />
+          <rect x="43" y="87" width="11.5" height="9" rx="2" fill={dark} />
+          <rect x="65.5" y="87" width="11.5" height="9" rx="2" fill={dark} />
+        </g>
+      )}
+
+      {style === 'punk_vest' && (
+        <g>
+          <rect x="51" y="61" width="18" height="46" fill="#334155" />
+          {[69, 77, 85].map((cy) => (
+            <g key={cy} fill="#e2e8f0" stroke="none">
+              <circle cx="46" cy={cy} r="1.9" />
+              <circle cx="74" cy={cy} r="1.9" />
+            </g>
+          ))}
+          <rect x="43" y="89" width="7.5" height="7.5" rx="1" fill="#ec4899" />
+          <polygon points="71,88 74.5,96 67,96" fill="#facc15" />
+        </g>
+      )}
+
+      {style === 'future_trench' && (
+        <g>
+          <path d={`M${left + 1} 62 L51 62 L49 78 L${left + 1} 72 Z M${right - 1} 62 L69 62 L71 78 L${right - 1} 72 Z`} fill={dark} />
+          <line x1="60" y1="62" x2="60" y2="107" stroke="#38bdf8" strokeWidth="2.6" />
+          <rect x={wL - 1} y="94" width={wR - wL + 2} height="6.5" rx="1.5" fill="#0f172a" />
+          <rect x="55.5" y="94" width="9" height="6.5" rx="1.5" fill="#38bdf8" />
+        </g>
+      )}
+
+      {/* Subtle top-left specular highlight rim on every jacket/top */}
+      <path
+        d={`M${left + 4} 67 L${left + 4} 99`}
+        stroke="#ffffff"
+        strokeWidth="2.4"
+        opacity="0.22"
+        fill="none"
+      />
+    </g>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* REAL-WORLD INK-OUTLINED BOTTOMS & PANTS (20 crisp styles)                  */
+/* -------------------------------------------------------------------------- */
+
+const PantsThumbSvg: React.FC<{ style: CustomPantStyle; color: string }> = ({ style, color }) => {
+  const hi = lightenHex(color, 0.25);
+  const dark = darkenHex(color, 0.72);
+  const base =
+    style === 'robotic_legs'
+      ? '#cbd5e1'
+      : style === 'knight_greaves'
+        ? '#94a3b8'
+        : style === 'winter_pants'
+          ? '#f1f5f9'
+          : color;
+  const isShort = style === 'cyber_shorts';
+  const isSkirt = style === 'pleated_skirt';
+  const isWide = style === 'samurai_hakama' || style === 'shinobi_hakama' || style === 'parachute_pants';
+
+  return (
+    <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round" strokeLinecap="round">
+      {isSkirt ? (
+        <>
+          <path d="M16 14 L48 14 L56 49 L8 49 Z" fill={base} />
+          {[22, 32, 42].map((px) => (
+            <line key={px} x1={px} y1="16" x2={px + (px - 32) * 0.45} y2="48" stroke={INK} strokeWidth="1.6" opacity="0.55" />
+          ))}
+          <rect x="16" y="13" width="32" height="5.5" rx="2" fill="#0f172a" />
+          <line x1="10" y1="43" x2="54" y2="43" stroke="#f8fafc" strokeWidth="2.4" opacity="0.8" />
+        </>
+      ) : (
+        <>
+          <path
+            d={
+              isShort
+                ? 'M16 12 L48 12 L51 39 L34 39 L32 27 L30 39 L13 39 Z'
+                : isWide
+                  ? 'M16 12 L48 12 L54 53 L34 53 L32 29 L30 53 L10 53 Z'
+                  : 'M16 12 L48 12 L49 54 L35 54 L32 28 L29 54 L15 54 Z'
+            }
+            fill={base}
+          />
+          <rect x="15.5" y="11" width="33" height="6" rx="1.8" fill={style === 'samurai_hakama' ? '#dc2626' : '#0f172a'} />
+          {(style === 'cyber_joggers' || style === 'cargo_pants' || style === 'tech_cargo' || style === 'parachute_pants') && (
+            <>
+              <rect x="10" y="24" width="7.5" height="12" rx="2" fill={style === 'tech_cargo' ? '#0f172a' : hi} />
+              <rect x="46.5" y="24" width="7.5" height="12" rx="2" fill={style === 'tech_cargo' ? '#0f172a' : hi} />
+            </>
+          )}
+          {style === 'cyber_joggers' && (
+            <>
+              <rect x="16" y="34" width="13" height="6.5" rx="2" fill="#0f172a" />
+              <rect x="35" y="34" width="13" height="6.5" rx="2" fill="#0f172a" />
+              <line x1="18" y1="37" x2="27" y2="37" stroke="#38bdf8" strokeWidth="2.2" />
+              <line x1="37" y1="37" x2="46" y2="37" stroke="#38bdf8" strokeWidth="2.2" />
+            </>
+          )}
+          {style === 'tech_cargo' && (
+            <>
+              <path d="M18 33 L15 47" stroke="#2dd4bf" strokeWidth="2.4" />
+              <path d="M46 33 L49 47" stroke="#2dd4bf" strokeWidth="2.4" />
+              <rect x="28" y="11" width="8" height="6" rx="1" fill="#2dd4bf" />
+            </>
+          )}
+          {style === 'parachute_pants' && (
+            <>
+              <path d="M12 49 Q21 53 30 49 M34 49 Q43 53 52 49" fill="none" stroke={dark} strokeWidth="3" />
+              <circle cx="14" cy="51" r="1.8" fill="#f8fafc" />
+              <circle cx="50" cy="51" r="1.8" fill="#f8fafc" />
+            </>
+          )}
+          {style === 'leather_pants' && (
+            <>
+              <path d="M17 31 L28 31 M17 35 L28 35 M36 31 L47 31 M36 35 L47 35" stroke="#475569" strokeWidth="2" />
+              <line x1="20" y1="19" x2="19" y2="48" stroke="#ffffff" strokeWidth="2" opacity="0.3" />
+            </>
+          )}
+          {(style === 'armored_shin' || style === 'knight_greaves') && (
+            <>
+              <rect x="15.5" y="34" width="13.5" height="19" rx="2.5" fill={style === 'knight_greaves' ? '#e2e8f0' : '#475569'} />
+              <rect x="35" y="34" width="13.5" height="19" rx="2.5" fill={style === 'knight_greaves' ? '#e2e8f0' : '#475569'} />
+            </>
+          )}
+          {style === 'ninja_wraps' && (
+            <g stroke="#e2e8f0" strokeWidth="2.6">
+              <line x1="16" y1="39" x2="29" y2="43" />
+              <line x1="35" y1="43" x2="48" y2="39" />
+              <line x1="16" y1="47" x2="29" y2="51" />
+              <line x1="35" y1="51" x2="48" y2="47" />
+            </g>
+          )}
+          {style === 'robotic_legs' && (
+            <>
+              <circle cx="22.5" cy="35" r="4.8" fill="#0f172a" />
+              <circle cx="41.5" cy="35" r="4.8" fill="#0f172a" />
+              <circle cx="22.5" cy="35" r="2.2" fill="#38bdf8" stroke="none" />
+              <circle cx="41.5" cy="35" r="2.2" fill="#38bdf8" stroke="none" />
+            </>
+          )}
+          {style === 'track_pants' && (
+            <>
+              <line x1="18.5" y1="18" x2="17.5" y2="52" stroke="#f8fafc" strokeWidth="2.5" />
+              <line x1="45.5" y1="18" x2="46.5" y2="52" stroke="#f8fafc" strokeWidth="2.5" />
+            </>
+          )}
+          {style === 'shorts_leggings' && (
+            <path d="M16 12 L48 12 L50 32 L34 32 L32 23 L30 32 L14 32 Z" fill="#0f172a" />
+          )}
+          {style === 'cyber_shorts' && (
+            <>
+              <line x1="14" y1="36" x2="30" y2="36" stroke="#ec4899" strokeWidth="3.2" />
+              <line x1="34" y1="36" x2="50" y2="36" stroke="#38bdf8" strokeWidth="3.2" />
+            </>
+          )}
+          {style === 'steampunk_pants' && (
+            <>
+              <rect x="15.5" y="34" width="13.5" height="6.5" rx="2" fill="#451a03" />
+              <rect x="35" y="34" width="13.5" height="6.5" rx="2" fill="#451a03" />
+              <circle cx="22" cy="37.2" r="2.1" fill="#facc15" stroke="none" />
+              <circle cx="42" cy="37.2" r="2.1" fill="#facc15" stroke="none" />
+            </>
+          )}
+          {style === 'torn_jeans' && (
+            <>
+              <rect x="18.5" y="31" width="7.5" height="4" rx="1" fill="#f4c29f" />
+              <rect x="38" y="39" width="7.5" height="4" rx="1" fill="#f4c29f" />
+            </>
+          )}
+          {style === 'fire_pants' && (
+            <>
+              <polygon points="15.5,53 19,38 23,46 26,35 29,53" fill="#f97316" stroke="none" />
+              <polygon points="35,53 38,35 41,46 45,38 48.5,53" fill="#facc15" stroke="none" />
+            </>
+          )}
+          {style === 'winter_pants' && (
+            <g stroke="#94a3b8" strokeWidth="2">
+              <line x1="16" y1="30" x2="29" y2="30" />
+              <line x1="35" y1="30" x2="48" y2="30" />
+              <line x1="16" y1="42" x2="29" y2="42" />
+              <line x1="35" y1="42" x2="48" y2="42" />
+            </g>
+          )}
+          {style === 'denim_jeans' && (
+            <rect x="28" y="11" width="8" height="6" rx="1" fill="#facc15" />
+          )}
+        </>
+      )}
+    </g>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* SCULPTED REAL-WORLD FOOTWEAR SVG (18 sneaker & boot silhouettes!)          */
+/* -------------------------------------------------------------------------- */
+
+const FootwearThumbSvg: React.FC<{ style: CustomShoeStyle; color: string }> = ({ style, color }) => {
+  const dark = darkenHex(color, 0.7);
+  const hi = lightenHex(color, 0.35);
+
+  if (style === 'samurai_sandals') {
+    return (
+      <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round" strokeLinecap="round">
+        <rect x="8" y="42" width="48" height="9" rx="4" fill="#92400e" />
+        <rect x="11" y="44" width="42" height="2.5" rx="1" fill="#d97706" stroke="none" />
+        <path d="M18 42 L34 25 L46 42" stroke="#dc2626" strokeWidth="4.8" fill="none" />
+        <path d="M18 42 L34 25 L46 42" stroke="#f8fafc" strokeWidth="1.5" strokeDasharray="3 3" fill="none" />
+      </g>
+    );
+  }
+  if (style === 'slippers') {
+    return (
+      <g stroke={INK} strokeWidth="2.1">
+        <path d="M8 43 Q12 25 36 27 Q54 29 56 44 Q56 51 32 51 Q8 51 8 43 Z" fill={color} />
+        <path d="M16 34 Q30 29 44 33" fill="none" stroke={hi} strokeWidth="3" strokeLinecap="round" opacity="0.65" />
+        <rect x="9" y="46" width="46" height="5" rx="2.5" fill={dark} />
+      </g>
+    );
+  }
+  if (style === 'jordan_high') {
+    return (
+      <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round">
+        {/* Iconic high-top basketball silhouette with collar panel, swoosh, laces & sculpted midsole */}
+        <path d="M14 14 L32 14 L36 33 Q49 32 57 42 L57 48 L12 48 Z" fill="#f8fafc" />
+        <path d="M14 14 L32 14 L34 24 L14 24 Z" fill={color} />
+        <path d="M36 33 Q49 32 57 42 L57 45 L38 45 Z" fill={color} />
+        {/* Crisp street swoosh */}
+        <path d="M22 39 Q32 41 44 31 Q33 44 21 43 Z" fill="#0f172a" stroke="none" />
+        {/* Laces */}
+        <path d="M33 20 L38 22 M34 25 L40 27 M36 30 L42 32" stroke={INK} strokeWidth="2" strokeLinecap="round" />
+        {/* Sculpted rubber midsole */}
+        <rect x="11" y="45" width="47" height="6" rx="2.5" fill="#f8fafc" />
+        <rect x="11" y="49" width="47" height="2.8" rx="1.4" fill={color} stroke="none" />
+      </g>
+    );
+  }
+  if (style === 'chunky_dad') {
+    return (
+      <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round">
+        <path d="M12 29 Q20 26 28 31 L36 28 Q48 33 56 41 L56 46 L12 46 Z" fill={color} />
+        <path d="M18 39 Q28 34 38 40" stroke="#38bdf8" strokeWidth="3.5" fill="none" strokeLinecap="round" />
+        {/* Sculpted triple-wave chunky midsole */}
+        <path d="M9 43 Q19 40 26 44 Q38 40 48 44 Q55 42 58 46 Q57 53 45 53 L12 53 Q8 51 9 43 Z" fill="#f8fafc" />
+        <rect x="18" y="46" width="12" height="3.5" rx="1.5" fill="#38bdf8" stroke="none" />
+      </g>
+    );
+  }
+  if (style === 'chelsea_boots') {
+    return (
+      <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round">
+        <path d="M15 11 L34 11 L36 35 Q48 34 57 42 L57 48 L12 48 Z" fill={color} />
+        {/* Classic side elastic gore panel */}
+        <rect x="20" y="16" width="9" height="17" rx="4" fill="#0f172a" />
+        {/* Pull loop */}
+        <path d="M14 11 Q12 6 18 8" fill="none" stroke={INK} strokeWidth="2.4" strokeLinecap="round" />
+        {/* Heavy lugged sole */}
+        <path d="M11 46 L58 46 L58 51 L48 51 L45 49 L25 49 L23 52 L11 52 Z" fill="#0f172a" />
+      </g>
+    );
+  }
+  if (style === 'mecha_greaves') {
+    return (
+      <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round">
+        <path d="M13 8 L35 8 L37 32 L57 38 L57 49 L11 49 Z" fill="#334155" />
+        <rect x="15" y="14" width="18" height="11" rx="2.5" fill={color} />
+        <rect x="16" y="17" width="16" height="3.5" rx="1" fill="#2dd4bf" stroke="none" />
+        {/* Thruster vents */}
+        <rect x="9" y="29" width="7" height="12" rx="2" fill="#0f172a" />
+        <rect x="10" y="32" width="5" height="6" rx="1" fill="#38bdf8" stroke="none" />
+        <rect x="11" y="46" width="47" height="5.5" rx="2" fill="#0f172a" />
+      </g>
+    );
+  }
+
+  const isBoot =
+    style === 'steel_boots' ||
+    style === 'magnetic_boots' ||
+    style === 'combat_boots' ||
+    style === 'golden_greaves' ||
+    style === 'ninja_tabi' ||
+    style === 'tactical_boots' ||
+    style === 'cyber_boots' ||
+    style === 'hiking_boots';
+  const fill =
+    style === 'golden_greaves'
+      ? '#eab308'
+      : style === 'magnetic_boots'
+        ? '#e2e8f0'
+        : style === 'steel_boots'
+          ? '#94a3b8'
+          : color;
+  const sole =
+    style === 'hightop_neon'
+      ? '#22d3ee'
+      : style === 'cyber_sneakers' || style === 'magnetic_boots'
+        ? '#38bdf8'
+        : style === 'cyber_boots'
+          ? '#ec4899'
+          : style === 'skate_shoes' || style === 'running_shoes'
+            ? '#f8fafc'
+            : '#0f172a';
+
+  return (
+    <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round">
+      <path
+        d={
+          isBoot
+            ? 'M14 11 L34 11 L36 34 Q48 33 56 41 L56 48 L12 48 Z'
+            : style === 'hightop_neon'
+              ? 'M14 19 L34 19 L36 35 Q48 34 56 41 L56 48 L12 48 Z'
+              : 'M12 29 Q22 28 33 32 Q48 32 56 41 L56 48 L12 48 Z'
+        }
+        fill={fill}
+      />
+      {/* Highlight strip */}
+      <path d={isBoot ? 'M19 16 L19 42' : 'M18 33 L32 36'} stroke={hi} strokeWidth="2.5" strokeLinecap="round" opacity="0.55" fill="none" />
+      {style === 'cyber_boots' && <rect x="14" y="19" width="20" height="4.5" fill="#ec4899" />}
+      {style === 'magnetic_boots' && <rect x="14" y="19" width="20" height="4.5" fill="#38bdf8" />}
+      {style === 'hightop_neon' && <rect x="14" y="22" width="20" height="4.5" fill="#a855f7" />}
+      {style === 'skate_shoes' && <path d="M20 40 Q32 37 44 41" fill="none" stroke="#f8fafc" strokeWidth="3.2" strokeLinecap="round" />}
+      {style === 'running_shoes' && <path d="M22 39 L46 39" stroke="#f97316" strokeWidth="3.4" strokeLinecap="round" />}
+      {(style === 'combat_boots' || style === 'hiking_boots' || style === 'tactical_boots') && (
+        <g stroke="#fef3c7" strokeWidth="2.1" strokeLinecap="round">
+          <line x1="25" y1="20" x2="35" y2="22" />
+          <line x1="25" y1="27" x2="36" y2="29" />
+          <line x1="26" y1="34" x2="37" y2="36" />
+        </g>
+      )}
+      <rect x="11" y="45" width="46" height="6" rx="2.5" fill={sole} />
+    </g>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* FULL-BODY JOINTED RAGDOLL HERO (Crisp ink-outlined, exact game match!)     */
+/* -------------------------------------------------------------------------- */
+
 export const CustomCharacterSvg: React.FC<CustomCharacterSvgProps> = ({
   look = DEFAULT_CUSTOM_LOOK_BOY,
   className = '',
@@ -451,13 +1214,12 @@ export const CustomCharacterSvg: React.FC<CustomCharacterSvgProps> = ({
   const skin = look.skinTone;
   const hair = look.hairColor;
   const hairDark = darkenHex(hair, 0.68);
-  const hairHi = lightenHex(hair, 0.28);
+  const hairHi = lightenHex(hair, 0.3);
   const shirt = look.shirtColor;
   const shirtDark = darkenHex(shirt, 0.72);
-  const shirtHi = lightenHex(shirt, 0.3);
   const pant = look.pantColor;
   const pantDark = darkenHex(pant, 0.7);
-  const pantHi = lightenHex(pant, 0.22);
+  const pantHi = lightenHex(pant, 0.25);
   const shoe = look.shoeColor;
   const shoeDark = darkenHex(shoe, 0.68);
 
@@ -465,160 +1227,117 @@ export const CustomCharacterSvg: React.FC<CustomCharacterSvgProps> = ({
   const p = look.pantStyle;
   const sh = look.shoeStyle;
 
-  const isDress = isFullDressStyle(s);
-  const isCrop = s === 'crop_bomber' || s === 'varsity_crop';
-  const isLongSleeve =
-    s === 'tech_hoodie' ||
-    s === 'moto_jacket' ||
-    s === 'crop_bomber' ||
-    s === 'idol_jacket' ||
-    s === 'varsity_crop' ||
-    s === 'street_bomber' ||
-    s === 'ronin_haori';
-  const isShorts = p === 'combat_shorts' || p === 'cargo_shorts';
-  const isSkirt = p === 'pleated_skirt' || p === 'ruffle_skirt' || p === 'royal_skirt' || p === 'tennis_skirt';
-  const bareLowerLeg = isShorts || isSkirt || isDress;
+  const isBareLeg = isBareLegPantStyle(p);
+  const isSleeveless =
+    s === 'archer_vest' || s === 'tactical_vest' || s === 'punk_vest';
+  const sleeveColor =
+    s === 'cyber_hoodie'
+      ? '#334155'
+      : s === 'varsity_jacket' || s === 'karate_gi'
+        ? '#f8fafc'
+        : s === 'skeleton_hoodie'
+          ? '#0f172a'
+          : s === 'infernal_jacket' || s === 'leather_biker' || s === 'ninja_gi'
+            ? '#1e293b'
+            : s === 'flannel_layer'
+              ? shirt
+              : shirtDark;
 
   const shoulderHalf = isGirl ? 18 : 22;
-  const waistHalf = isGirl ? 14 : 19;
-  const torsoTop = 62;
-  const torsoBot = 109;
-  const thighW = isGirl ? 12.5 : 15;
-  const calfW = isGirl ? 11 : 14;
-  const pinColor = isShorts || isSkirt || isDress ? darkenHex(skin, 0.8) : pantDark;
+  const waistHalf = isGirl ? 15 : 19;
+  const thighW = isGirl ? 13 : 15;
+  const calfW = isGirl ? 11.5 : 14;
+  const legFill =
+    p === 'robotic_legs' ? '#cbd5e1' : p === 'knight_greaves' ? '#94a3b8' : p === 'winter_pants' ? '#f1f5f9' : pant;
+  const calfFill = isBareLeg
+    ? skin
+    : p === 'robotic_legs'
+      ? '#94a3b8'
+      : p === 'knight_greaves'
+        ? '#cbd5e1'
+        : p === 'winter_pants'
+          ? '#e2e8f0'
+          : pant;
 
   const renderShoe = (cx: number, isRight: boolean) => {
     const xStart = isRight ? cx - 9 : cx - 17;
-    if (sh === 'valkyrie_boots') {
+    const isTallBoot =
+      sh === 'golden_greaves' ||
+      sh === 'steel_boots' ||
+      sh === 'cyber_boots' ||
+      sh === 'magnetic_boots' ||
+      sh === 'mecha_greaves' ||
+      sh === 'chelsea_boots' ||
+      sh === 'combat_boots' ||
+      sh === 'tactical_boots' ||
+      sh === 'hiking_boots' ||
+      sh === 'ninja_tabi';
+    const shaftFill =
+      sh === 'golden_greaves'
+        ? '#eab308'
+        : sh === 'magnetic_boots'
+          ? '#e2e8f0'
+          : sh === 'mecha_greaves'
+            ? '#334155'
+            : shoeDark;
+    const accent =
+      sh === 'cyber_boots'
+        ? '#ec4899'
+        : sh === 'magnetic_boots' || sh === 'cyber_sneakers'
+          ? '#38bdf8'
+          : sh === 'mecha_greaves'
+            ? '#2dd4bf'
+            : sh === 'hightop_neon'
+              ? '#a855f7'
+              : sh === 'golden_greaves'
+                ? '#facc15'
+                : '#f8fafc';
+
+    if (sh === 'samurai_sandals') {
       return (
-        <g>
-          <rect x={cx - calfW / 2 - 1} y="146" width={calfW + 2} height="30" rx="4" fill={shoeDark} />
-          <path d={`M${cx - calfW / 2 - 2} 147 L${cx} 141 L${cx + calfW / 2 + 2} 147 Z`} fill="#eab308" />
-          <rect x={xStart} y="173" width="26" height="11" rx="4.5" fill={shoe} />
-          <rect x={xStart} y="180" width="26" height="4" rx="2" fill="#eab308" />
+        <g stroke={INK} strokeWidth="1.9" strokeLinejoin="round">
+          <rect x={cx - calfW / 2 - 0.5} y="156" width={calfW + 1} height="18" rx="2" fill="#fef3c7" opacity="0.9" />
+          <line x1={cx - 6} y1="162" x2={cx + 6} y2="167" stroke="#92400e" strokeWidth="2.1" />
+          <line x1={cx - 6} y1="168" x2={cx + 6} y2="173" stroke="#92400e" strokeWidth="2.1" />
+          <rect x={xStart} y="177" width="26" height="6.5" rx="2.5" fill="#92400e" />
         </g>
       );
     }
-    if (sh === 'ribbon_heels') {
+    if (sh === 'slippers') {
       return (
-        <g>
-          <line x1={cx - 6} y1="158" x2={cx + 6} y2="165" stroke="#fef3c7" strokeWidth="2.4" strokeLinecap="round" />
-          <line x1={cx + 6} y1="158" x2={cx - 6} y2="165" stroke="#fef3c7" strokeWidth="2.4" strokeLinecap="round" />
-          <line x1={cx - 6} y1="166" x2={cx + 6} y2="173" stroke="#fef3c7" strokeWidth="2.4" strokeLinecap="round" />
-          <line x1={cx + 6} y1="166" x2={cx - 6} y2="173" stroke="#fef3c7" strokeWidth="2.4" strokeLinecap="round" />
-          <rect x={xStart} y="174" width="25" height="10" rx="4" fill={shoe} />
-          <rect x={xStart} y="181" width="25" height="3.2" rx="1.6" fill="#0f172a" />
+        <g stroke={INK} strokeWidth="1.9">
+          <ellipse cx={xStart + 13} cy="179" rx="13.5" ry="6.2" fill={shoe} />
+          <ellipse cx={xStart + 13} cy="182.5" rx="12" ry="2.2" fill={shoeDark} stroke="none" />
         </g>
       );
     }
-    if (sh === 'combat_boots' || sh === 'platform_boots') {
-      const tall = sh === 'platform_boots' ? 24 : 20;
+    if (sh === 'jordan_high' || sh === 'chunky_dad') {
       return (
-        <g>
-          <rect x={cx - calfW / 2 - 1} y={176 - tall} width={calfW + 2} height={tall} rx="4" fill={shoeDark} />
-          <line x1={cx - 5} y1={164} x2={cx + 5} y2={164} stroke={shirtHi} strokeWidth="2" strokeLinecap="round" />
-          <line x1={cx - 5} y1={170} x2={cx + 5} y2={170} stroke="#f8fafc" strokeWidth="1.8" strokeLinecap="round" />
-          <rect x={xStart} y="173" width="26" height="11" rx="4" fill={shoe} />
-          <rect x={xStart} y="180" width="26" height="5" rx="2" fill="#0f172a" />
-        </g>
-      );
-    }
-    if (sh === 'cyber_high' || sh === 'hightop_kicks') {
-      return (
-        <g>
-          <rect x={cx - calfW / 2 - 1} y="164" width={calfW + 2} height="13" rx="3.5" fill={shirt} />
-          <rect x={xStart} y="173" width="26" height="11" rx="4.5" fill={shoe} />
-          <rect x={xStart} y="180" width="26" height="4" rx="2" fill={sh === 'cyber_high' ? shirt : '#0f172a'} />
+        <g stroke={INK} strokeWidth="2" strokeLinejoin="round">
+          {sh === 'jordan_high' && (
+            <rect x={cx - calfW / 2 - 1} y="162" width={calfW + 2} height="13" rx="3" fill={shoe} />
+          )}
+          <rect x={xStart} y="172" width="27" height="11" rx="4.5" fill={sh === 'jordan_high' ? '#f8fafc' : shoe} />
+          <rect x={xStart + 4} y="176" width="12" height="3" rx="1" fill={sh === 'jordan_high' ? shoe : '#38bdf8'} stroke="none" />
+          <rect x={xStart - 1} y="180" width="29" height="4.5" rx="2" fill="#f8fafc" />
         </g>
       );
     }
     return (
-      <g>
-        <rect x={xStart} y="174" width="26" height="10" rx="4.5" fill={shoe} />
-        <rect x={xStart} y="180.5" width="26" height="3.5" rx="1.8" fill={sh === 'armored_kicks' ? '#eab308' : '#0f172a'} />
+      <g stroke={INK} strokeWidth="2" strokeLinejoin="round">
+        {isTallBoot && (
+          <>
+            <rect x={cx - calfW / 2 - 1.5} y="150" width={calfW + 3} height="26" rx="4" fill={shaftFill} />
+            <rect x={cx - calfW / 2 - 1.5} y="156" width={calfW + 3} height="3.8" rx="1" fill={accent} stroke="none" />
+          </>
+        )}
+        {!isTallBoot && (sh === 'hightop_neon' || sh === 'cyber_sneakers') && (
+          <rect x={cx - calfW / 2 - 1} y="164" width={calfW + 2} height="11" rx="3" fill={accent} />
+        )}
+        <rect x={xStart} y="173" width="26.5" height="11" rx="4.5" fill={sh === 'golden_greaves' ? '#facc15' : shoe} />
+        <rect x={xStart} y="180" width="26.5" height="4.2" rx="2" fill="#0f172a" />
       </g>
     );
-  };
-
-  const renderSkirtOrDressBottom = () => {
-    if (s === 'star_dress') {
-      return (
-        <g>
-          <path d="M44 102 L76 102 L91 142 L29 142 Z" fill={shirt} />
-          <path d="M35 120 L85 120 L89 131 L31 131 Z" fill={shirtHi} opacity="0.65" />
-          <path d="M40 107 L60 118 L80 107" stroke="#facc15" strokeWidth="2.5" fill="none" />
-          <polygon points="60,124 65,131 60,138 55,131" fill="#e0f2fe" />
-          <polygon points="44,129 48,135 44,141 40,135" fill={shirtHi} />
-          <polygon points="76,129 80,135 76,141 72,135" fill={shirtHi} />
-          <path d="M30 139 L90 139" stroke="#facc15" strokeWidth="3.2" />
-        </g>
-      );
-    }
-    if (s === 'crimson_gown') {
-      return (
-        <g>
-          <path d="M44 102 L60 102 L60 144 L26 140 Z" fill={shirt} />
-          <path d="M60 102 L76 102 L94 140 L60 144 Z" fill="#1e293b" />
-          <path d="M27 137 L60 141 L93 137" stroke="#facc15" strokeWidth="2.6" fill="none" />
-          <polygon points="45,120 49,126 45,132 41,126" fill="#fda4af" />
-          <polygon points="75,120 79,126 75,132 71,126" fill={shirt} />
-        </g>
-      );
-    }
-    if (s === 'sun_dress') {
-      return (
-        <g>
-          <path d="M44 102 L76 102 L92 140 L28 140 Z" fill={shirt} />
-          <path d="M29 131 L91 131 L92 138 L28 138 Z" fill="#fef08a" />
-          <rect x="42" y="100" width="36" height="6" rx="3" fill="#facc15" />
-          <circle cx="60" cy="103" r="4" fill="#ffffff" />
-        </g>
-      );
-    }
-    if (s === 'valkyrie_suit') {
-      return (
-        <g>
-          <path d="M44 104 L76 104 L88 138 L32 138 Z" fill={pant} />
-          <path d="M44 104 L60 138 L76 104 Z" fill="#f8fafc" opacity="0.24" />
-          <path d="M33 135 L87 135" stroke="#eab308" strokeWidth="3" />
-        </g>
-      );
-    }
-    if (isSkirt) {
-      return (
-        <g>
-          <path
-            d="M42 106 L78 106 L89 138 L31 138 Z"
-            fill={p === 'tennis_skirt' ? '#f8fafc' : pant}
-          />
-          {p === 'pleated_skirt' && (
-            <>
-              {[44, 52, 60, 68, 76].map((px) => (
-                <line key={px} x1={px} y1="108" x2={px + (px - 60) * 0.35} y2="137" stroke="#0f172a" strokeOpacity="0.32" strokeWidth="1.8" />
-              ))}
-              <line x1="32" y1="133" x2="88" y2="133" stroke={shirt} strokeWidth="3" />
-            </>
-          )}
-          {p === 'ruffle_skirt' && (
-            <>
-              <path d="M36 122 L84 122 L87 130 L33 130 Z" fill={pantHi} />
-              <path d="M32 132 L88 132" stroke="#facc15" strokeWidth="2.8" />
-            </>
-          )}
-          {p === 'royal_skirt' && (
-            <path d="M31 133 Q45 142 60 133 Q75 142 89 133" fill="none" stroke="#facc15" strokeWidth="3" />
-          )}
-          {p === 'tennis_skirt' && (
-            <>
-              <line x1="33" y1="131" x2="87" y2="131" stroke={shirt} strokeWidth="3.5" />
-              <line x1="33" y1="135" x2="87" y2="135" stroke="#0f172a" strokeWidth="1.5" />
-            </>
-          )}
-          <rect x="42" y="105" width="36" height="5.5" rx="2" fill="#0f172a" />
-        </g>
-      );
-    }
-    return null;
   };
 
   return (
@@ -630,306 +1349,235 @@ export const CustomCharacterSvg: React.FC<CustomCharacterSvgProps> = ({
       style={flipX ? { transform: 'scaleX(-1)' } : undefined}
       aria-hidden="true"
     >
-      {/* Floor shadow */}
-      <ellipse cx="60" cy="186" rx="34" ry="5.5" fill="rgba(0,0,0,0.42)" />
+      {/* Crisp elliptical ground shadow */}
+      <ellipse cx="60" cy="186.5" rx="34" ry="5.5" fill="rgba(0,0,0,0.48)" />
 
-      {/* Back cape for Titan Guard / Valkyrie */}
-      {(s === 'armor_vest' || s === 'valkyrie_suit') && (
+      {/* Back coat/robe silhouette */}
+      {(s === 'wizard_robe' || s === 'pirate_coat' || s === 'future_trench' || s === 'parka') && (
         <path
-          d={s === 'valkyrie_suit' ? 'M38 64 L82 64 L96 138 L24 138 Z' : 'M35 64 L85 64 L94 146 L26 146 Z'}
-          fill={s === 'valkyrie_suit' ? '#581c87' : '#991b1b'}
-          opacity="0.92"
+          d={s === 'wizard_robe' ? 'M34 66 L86 66 L95 148 L25 148 Z' : 'M38 66 L82 66 L89 136 L31 136 Z'}
+          fill={shirtDark}
+          stroke={INK}
+          strokeWidth="2.1"
+          strokeLinejoin="round"
         />
+      )}
+
+      {/* Subtle archer quiver peeking behind Samurai Haori / Archer Vest */}
+      {(s === 'samurai_haori' || s === 'archer_vest') && (
+        <g stroke={INK} strokeWidth="1.9" strokeLinejoin="round">
+          <rect x="76" y="42" width="11" height="28" rx="3" fill="#78350f" transform="rotate(18 81 56)" />
+          <line x1="82" y1="36" x2="86" y2="48" stroke="#f8fafc" strokeWidth="2.6" />
+          <line x1="87" y1="38" x2="90" y2="49" stroke="#facc15" strokeWidth="2.6" />
+        </g>
       )}
 
       {/* Back hair layer */}
       <RagdollHairBack style={look.hairStyle} hair={hair} hairDark={hairDark} hairHi={hairHi} accent={shirt} />
 
-      {/* LONG ARTICULATED TUBULAR RAGDOLL LEGS (exact COLLECT ALL HEROES style with pin joints!) */}
+      {/* Ink-outlined articulated ragdoll legs */}
       <g>
-        {/* Thighs */}
+        {/* Dark outline pass */}
+        <g stroke={INK} strokeLinecap="round">
+          <line x1="49" y1="108" x2="48" y2="142" strokeWidth={thighW + 4.4} />
+          <line x1="71" y1="108" x2="72" y2="142" strokeWidth={thighW + 4.4} />
+          <line x1="48" y1="142" x2="48" y2="174" strokeWidth={calfW + 4.4} />
+          <line x1="72" y1="142" x2="72" y2="174" strokeWidth={calfW + 4.4} />
+        </g>
+        {/* Fill pass */}
         <line
           x1="49" y1="108" x2="48" y2="142"
-          stroke={isSkirt || isDress || p === 'combat_leggings' ? (p === 'combat_leggings' ? pant : skin) : pant}
-          strokeWidth={thighW} strokeLinecap="round"
+          stroke={legFill}
+          strokeWidth={p === 'samurai_hakama' || p === 'shinobi_hakama' || p === 'parachute_pants' ? thighW + 4 : thighW}
+          strokeLinecap="round"
         />
         <line
           x1="71" y1="108" x2="72" y2="142"
-          stroke={isSkirt || isDress || p === 'combat_leggings' ? (p === 'combat_leggings' ? pant : skin) : pant}
-          strokeWidth={thighW} strokeLinecap="round"
+          stroke={legFill}
+          strokeWidth={p === 'samurai_hakama' || p === 'shinobi_hakama' || p === 'parachute_pants' ? thighW + 4 : thighW}
+          strokeLinecap="round"
         />
-        {/* Calves */}
         <line
           x1="48" y1="142" x2="48" y2="174"
-          stroke={bareLowerLeg && p !== 'combat_leggings' ? skin : pant}
-          strokeWidth={calfW} strokeLinecap="round"
+          stroke={calfFill}
+          strokeWidth={p === 'samurai_hakama' || p === 'shinobi_hakama' || p === 'parachute_pants' ? calfW + 3 : calfW}
+          strokeLinecap="round"
         />
         <line
           x1="72" y1="142" x2="72" y2="174"
-          stroke={bareLowerLeg && p !== 'combat_leggings' ? skin : pant}
-          strokeWidth={calfW} strokeLinecap="round"
+          stroke={calfFill}
+          strokeWidth={p === 'samurai_hakama' || p === 'shinobi_hakama' || p === 'parachute_pants' ? calfW + 3 : calfW}
+          strokeLinecap="round"
         />
-        {/* Subtle cel highlights on legs */}
-        <line x1="46" y1="114" x2="45.5" y2="138" stroke="#ffffff" strokeOpacity="0.18" strokeWidth="2.6" strokeLinecap="round" />
-        <line x1="69" y1="114" x2="69.5" y2="138" stroke="#ffffff" strokeOpacity="0.18" strokeWidth="2.6" strokeLinecap="round" />
 
-        {/* Signature round knee joint pins! */}
-        <circle cx="48" cy="142" r={isGirl ? 3.2 : 3.7} fill={pinColor} />
-        <circle cx="72" cy="142" r={isGirl ? 3.2 : 3.7} fill={pinColor} />
+        {/* Knee joint pins */}
+        <circle cx="48" cy="142" r={isGirl ? 3.2 : 3.7} fill={p === 'robotic_legs' ? '#38bdf8' : pantDark} stroke={INK} strokeWidth="1" />
+        <circle cx="72" cy="142" r={isGirl ? 3.2 : 3.7} fill={p === 'robotic_legs' ? '#38bdf8' : pantDark} stroke={INK} strokeWidth="1" />
 
-        {/* Bottom Style Specific Gear */}
-        {p === 'cargo_joggers' && (
-          <g>
-            <rect x="37" y="122" width="7" height="12" rx="2" fill={pantHi} />
-            <rect x="76" y="122" width="7" height="12" rx="2" fill={pantHi} />
-            <rect x="40.5" y="138" width="15" height="9" rx="3" fill="#0f172a" />
-            <rect x="64.5" y="138" width="15" height="9" rx="3" fill="#0f172a" />
-            <rect x="42" y="140" width="12" height="2" rx="1" fill={shirt} />
-            <rect x="66" y="140" width="12" height="2" rx="1" fill={shirt} />
+        {/* Pants tailored overlays */}
+        {(p === 'cyber_joggers' || p === 'cargo_pants' || p === 'tech_cargo' || p === 'parachute_pants') && (
+          <g stroke={INK} strokeWidth="1.7">
+            <rect x="37" y="122" width="7.5" height="12" rx="2" fill={p === 'tech_cargo' ? '#0f172a' : pantHi} />
+            <rect x="75.5" y="122" width="7.5" height="12" rx="2" fill={p === 'tech_cargo' ? '#0f172a' : pantHi} />
+            {p === 'cyber_joggers' && (
+              <>
+                <rect x="40" y="138" width="16" height="8.5" rx="2.5" fill="#0f172a" />
+                <rect x="64" y="138" width="16" height="8.5" rx="2.5" fill="#0f172a" />
+                <line x1="42" y1="142" x2="54" y2="142" stroke="#38bdf8" strokeWidth="2.2" />
+                <line x1="66" y1="142" x2="78" y2="142" stroke="#38bdf8" strokeWidth="2.2" />
+              </>
+            )}
+            {p === 'tech_cargo' && (
+              <>
+                <line x1="41" y1="133" x2="39" y2="150" stroke="#2dd4bf" strokeWidth="2.4" />
+                <line x1="79" y1="133" x2="81" y2="150" stroke="#2dd4bf" strokeWidth="2.4" />
+              </>
+            )}
           </g>
         )}
-        {p === 'tactical_pants' && (
-          <g>
-            <rect x="40" y="121" width="17" height="4.5" rx="1.5" fill="#0f172a" />
-            <rect x="63" y="121" width="17" height="4.5" rx="1.5" fill="#0f172a" />
-            <rect x="41" y="138" width="14" height="10" rx="3" fill="#0f172a" />
-            <rect x="65" y="138" width="14" height="10" rx="3" fill="#0f172a" />
-            <rect x="40" y="106" width="40" height="6" rx="2" fill="#0f172a" />
-            <rect x="55" y="106" width="10" height="6" rx="1" fill="#facc15" />
+        {p === 'armored_shin' && (
+          <g stroke={INK} strokeWidth="1.8">
+            <rect x="40" y="138" width="16" height="29" rx="3.5" fill="#475569" />
+            <rect x="64" y="138" width="16" height="29" rx="3.5" fill="#475569" />
+            <rect x="43" y="140" width="10" height="5" rx="2" fill="#dc2626" />
+            <rect x="67" y="140" width="10" height="5" rx="2" fill="#dc2626" />
           </g>
         )}
-        {p === 'shin_guards' && (
-          <g>
-            <rect x="41" y="144" width="14" height="24" rx="3" fill="#0f172a" />
-            <rect x="65" y="144" width="14" height="24" rx="3" fill="#0f172a" />
-            <rect x="46.5" y="147" width="3" height="18" rx="1" fill="#facc15" />
-            <rect x="70.5" y="147" width="3" height="18" rx="1" fill="#facc15" />
+        {p === 'samurai_hakama' && (
+          <g stroke={INK} strokeWidth="1.8">
+            <rect x="39" y="106" width="42" height="7" rx="2" fill="#dc2626" />
+            <line x1="48" y1="115" x2="46" y2="168" stroke="#0f172a" strokeOpacity="0.45" strokeWidth="2.2" />
+            <line x1="72" y1="115" x2="74" y2="168" stroke="#0f172a" strokeOpacity="0.45" strokeWidth="2.2" />
           </g>
         )}
-        {p === 'ripped_jeans' && (
-          <g>
-            <rect x="43" y="135" width="10" height="4" rx="1.5" fill={skin} />
-            <rect x="67" y="148" width="10" height="3.5" rx="1.5" fill={skin} />
+        {p === 'pleated_skirt' && (
+          <g stroke={INK} strokeWidth="2" strokeLinejoin="round">
+            <path d="M40 105 L80 105 L91 138 L29 138 Z" fill={pant} />
+            {[46, 54, 60, 66, 74].map((px) => (
+              <line key={px} x1={px} y1="107" x2={px + (px - 60) * 0.4} y2="137" stroke={INK} strokeWidth="1.6" opacity="0.5" />
+            ))}
+            <line x1="31" y1="133" x2="89" y2="133" stroke="#f8fafc" strokeWidth="2.4" opacity="0.8" />
+          </g>
+        )}
+        {p === 'shorts_leggings' && (
+          <path d="M39 105 L81 105 L83 130 L63 130 L60 119 L57 130 L37 130 Z" fill="#0f172a" stroke={INK} strokeWidth="1.8" />
+        )}
+        {p === 'cyber_shorts' && (
+          <g stroke={INK} strokeWidth="1.8">
+            <path d="M39 105 L81 105 L83 132 L63 132 L60 120 L57 132 L37 132 Z" fill={pant} />
+            <line x1="38" y1="130" x2="57" y2="130" stroke="#ec4899" strokeWidth="3" />
+            <line x1="63" y1="130" x2="82" y2="130" stroke="#38bdf8" strokeWidth="3" />
+          </g>
+        )}
+        {p === 'knight_greaves' && (
+          <g stroke={INK} strokeWidth="1.8">
+            <rect x="40" y="138" width="16" height="30" rx="3" fill="#e2e8f0" />
+            <rect x="64" y="138" width="16" height="30" rx="3" fill="#e2e8f0" />
+            <circle cx="48" cy="142" r="3" fill="#facc15" />
+            <circle cx="72" cy="142" r="3" fill="#facc15" />
+          </g>
+        )}
+        {p === 'ninja_wraps' && (
+          <g stroke="#e2e8f0" strokeWidth="3" strokeLinecap="round">
+            <line x1="41" y1="149" x2="55" y2="153" />
+            <line x1="41" y1="158" x2="55" y2="162" />
+            <line x1="65" y1="153" x2="79" y2="149" />
+            <line x1="65" y1="162" x2="79" y2="158" />
           </g>
         )}
         {p === 'track_pants' && (
-          <g stroke="#f8fafc" strokeWidth="2.8" strokeLinecap="round" opacity="0.8">
+          <g stroke="#f8fafc" strokeWidth="2.8" strokeLinecap="round">
             <line x1="41.5" y1="112" x2="41.5" y2="168" />
             <line x1="78.5" y1="112" x2="78.5" y2="168" />
           </g>
         )}
-        {p === 'combat_leggings' && (
-          <g>
-            <line x1="45" y1="112" x2="44" y2="168" stroke={shirt} strokeWidth="3" strokeOpacity="0.6" />
-            <line x1="75" y1="112" x2="76" y2="168" stroke={shirt} strokeWidth="3" strokeOpacity="0.6" />
-            <rect x="41" y="139" width="14" height="8" rx="2.5" fill="#0f172a" />
-            <rect x="65" y="139" width="14" height="8" rx="2.5" fill="#0f172a" />
+        {p === 'torn_jeans' && (
+          <g stroke={INK} strokeWidth="1">
+            <rect x="43" y="135" width="10" height="4.5" rx="1" fill={skin} />
+            <rect x="67" y="148" width="10" height="4" rx="1" fill={skin} />
           </g>
         )}
-        {isShorts && (
+        {p === 'fire_pants' && (
           <g>
-            <path d="M40 105 L80 105 L83 132 L63 132 L60 120 L57 132 L37 132 Z" fill={pant} />
-            <rect x="40" y="105" width="40" height="5.5" rx="1.5" fill="#0f172a" />
-            <rect x="74" y="114" width="9" height="12" rx="2" fill={pantHi} />
+            <polygon points="41,170 44,150 48,160 52,146 56,170" fill="#f97316" />
+            <polygon points="65,170 68,148 72,160 76,152 79,170" fill="#facc15" />
           </g>
         )}
 
-        {/* Shoes / Boots / Heels */}
+        {/* Shoes */}
         {renderShoe(48, false)}
         {renderShoe(72, true)}
       </g>
 
-      {/* Jointed Tubular Arms with circular elbow pin joints! */}
+      {/* Ink-outlined articulated ragdoll arms */}
       <g>
-        <line x1={60 - shoulderHalf} y1="68" x2={60 - shoulderHalf - 9} y2="88" stroke={isLongSleeve ? (s === 'crop_bomber' || s === 'moto_jacket' ? '#1e293b' : s === 'varsity_crop' ? '#f8fafc' : shirtDark) : skin} strokeWidth={isGirl ? 10 : 12} strokeLinecap="round" />
-        <line x1={60 - shoulderHalf - 9} y1="88" x2={60 - shoulderHalf - 5} y2="110" stroke={isLongSleeve ? (s === 'crop_bomber' || s === 'moto_jacket' ? '#1e293b' : s === 'varsity_crop' ? '#f8fafc' : shirtDark) : skin} strokeWidth={isGirl ? 9.5 : 11} strokeLinecap="round" />
-        <line x1={60 + shoulderHalf} y1="68" x2={60 + shoulderHalf + 9} y2="88" stroke={isLongSleeve ? (s === 'crop_bomber' || s === 'moto_jacket' ? '#1e293b' : s === 'varsity_crop' ? '#f8fafc' : shirtDark) : skin} strokeWidth={isGirl ? 10 : 12} strokeLinecap="round" />
-        <line x1={60 + shoulderHalf + 9} y1="88" x2={60 + shoulderHalf + 5} y2="110" stroke={isLongSleeve ? (s === 'crop_bomber' || s === 'moto_jacket' ? '#1e293b' : s === 'varsity_crop' ? '#f8fafc' : shirtDark) : skin} strokeWidth={isGirl ? 9.5 : 11} strokeLinecap="round" />
-        {/* Hands */}
-        <circle cx={60 - shoulderHalf - 5} cy="111" r={isGirl ? 4.8 : 5.6} fill={skin} />
-        <circle cx={60 + shoulderHalf + 5} cy="111" r={isGirl ? 4.8 : 5.6} fill={skin} />
-        {/* Joint pins */}
-        <circle cx={60 - shoulderHalf - 9} cy="88" r="2.6" fill="rgba(15,23,42,0.38)" />
-        <circle cx={60 + shoulderHalf + 9} cy="88" r="2.6" fill="rgba(15,23,42,0.38)" />
+        <g stroke={INK} strokeLinecap="round">
+          <line x1={60 - shoulderHalf} y1="68" x2={60 - shoulderHalf - 9} y2="88" strokeWidth={isGirl ? 14.2 : 16.4} />
+          <line x1={60 - shoulderHalf - 9} y1="88" x2={60 - shoulderHalf - 5} y2="110" strokeWidth={isGirl ? 13.7 : 15.4} />
+          <line x1={60 + shoulderHalf} y1="68" x2={60 + shoulderHalf + 9} y2="88" strokeWidth={isGirl ? 14.2 : 16.4} />
+          <line x1={60 + shoulderHalf + 9} y1="88" x2={60 + shoulderHalf + 5} y2="110" strokeWidth={isGirl ? 13.7 : 15.4} />
+        </g>
+        <line x1={60 - shoulderHalf} y1="68" x2={60 - shoulderHalf - 9} y2="88" stroke={isSleeveless ? skin : sleeveColor} strokeWidth={isGirl ? 10 : 12} strokeLinecap="round" />
+        <line x1={60 - shoulderHalf - 9} y1="88" x2={60 - shoulderHalf - 5} y2="110" stroke={isSleeveless ? skin : sleeveColor} strokeWidth={isGirl ? 9.5 : 11} strokeLinecap="round" />
+        <line x1={60 + shoulderHalf} y1="68" x2={60 + shoulderHalf + 9} y2="88" stroke={isSleeveless ? skin : sleeveColor} strokeWidth={isGirl ? 10 : 12} strokeLinecap="round" />
+        <line x1={60 + shoulderHalf + 9} y1="88" x2={60 + shoulderHalf + 5} y2="110" stroke={isSleeveless ? skin : sleeveColor} strokeWidth={isGirl ? 9.5 : 11} strokeLinecap="round" />
+        <circle cx={60 - shoulderHalf - 5} cy="111" r={isGirl ? 4.8 : 5.6} fill={skin} stroke={INK} strokeWidth="2" />
+        <circle cx={60 + shoulderHalf + 5} cy="111" r={isGirl ? 4.8 : 5.6} fill={skin} stroke={INK} strokeWidth="2" />
+        <circle cx={60 - shoulderHalf - 9} cy="88" r="2.6" fill="rgba(15,23,42,0.42)" />
+        <circle cx={60 + shoulderHalf + 9} cy="88" r="2.6" fill="rgba(15,23,42,0.42)" />
       </g>
 
-      {/* Crop midriff */}
-      {isCrop && (
-        <rect x={60 - waistHalf + 1} y={torsoBot - 16} width={waistHalf * 2 - 2} height="16" rx="4" fill={skin} />
+      {/* Real-world tailored jacket / armor torso */}
+      <TopGarmentSvg style={s} shirt={shirt} shoulderHalf={shoulderHalf} waistHalf={waistHalf} />
+
+      {/* Wizard Robe Front Skirt */}
+      {s === 'wizard_robe' && (
+        <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round">
+          <path d="M43 102 L77 102 L91 144 L29 144 Z" fill={shirt} />
+          <line x1="60" y1="102" x2="60" y2="144" stroke="#facc15" strokeWidth="3.5" />
+          <line x1="30" y1="140" x2="90" y2="140" stroke="#facc15" strokeWidth="3" />
+        </g>
       )}
 
-      {/* Torso / Top / Dress Bodice */}
+      {/* Neck & Crisp Ink-Outlined Rounded-Rect Ragdoll Head */}
+      <rect x="54" y="52" width="12" height="12" rx="4" fill={darkenHex(skin, 0.85)} stroke={INK} strokeWidth="1.8" />
+      <circle cx="39" cy="40" r="4.5" fill={skin} stroke={INK} strokeWidth="2" />
+      <circle cx="81" cy="40" r="4.5" fill={skin} stroke={INK} strokeWidth="2" />
+      <rect x="40" y="20" width="40" height="38" rx={isGirl ? 16 : 13} fill={skin} stroke={INK} strokeWidth="2.2" />
+
+      {/* Expressive Face */}
       <g>
-        <path
-          d={`M${60 - shoulderHalf} ${torsoTop} L${60 + shoulderHalf} ${torsoTop} L${60 + waistHalf} ${isCrop ? torsoBot - 14 : torsoBot} L${60 - waistHalf} ${isCrop ? torsoBot - 14 : torsoBot} Z`}
-          fill={s === 'tech_hoodie' ? '#334155' : shirt}
-        />
-        {/* Crisp left highlight edge */}
-        <rect x={60 - shoulderHalf + 4} y={torsoTop + 4} width="6" height={isCrop ? 26 : 38} rx="3" fill="#ffffff" opacity="0.14" />
-
-        {/* Boy Tops */}
-        {s === 'tech_hoodie' && (
-          <g>
-            <path d={`M${60 - shoulderHalf} 62 L${60 + shoulderHalf} 62 L${60 + shoulderHalf - 3} 80 L${60 - shoulderHalf + 3} 80 Z`} fill={shirt} />
-            <line x1="60" y1="62" x2="60" y2="109" stroke={shirtHi} strokeWidth="2.8" />
-            <path d="M44 62 L51 84 M76 62 L69 84 M45 76 L75 76" stroke="#0f172a" strokeWidth="3.2" strokeLinecap="round" />
-            <rect x="56" y="72.5" width="8" height="7" rx="2" fill={shirtHi} />
-          </g>
-        )}
-        {s === 'moto_jacket' && (
-          <g>
-            <rect x="52" y="62" width="16" height="47" fill="#f8fafc" />
-            <line x1="51.5" y1="62" x2="51.5" y2="109" stroke="#facc15" strokeWidth="2.6" />
-            <line x1="68.5" y1="62" x2="68.5" y2="109" stroke="#facc15" strokeWidth="2.6" />
-            <ellipse cx={60 - shoulderHalf + 1} cy="67" rx="8.5" ry="6" fill="#18181b" />
-            <ellipse cx={60 + shoulderHalf - 1} cy="67" rx="8.5" ry="6" fill="#18181b" />
-          </g>
-        )}
-        {s === 'ronin_haori' && (
-          <g>
-            <rect x="52" y="62" width="16" height="47" fill="#0f172a" />
-            <line x1="51" y1="62" x2="51" y2="109" stroke="#facc15" strokeWidth="2.8" />
-            <line x1="69" y1="62" x2="69" y2="109" stroke="#facc15" strokeWidth="2.8" />
-            <rect x={60 - waistHalf - 1} y="95" width={waistHalf * 2 + 2} height="9" rx="2" fill="#dc2626" />
-            <circle cx="60" cy="99.5" r="3.5" fill="#facc15" />
-          </g>
-        )}
-        {s === 'armor_vest' && (
-          <g>
-            <rect x="43" y="68" width="34" height="17" rx="4" fill={shirtDark} />
-            <rect x="46" y="88" width="28" height="17" rx="3" fill="#1e293b" />
-            <circle cx="60" cy="76.5" r="5" fill="#38bdf8" />
-            <circle cx="60" cy="76.5" r="2.2" fill="#e0f2fe" />
-            <ellipse cx={60 - shoulderHalf + 1} cy="67" rx="9" ry="6.5" fill="#eab308" />
-            <ellipse cx={60 + shoulderHalf - 1} cy="67" rx="9" ry="6.5" fill="#eab308" />
-          </g>
-        )}
-        {s === 'varsity_jersey' && (
-          <g>
-            <rect x="40" y="74" width="40" height="7" fill={shirtHi} opacity="0.9" />
-            <text x="60" y="99" textAnchor="middle" fill="#f8fafc" fontSize="19" fontWeight="900" fontFamily="sans-serif">7</text>
-          </g>
-        )}
-        {s === 'street_bomber' && (
-          <g>
-            <rect x="50" y="62" width="20" height="47" fill="#18181b" />
-            <path d="M51 64 Q60 80 69 64" fill="none" stroke="#facc15" strokeWidth="2.8" strokeLinecap="round" />
-            <circle cx="60" cy="76" r="3.2" fill="#facc15" />
-            <rect x="43" y="70" width="5" height="9" rx="1" fill="#facc15" />
-          </g>
-        )}
-
-        {/* Girl Dresses & Stylish Tops */}
-        {s === 'star_dress' && (
-          <g>
-            <ellipse cx={60 - shoulderHalf} cy="67" rx="7.5" ry="5.5" fill={shirtHi} />
-            <ellipse cx={60 + shoulderHalf} cy="67" rx="7.5" ry="5.5" fill={shirtHi} />
-            <path d="M50 62 L70 62 L60 76 Z" fill={skin} />
-            <polygon points="60,79 65,86 60,93 55,86" fill="#e0f2fe" />
-            <rect x={60 - waistHalf - 1} y="97" width={waistHalf * 2 + 2} height="6" rx="2" fill="#facc15" />
-            <circle cx="60" cy="100" r="4" fill="#fef08a" />
-          </g>
-        )}
-        {s === 'crimson_gown' && (
-          <g>
-            <rect x="60" y="62" width={shoulderHalf} height="42" fill="#1e293b" />
-            <path d={`M${60 - shoulderHalf - 2} 62 L${60 + shoulderHalf + 2} 62 L60 71 Z`} fill="#f8fafc" />
-            <rect x={60 - waistHalf - 1} y="96" width={waistHalf * 2 + 2} height="7" rx="2" fill="#facc15" />
-            <polygon points="60,82 65,88 60,94 55,88" fill="#fda4af" />
-          </g>
-        )}
-        {s === 'sun_dress' && (
-          <g>
-            <path d="M44 62 Q60 74 76 62" fill={skin} />
-            <ellipse cx={60 - shoulderHalf} cy="69" rx="6.5" ry="4.5" fill="#fef08a" />
-            <ellipse cx={60 + shoulderHalf} cy="69" rx="6.5" ry="4.5" fill="#fef08a" />
-            <rect x="46" y="76" width="28" height="4" rx="2" fill="#fef08a" opacity="0.85" />
-          </g>
-        )}
-        {s === 'valkyrie_suit' && (
-          <g>
-            <path d="M53 62 L67 62 L64 106 L56 106 Z" fill="#f8fafc" />
-            <ellipse cx={60 - shoulderHalf} cy="66" rx="8.5" ry="5.5" fill="#facc15" />
-            <ellipse cx={60 + shoulderHalf} cy="66" rx="8.5" ry="5.5" fill="#facc15" />
-            <rect x={60 - waistHalf - 1} y="98" width={waistHalf * 2 + 2} height="6" rx="2" fill="#facc15" />
-            <polygon points="60,79 65,86 60,93 55,86" fill="#38bdf8" />
-          </g>
-        )}
-        {s === 'crop_bomber' && (
-          <g>
-            <rect x="53" y="62" width="14" height="33" fill="#1e293b" />
-            <path d="M60 72 L52 67 L53 76 Z M60 72 L68 67 L67 76 Z" fill="#facc15" />
-            <rect x={60 - waistHalf - 1} y="90" width={waistHalf * 2 + 2} height="5.5" rx="2" fill={shirtDark} />
-          </g>
-        )}
-        {s === 'kunoichi_top' && (
-          <g>
-            <path d="M44 62 L60 88 L76 62" stroke="#f8fafc" strokeWidth="3.5" fill="none" />
-            <rect x={60 - waistHalf - 1} y="96" width={waistHalf * 2 + 2} height="9" rx="2" fill="#0f172a" />
-            <rect x="55" y="95" width="10" height="11" rx="2" fill="#2dd4bf" />
-          </g>
-        )}
-        {s === 'idol_jacket' && (
-          <g>
-            <rect x="52" y="62" width="16" height="47" fill="#1e293b" />
-            <polygon points="60,75 66,84 60,93 54,84" fill="#38bdf8" />
-            <rect x={60 - waistHalf - 1} y="100" width={waistHalf * 2 + 2} height="4.5" rx="1.5" fill="#facc15" />
-          </g>
-        )}
-        {s === 'varsity_crop' && (
-          <g>
-            <rect x="51" y="62" width="18" height="33" fill="#18181b" />
-            <rect x="44" y="70" width="5" height="9" rx="1" fill="#f8fafc" />
-            <rect x={60 - waistHalf - 1} y="90" width={waistHalf * 2 + 2} height="5" fill="#18181b" />
-          </g>
-        )}
-      </g>
-
-      {/* Skirt / Full Dress Flare Layer */}
-      {renderSkirtOrDressBottom()}
-
-      {/* Neck & Borderless Rounded-Rect Ragdoll Head */}
-      <rect x="54" y="52" width="12" height="12" rx="4" fill={darkenHex(skin, 0.85)} />
-      <circle cx="39" cy="40" r="4.2" fill={skin} />
-      <circle cx="81" cy="40" r="4.2" fill={skin} />
-      <rect x="40" y="20" width="40" height="38" rx={isGirl ? 16 : 13} fill={skin} />
-
-      {/* Face (crisp comic eyes matching in-game ragdolls) */}
-      <g>
-        <ellipse cx="51" cy="40" rx="4.4" ry={isGirl ? 4.8 : 4.0} fill="#ffffff" />
-        <ellipse cx="69" cy="40" rx="4.4" ry={isGirl ? 4.8 : 4.0} fill="#ffffff" />
-        <circle cx="52" cy="40.2" r="2.4" fill="#0f172a" />
-        <circle cx="70" cy="40.2" r="2.4" fill="#0f172a" />
-        <circle cx="53" cy="38.8" r="1" fill="#ffffff" />
-        <circle cx="71" cy="38.8" r="1" fill="#ffffff" />
+        <ellipse cx="51" cy="40.5" rx="4.4" ry={isGirl ? 4.8 : 4.0} fill="#ffffff" stroke={INK} strokeWidth="1.2" />
+        <ellipse cx="69" cy="40.5" rx="4.4" ry={isGirl ? 4.8 : 4.0} fill="#ffffff" stroke={INK} strokeWidth="1.2" />
+        <circle cx="52" cy="40.7" r="2.4" fill="#0f172a" />
+        <circle cx="70" cy="40.7" r="2.4" fill="#0f172a" />
+        <circle cx="53" cy="39.3" r="1" fill="#ffffff" />
+        <circle cx="71" cy="39.3" r="1" fill="#ffffff" />
         {isGirl && (
           <g stroke="#0f172a" strokeWidth="1.9" strokeLinecap="round">
-            <line x1="46" y1="36" x2="55" y2="35.5" />
-            <line x1="65" y1="35.5" x2="74" y2="36" />
+            <line x1="46" y1="36.2" x2="55" y2="35.6" />
+            <line x1="65" y1="35.6" x2="74" y2="36.2" />
           </g>
         )}
-        <line x1="46" y1="32.5" x2="55" y2="34" stroke={hairDark} strokeWidth={isGirl ? 1.8 : 2.6} strokeLinecap="round" />
-        <line x1="65" y1="34" x2="74" y2="32.5" stroke={hairDark} strokeWidth={isGirl ? 1.8 : 2.6} strokeLinecap="round" />
+        <line x1="46" y1="33" x2="55" y2="34.5" stroke={hairDark} strokeWidth={isGirl ? 1.8 : 2.6} strokeLinecap="round" />
+        <line x1="65" y1="34.5" x2="74" y2="33" stroke={hairDark} strokeWidth={isGirl ? 1.8 : 2.6} strokeLinecap="round" />
         {isGirl && (
           <>
-            <ellipse cx="45" cy="46.5" rx="3.3" ry="1.6" fill="#fb7185" opacity="0.5" />
-            <ellipse cx="75" cy="46.5" rx="3.3" ry="1.6" fill="#fb7185" opacity="0.5" />
+            <ellipse cx="45" cy="47" rx="3.4" ry="1.6" fill="#fb7185" opacity="0.52" />
+            <ellipse cx="75" cy="47" rx="3.4" ry="1.6" fill="#fb7185" opacity="0.52" />
           </>
         )}
-        <path d="M54.5 49 Q60 52.5 65.5 49" fill="none" stroke={isGirl ? '#be123c' : '#7c2d12'} strokeWidth="2.1" strokeLinecap="round" />
+        <path d="M54.5 49.5 Q60 53 65.5 49.5" fill="none" stroke={isGirl ? '#be123c' : '#7c2d12'} strokeWidth="2.1" strokeLinecap="round" />
       </g>
 
-      {/* Beard/Mustache (for reference Boy hair+beard combos) */}
       <RagdollBeard style={look.hairStyle} hair={hair} hairDark={hairDark} />
-
-      {/* Front hair */}
       <RagdollHairFront style={look.hairStyle} hair={hair} hairDark={hairDark} hairHi={hairHi} accent={shirt} />
     </svg>
   );
 };
 
 /* -------------------------------------------------------------------------- */
-/* Vibrant Flat-Vector Ragdoll Outfit Card (matches COLLECT ALL HEROES!)      */
+/* Vibrant Spotlight Signature Outfit Card                                    */
 /* -------------------------------------------------------------------------- */
 
 interface SignatureOutfitCardArtProps {
@@ -961,31 +1609,29 @@ export const SignatureOutfitCardArt: React.FC<SignatureOutfitCardArtProps> = ({
       className={`relative overflow-hidden flex items-center justify-center ${className}`}
       style={{ backgroundColor: outfit.backdropHex }}
     >
-      {/* Flat-vector diagonal stripe & star arena backdrop (zero blur, zero anime!) */}
       <svg
         viewBox="0 0 140 190"
         className="absolute inset-0 w-full h-full"
         preserveAspectRatio="xMidYMid slice"
         aria-hidden="true"
       >
-        <polygon points="0,120 140,15 140,56 0,162" fill={outfit.stripeHex} opacity="0.45" />
-        <polygon points="0,165 140,60 140,86 0,190" fill={outfit.accentHex} opacity="0.24" />
-        <polygon points="18,22 21,29 28,30 22,35 24,42 18,38 12,42 14,35 8,30 15,29" fill="#ffffff" opacity="0.32" />
-        <polygon points="116,44 119,50 125,51 120,55 122,61 116,57 110,61 112,55 107,51 113,50" fill={outfit.accentHex} opacity="0.65" />
-        <rect x="0" y="148" width="140" height="42" fill="#090d16" opacity="0.45" />
-        <line x1="0" y1="148" x2="140" y2="148" stroke={outfit.accentHex} strokeWidth="2" opacity="0.65" />
+        {/* Dynamic diagonal speed stripes & spotlight glow */}
+        <polygon points="0,120 140,12 140,56 0,164" fill={outfit.stripeHex} opacity="0.48" />
+        <polygon points="0,166 140,58 140,86 0,190" fill={outfit.accentHex} opacity="0.22" />
+        <ellipse cx="70" cy="144" rx="46" ry="12" fill={outfit.accentHex} opacity="0.26" />
+        <rect x="0" y="148" width="140" height="42" fill="#070a12" opacity="0.48" />
+        <line x1="0" y1="148" x2="140" y2="148" stroke={outfit.accentHex} strokeWidth="2.2" opacity="0.72" />
       </svg>
 
-      {/* Exact matching Ragdoll Character */}
       <div className="relative z-10 -mt-3 transition-transform duration-200 group-hover:scale-105">
-        <CustomCharacterSvg look={look} size={96} />
+        <CustomCharacterSvg look={look} size={102} />
       </div>
     </div>
   );
 };
 
 /* -------------------------------------------------------------------------- */
-/* Individual Visual Thumbnail Cards (Matches Reference Hairstyle Sheets!)    */
+/* Crisp Ink-Outlined Studio Thumbnails for ALL 108 Catalog Pieces!           */
 /* -------------------------------------------------------------------------- */
 
 export type OutfitThumbCategory = 'hair' | 'shirt' | 'pant' | 'shoe';
@@ -1002,21 +1648,20 @@ export const OutfitItemThumbSvg: React.FC<OutfitItemThumbSvgProps> = ({
   category,
   styleId,
   color,
-  size = 46,
+  size = 50,
 }) => {
   const dark = darkenHex(color, 0.68);
   const hi = lightenHex(color, 0.3);
 
   if (category === 'hair') {
     const h = styleId as CustomHairStyle;
-    // Reuse the EXACT same ragdoll hair & beard components inside a clean centered head crop!
     return (
       <svg viewBox="20 0 80 78" width={size} height={size} aria-hidden="true">
         <RagdollHairBack style={h} hair={color} hairDark={dark} hairHi={hi} accent="#38bdf8" />
-        <rect x="54" y="52" width="12" height="12" rx="4" fill="#e2a878" opacity="0.6" />
-        <circle cx="39" cy="40" r="4.2" fill="#f4c29f" />
-        <circle cx="81" cy="40" r="4.2" fill="#f4c29f" />
-        <rect x="40" y="20" width="40" height="38" rx="15" fill="#f4c29f" />
+        <rect x="54" y="52" width="12" height="12" rx="4" fill="#e2a878" stroke={INK} strokeWidth="1.6" />
+        <circle cx="39" cy="40" r="4.5" fill="#f4c29f" stroke={INK} strokeWidth="1.8" />
+        <circle cx="81" cy="40" r="4.5" fill="#f4c29f" stroke={INK} strokeWidth="1.8" />
+        <rect x="40" y="20" width="40" height="38" rx="15" fill="#f4c29f" stroke={INK} strokeWidth="2.1" />
         <RagdollBeard style={h} hair={color} hairDark={dark} />
         <RagdollHairFront style={h} hair={color} hairDark={dark} hairHi={hi} accent="#38bdf8" />
       </svg>
@@ -1025,127 +1670,46 @@ export const OutfitItemThumbSvg: React.FC<OutfitItemThumbSvgProps> = ({
 
   if (category === 'shirt') {
     const s = styleId as CustomShirtStyle;
-    const isDress = isFullDressStyle(s);
-    const crop = s === 'crop_bomber' || s === 'varsity_crop';
+    const isVest = s === 'archer_vest' || s === 'tactical_vest' || s === 'punk_vest';
+    const sleeveFill =
+      s === 'cyber_hoodie'
+        ? '#334155'
+        : s === 'varsity_jacket' || s === 'karate_gi'
+          ? '#f8fafc'
+          : s === 'skeleton_hoodie'
+            ? '#0f172a'
+            : s === 'infernal_jacket' || s === 'leather_biker' || s === 'ninja_gi'
+              ? '#1e293b'
+              : s === 'flannel_layer'
+                ? color
+                : dark;
     return (
-      <svg viewBox="0 0 64 64" width={size} height={size} aria-hidden="true">
-        {s !== 'armor_vest' && (
-          <>
-            <path d="M18 12 L6 26 L12 34 L20 25 Z" fill={s === 'crop_bomber' || s === 'moto_jacket' ? '#1e293b' : s === 'varsity_crop' ? '#f8fafc' : dark} />
-            <path d="M46 12 L58 26 L52 34 L44 25 Z" fill={s === 'crop_bomber' || s === 'moto_jacket' ? '#1e293b' : s === 'varsity_crop' ? '#f8fafc' : dark} />
-          </>
+      <svg viewBox="23 51 74 62" width={size} height={size} aria-hidden="true">
+        {!isVest && (
+          <g stroke={INK} strokeWidth="2.1" strokeLinejoin="round">
+            <path d="M40 62 L26 80 L33 88 L43 75 Z" fill={sleeveFill} />
+            <path d="M80 62 L94 80 L87 88 L77 75 Z" fill={sleeveFill} />
+            {/* Ribbed sleeve cuffs */}
+            <path d="M26 80 L33 88" stroke={INK} strokeWidth="3.5" strokeLinecap="round" />
+            <path d="M94 80 L87 88" stroke={INK} strokeWidth="3.5" strokeLinecap="round" />
+          </g>
         )}
-        {isDress ? (
-          <>
-            <path d="M18 12 L46 12 L42 32 L54 56 L10 56 L22 32 Z" fill={color} />
-            <rect x="20" y="30" width="24" height="5" rx="2" fill="#facc15" />
-            {s === 'crimson_gown' && <path d="M32 12 L46 12 L42 32 L54 56 L32 56 Z" fill="#1e293b" />}
-            {s === 'star_dress' && <polygon points="32,39 37,46 32,53 27,46" fill="#e0f2fe" />}
-            {s === 'sun_dress' && <rect x="11" y="49" width="42" height="5" fill="#fef08a" />}
-            {s === 'valkyrie_suit' && (
-              <>
-                <ellipse cx="17" cy="14" rx="6" ry="4" fill="#facc15" />
-                <ellipse cx="47" cy="14" rx="6" ry="4" fill="#facc15" />
-              </>
-            )}
-          </>
-        ) : (
-          <>
-            <path d={crop ? 'M18 12 L46 12 L42 40 L22 40 Z' : 'M17 12 L47 12 L43 52 L21 52 Z'} fill={s === 'tech_hoodie' ? '#334155' : color} />
-            {s === 'tech_hoodie' && (
-              <>
-                <rect x="18" y="12" width="28" height="16" fill={color} />
-                <line x1="32" y1="12" x2="32" y2="52" stroke={hi} strokeWidth="2.4" />
-              </>
-            )}
-            {s === 'moto_jacket' && <rect x="27" y="12" width="10" height="40" fill="#f8fafc" />}
-            {s === 'ronin_haori' && (
-              <>
-                <rect x="27" y="12" width="10" height="40" fill="#0f172a" />
-                <rect x="20" y="40" width="24" height="7" rx="2" fill="#dc2626" />
-              </>
-            )}
-            {s === 'armor_vest' && <circle cx="32" cy="27" r="5" fill="#38bdf8" />}
-            {s === 'varsity_jersey' && <text x="32" y="40" textAnchor="middle" fill="#f8fafc" fontSize="18" fontWeight="900">7</text>}
-            {s === 'street_bomber' && <rect x="26" y="12" width="12" height="40" fill="#18181b" />}
-            {s === 'crop_bomber' && <rect x="27" y="12" width="10" height="28" fill="#1e293b" />}
-            {s === 'kunoichi_top' && <rect x="20" y="41" width="24" height="8" rx="2" fill="#0f172a" />}
-            {s === 'idol_jacket' && <polygon points="32,22 38,32 32,42 26,32" fill="#38bdf8" />}
-          </>
-        )}
+        <TopGarmentSvg style={s} shirt={color} shoulderHalf={21} waistHalf={18} />
       </svg>
     );
   }
 
   if (category === 'pant') {
-    const p = styleId as CustomPantStyle;
-    const isSkirt = p === 'pleated_skirt' || p === 'ruffle_skirt' || p === 'royal_skirt' || p === 'tennis_skirt';
-    const isShorts = p === 'combat_shorts' || p === 'cargo_shorts';
     return (
-      <svg viewBox="0 0 64 64" width={size} height={size} aria-hidden="true">
-        {isSkirt ? (
-          <>
-            <path d="M18 14 L46 14 L54 49 L10 49 Z" fill={p === 'tennis_skirt' ? '#f8fafc' : color} />
-            <line x1="12" y1="43" x2="52" y2="43" stroke={p === 'royal_skirt' ? '#facc15' : '#ec4899'} strokeWidth="3.2" />
-            <rect x="18" y="14" width="28" height="5" fill="#0f172a" />
-          </>
-        ) : (
-          <>
-            <path d={isShorts ? 'M18 12 L46 12 L49 38 L34 38 L32 27 L30 38 L15 38 Z' : 'M18 12 L46 12 L48 54 L35 54 L32 28 L29 54 L16 54 Z'} fill={color} />
-            <rect x="18" y="12" width="28" height="5" fill="#0f172a" />
-            {(p === 'cargo_joggers' || p === 'cargo_shorts') && (
-              <>
-                <rect x="11" y="24" width="7" height="10" rx="1.5" fill={hi} />
-                <rect x="46" y="24" width="7" height="10" rx="1.5" fill={hi} />
-              </>
-            )}
-            {p === 'shin_guards' && (
-              <>
-                <rect x="17" y="34" width="12" height="18" rx="2" fill="#0f172a" stroke="#facc15" strokeWidth="1.5" />
-                <rect x="35" y="34" width="12" height="18" rx="2" fill="#0f172a" stroke="#facc15" strokeWidth="1.5" />
-              </>
-            )}
-            {p === 'track_pants' && (
-              <>
-                <line x1="19" y1="18" x2="18" y2="52" stroke="#f8fafc" strokeWidth="2.4" />
-                <line x1="45" y1="18" x2="46" y2="52" stroke="#f8fafc" strokeWidth="2.4" />
-              </>
-            )}
-          </>
-        )}
+      <svg viewBox="4 6 56 54" width={size} height={size} aria-hidden="true">
+        <PantsThumbSvg style={styleId as CustomPantStyle} color={color} />
       </svg>
     );
   }
 
-  // Shoes
-  const sh = styleId as CustomShoeStyle;
-  const tall = sh === 'combat_boots' || sh === 'platform_boots' || sh === 'valkyrie_boots' || sh === 'cyber_high' || sh === 'hightop_kicks';
   return (
-    <svg viewBox="0 0 64 64" width={size} height={size} aria-hidden="true">
-      {sh === 'ribbon_heels' && (
-        <>
-          <line x1="20" y1="16" x2="34" y2="26" stroke="#fef3c7" strokeWidth="2.5" strokeLinecap="round" />
-          <line x1="34" y1="16" x2="20" y2="26" stroke="#fef3c7" strokeWidth="2.5" strokeLinecap="round" />
-        </>
-      )}
-      <path
-        d={
-          sh === 'valkyrie_boots'
-            ? 'M18 10 L35 10 L37 37 L54 41 L54 50 L15 50 Z'
-            : tall
-              ? 'M16 18 L34 18 L36 36 L55 40 L55 50 L14 50 Z'
-              : 'M14 32 L34 32 L56 39 L56 50 L14 50 Z'
-        }
-        fill={color}
-      />
-      <rect
-        x="13"
-        y="45"
-        width="44"
-        height={sh === 'platform_boots' ? 9 : 5.5}
-        rx="2"
-        fill={sh === 'cyber_high' ? '#2dd4bf' : sh === 'valkyrie_boots' || sh === 'armored_kicks' ? '#eab308' : '#0f172a'}
-      />
+    <svg viewBox="4 4 58 54" width={size} height={size} aria-hidden="true">
+      <FootwearThumbSvg style={styleId as CustomShoeStyle} color={color} />
     </svg>
   );
 };

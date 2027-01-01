@@ -2765,7 +2765,7 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
                 {customSubTab === 'outfits' ? (
                   /* Exclusive Gender Ragdoll Outfit Gallery — 100% Gameplay Match */
                   <div className="space-y-2">
-                    <div className="grid grid-cols-3 gap-2 max-h-[360px] overflow-y-auto pr-0.5">
+                    <div className="grid grid-cols-3 gap-2 max-h-[390px] overflow-y-auto pr-0.5">
                       {genderOutfits.map((outfit) => {
                         const isEquipped = matchedOutfit?.id === outfit.id;
                         return (
@@ -2811,8 +2811,8 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
                     <div className="flex items-center justify-between text-[10px] text-slate-400 px-0.5">
                       <span>
                         {curGender === 'girl'
-                          ? '6 Girl Dresses & Outfits · Switch to Boy for Men Sets'
-                          : '6 Boy Hero Outfits · Switch to Girl for Dresses & Sets'}
+                          ? '8 Girl Presets · 40 Hairs · 30 Tops · 20 Bottoms · 18 Shoes'
+                          : '8 Boy Presets · 40 Hairs · 30 Tops · 20 Bottoms · 18 Shoes'}
                       </span>
                       <button
                         type="button"
@@ -2824,12 +2824,12 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
                     </div>
                   </div>
                 ) : customSubTab === 'mix' ? (
-                  /* Exclusive Gender Mix & Match with Ragdoll-Exact Thumbnails */
+                  /* Mega Outfit Sheet Mix & Match with Ragdoll-Exact Thumbnails */
                   <div className="space-y-2.5">
                     <div className="grid grid-cols-5 gap-1 bg-[#141a29] p-1 rounded-lg border border-white/10">
                       {([
                         { id: 'hair' as const, label: 'Hair' },
-                        { id: 'shirt' as const, label: curGender === 'girl' ? 'Dresses' : 'Tops' },
+                        { id: 'shirt' as const, label: 'Tops' },
                         { id: 'pant' as const, label: 'Bottoms' },
                         { id: 'shoe' as const, label: 'Shoes' },
                         { id: 'skin' as const, label: 'Skin' },
@@ -2886,13 +2886,15 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
                                   : 'bg-[#121828] border-white/10 text-slate-300 hover:border-white/30'
                               }`}
                             >
-                              <OutfitItemThumbSvg
-                                category="hair"
-                                styleId={opt.id}
-                                color={curLook.hairColor}
-                                gender={curGender}
-                                size={46}
-                              />
+                              <div className="w-full aspect-square flex items-center justify-center rounded-lg bg-[#1e293b]/80 p-1">
+                                <OutfitItemThumbSvg
+                                  category="hair"
+                                  styleId={opt.id}
+                                  color={curLook.hairColor}
+                                  gender={curGender}
+                                  size={50}
+                                />
+                              </div>
                               <span className="text-[9.5px] font-bold leading-tight truncate w-full text-center">
                                 {opt.label}
                               </span>
@@ -2918,26 +2920,28 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
 
                     {mixCat === 'shirt' && (
                       <div className="space-y-2.5">
-                        <div className="grid grid-cols-3 gap-1.5">
+                        <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5 max-h-[260px] overflow-y-auto pr-0.5">
                           {genderShirts.map((opt) => (
                             <button
                               key={opt.id}
                               type="button"
                               onClick={() => updateCustomLook({ shirtStyle: opt.id })}
-                              className={`flex flex-col items-center gap-1 p-2 rounded-xl border cursor-pointer transition-colors ${
+                              className={`flex flex-col items-center gap-0.5 p-1.5 rounded-xl border cursor-pointer transition-colors ${
                                 curLook.shirtStyle === opt.id
                                   ? 'bg-cyan-500/20 border-cyan-300 text-white'
                                   : 'bg-[#121828] border-white/10 text-slate-300 hover:border-white/30'
                               }`}
                             >
-                              <OutfitItemThumbSvg
-                                category="shirt"
-                                styleId={opt.id}
-                                color={curLook.shirtColor}
-                                gender={curGender}
-                                size={44}
-                              />
-                              <span className="text-[10px] font-bold leading-tight truncate w-full text-center">
+                              <div className="w-full aspect-square flex items-center justify-center rounded-lg bg-[#1e293b]/80 p-1">
+                                <OutfitItemThumbSvg
+                                  category="shirt"
+                                  styleId={opt.id}
+                                  color={curLook.shirtColor}
+                                  gender={curGender}
+                                  size={50}
+                                />
+                              </div>
+                              <span className="text-[9.5px] font-bold leading-tight truncate w-full text-center">
                                 {opt.label}
                               </span>
                             </button>
@@ -2962,26 +2966,28 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
 
                     {mixCat === 'pant' && (
                       <div className="space-y-2.5">
-                        <div className="grid grid-cols-3 gap-1.5">
+                        <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5 max-h-[260px] overflow-y-auto pr-0.5">
                           {genderPants.map((opt) => (
                             <button
                               key={opt.id}
                               type="button"
                               onClick={() => updateCustomLook({ pantStyle: opt.id })}
-                              className={`flex flex-col items-center gap-1 p-2 rounded-xl border cursor-pointer transition-colors ${
+                              className={`flex flex-col items-center gap-0.5 p-1.5 rounded-xl border cursor-pointer transition-colors ${
                                 curLook.pantStyle === opt.id
                                   ? 'bg-cyan-500/20 border-cyan-300 text-white'
                                   : 'bg-[#121828] border-white/10 text-slate-300 hover:border-white/30'
                               }`}
                             >
-                              <OutfitItemThumbSvg
-                                category="pant"
-                                styleId={opt.id}
-                                color={curLook.pantColor}
-                                gender={curGender}
-                                size={44}
-                              />
-                              <span className="text-[10px] font-bold leading-tight truncate w-full text-center">
+                              <div className="w-full aspect-square flex items-center justify-center rounded-lg bg-[#1e293b]/80 p-1">
+                                <OutfitItemThumbSvg
+                                  category="pant"
+                                  styleId={opt.id}
+                                  color={curLook.pantColor}
+                                  gender={curGender}
+                                  size={50}
+                                />
+                              </div>
+                              <span className="text-[9.5px] font-bold leading-tight truncate w-full text-center">
                                 {opt.label}
                               </span>
                             </button>
@@ -3006,26 +3012,28 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
 
                     {mixCat === 'shoe' && (
                       <div className="space-y-2.5">
-                        <div className="grid grid-cols-2 gap-1.5">
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-[260px] overflow-y-auto pr-0.5">
                           {genderShoes.map((opt) => (
                             <button
                               key={opt.id}
                               type="button"
                               onClick={() => updateCustomLook({ shoeStyle: opt.id })}
-                              className={`flex items-center gap-2.5 p-2 rounded-xl border cursor-pointer transition-colors ${
+                              className={`flex flex-col items-center gap-0.5 p-1.5 rounded-xl border cursor-pointer transition-colors ${
                                 curLook.shoeStyle === opt.id
                                   ? 'bg-cyan-500/20 border-cyan-300 text-white'
                                   : 'bg-[#121828] border-white/10 text-slate-300 hover:border-white/30'
                               }`}
                             >
-                              <OutfitItemThumbSvg
-                                category="shoe"
-                                styleId={opt.id}
-                                color={curLook.shoeColor}
-                                gender={curGender}
-                                size={42}
-                              />
-                              <span className="text-[11px] font-bold truncate">{opt.label}</span>
+                              <div className="w-full aspect-square flex items-center justify-center rounded-lg bg-[#1e293b]/80 p-1">
+                                <OutfitItemThumbSvg
+                                  category="shoe"
+                                  styleId={opt.id}
+                                  color={curLook.shoeColor}
+                                  gender={curGender}
+                                  size={50}
+                                />
+                              </div>
+                              <span className="text-[9.5px] font-bold leading-tight truncate w-full text-center">{opt.label}</span>
                             </button>
                           ))}
                         </div>
