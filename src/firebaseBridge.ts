@@ -216,6 +216,7 @@ const lastCloudPvpByUid = new Map<string, { pvpHeads: number; pvpWins: number; p
 const lastRawSchemaByUid = new Map<string, Record<string, unknown>>();
 const lastWriteDiagByPath = new Map<string, Record<string, unknown>>();
 const lastSyncedSignatureByUid = new Map<string, string>();
+const pvpRosterFallbackByUid = new Set<string>();
 let playerWriteChain: Promise<void> = Promise.resolve();
 
 function enqueuePlayerWrite<T>(task: () => Promise<T>): Promise<T> {
@@ -246,8 +247,17 @@ function asFirestoreTimestamp(val: unknown): Timestamp | null {
   return null;
 }
 
-function buildProfileSyncSignature(displayName: string, progress: PlayerProgress): string {
-  return JSON.stringify({ displayName, progress });
+function buildProfileSyncSignature(
+  displayName: string,
+  progress: PlayerProgress,
+  includePvpRoster = true
+): string {
+  if (includePvpRoster) {
+    return JSON.stringify({ displayName, progress });
+  }
+  const { pvpRoster: _omit, ...core } = progress;
+  void _omit;
+  return JSON.stringify({ displayName, core });
 }
 
 function recordCloudSnapshotMeta(uid: string, rawCloud: Record<string, unknown>): CloudPlayerDocMeta {
@@ -387,9 +397,13 @@ async function writePlayerDocCleanly(
   const writeMode = useUpdate ? 'updateDoc' : 'setDoc';
   let writtenPayloadKeys: string[] = [];
 
+  const shouldIncludeRoster = Boolean(safe.pvpRoster) && !pvpRosterFallbackByUid.has(uid);
+  let savedWithRoster = shouldIncludeRoster;
+  let actualWriteMode = writeMode;
+
   try {
     if (useUpdate) {
-      const updatePayload: Record<string, unknown> = {
+      const coreUpdatePayload: Record<string, unknown> = {
         displayName,
         username: safe.username,
         skulls: safe.skulls,
@@ -402,13 +416,60 @@ async function writePlayerDocCleanly(
         upgrades: safe.upgrades,
         updatedAt: serverTimestamp(),
       };
-      if (safe.pvpRoster) {
-        updatePayload.pvpRoster = sanitizePvpRoster(safe.pvpRoster);
-      }
+      const updatePayload: Record<string, unknown> = shouldIncludeRoster && safe.pvpRoster
+        ? { ...coreUpdatePayload, pvpRoster: sanitizePvpRoster(safe.pvpRoster) }
+        : coreUpdatePayload;
       writtenPayloadKeys = Object.keys(updatePayload);
-      await updateDoc(playerRef, updatePayload);
+      try {
+        await updateDoc(playerRef, updatePayload);
+      } catch (updateErr) {
+        const updateErrCode =
+          updateErr && typeof updateErr === 'object' && 'code' in updateErr
+            ? String((updateErr as { code: unknown }).code)
+            : '';
+        if (updateErrCode !== 'permission-denied' || !shouldIncludeRoster || !safe.pvpRoster) {
+          throw updateErr;
+        }
+        // Step 2: Retry full clean document write (preserves uid & createdAt) for legacy docs
+        let repaired = false;
+        if (meta.hasValidCreatedAt && meta.existingCreatedAt) {
+          const repairPayload: Record<string, unknown> = {
+            uid,
+            ...coreUpdatePayload,
+            pvpRoster: sanitizePvpRoster(safe.pvpRoster),
+            createdAt: meta.existingCreatedAt,
+          };
+          writtenPayloadKeys = Object.keys(repairPayload);
+          actualWriteMode = 'setDoc:repairWithRoster';
+          try {
+            await setDoc(playerRef, repairPayload);
+            repaired = true;
+          } catch (repairErr) {
+            const repairCode =
+              repairErr && typeof repairErr === 'object' && 'code' in repairErr
+                ? String((repairErr as { code: unknown }).code)
+                : '';
+            if (repairCode !== 'permission-denied') {
+              throw repairErr;
+            }
+          }
+        }
+        if (!repaired) {
+          // Step 3: Verify whether live rules specifically reject pvpRoster while allowing core profile saves
+          writtenPayloadKeys = Object.keys(coreUpdatePayload);
+          actualWriteMode = 'updateDoc:coreOnly';
+          await updateDoc(playerRef, coreUpdatePayload);
+          savedWithRoster = false;
+          pvpRosterFallbackByUid.add(uid);
+          console.warn(
+            '[fb-sync] Core profile saved to Firestore, but live rules rejected the pvpRoster field on players/' +
+              uid +
+              '. Custom outfit & PvP roster upgrades are kept saved locally for this session.'
+          );
+        }
+      }
     } else {
-      const fullPayload: Record<string, unknown> = {
+      const coreFullPayload: Record<string, unknown> = {
         uid,
         displayName,
         username: safe.username,
@@ -426,11 +487,31 @@ async function writePlayerDocCleanly(
             : serverTimestamp(),
         updatedAt: serverTimestamp(),
       };
-      if (safe.pvpRoster) {
-        fullPayload.pvpRoster = sanitizePvpRoster(safe.pvpRoster);
-      }
+      const fullPayload: Record<string, unknown> = shouldIncludeRoster && safe.pvpRoster
+        ? { ...coreFullPayload, pvpRoster: sanitizePvpRoster(safe.pvpRoster) }
+        : coreFullPayload;
       writtenPayloadKeys = Object.keys(fullPayload);
-      await setDoc(playerRef, fullPayload);
+      try {
+        await setDoc(playerRef, fullPayload);
+      } catch (setErr) {
+        const setErrCode =
+          setErr && typeof setErr === 'object' && 'code' in setErr
+            ? String((setErr as { code: unknown }).code)
+            : '';
+        if (setErrCode !== 'permission-denied' || !shouldIncludeRoster || !safe.pvpRoster) {
+          throw setErr;
+        }
+        writtenPayloadKeys = Object.keys(coreFullPayload);
+        actualWriteMode = 'setDoc:coreOnly';
+        await setDoc(playerRef, coreFullPayload);
+        savedWithRoster = false;
+        pvpRosterFallbackByUid.add(uid);
+        console.warn(
+          '[fb-sync] Core profile saved to Firestore, but live rules rejected the pvpRoster field on players/' +
+            uid +
+            '. Custom outfit & PvP roster upgrades are kept saved locally for this session.'
+        );
+      }
     }
   } catch (err) {
     const errCode =
@@ -438,7 +519,7 @@ async function writePlayerDocCleanly(
     const rawInfo = lastRawSchemaByUid.get(uid);
     const diagPayload: Record<string, unknown> = {
       caller,
-      writeMode,
+      writeMode: actualWriteMode,
       errCode,
       exists: meta.exists,
       hasValidUid: meta.hasValidUid,
@@ -476,6 +557,22 @@ async function writePlayerDocCleanly(
         arms: safe.upgrades.unlockedArms.length,
         replayBool: typeof safe.upgrades.replayEnabled === 'boolean',
       },
+      pvpRosterDiag: safe.pvpRoster
+        ? {
+            keysCount: Object.keys(safe.pvpRoster).length,
+            activeMode: safe.pvpRoster.activeMode,
+            selectedHero: safe.pvpRoster.selectedReadymadeHero,
+            unlockedCount: safe.pvpRoster.unlockedReadymadeHeroes.length,
+            unlockedItems: safe.pvpRoster.unlockedReadymadeHeroes,
+            lookKeysCount: Object.keys(safe.pvpRoster.customLook).length,
+            look: safe.pvpRoster.customLook,
+            levels: safe.pvpRoster.customLevels,
+          }
+        : null,
+      rawUsernameMatchesSafe:
+        rawInfo && typeof rawInfo.usernameLen === 'number'
+          ? claimedUsernameByUid.get(uid) === safe.username
+          : null,
     };
     lastWriteDiagByPath.set(`players/${uid}`, diagPayload);
     console.error('[fb-write-diag]', JSON.stringify(diagPayload));
@@ -506,7 +603,10 @@ async function writePlayerDocCleanly(
     extraRootKeys: [],
     needsMigration: false,
   });
-  lastSyncedSignatureByUid.set(uid, buildProfileSyncSignature(displayName, safe));
+  lastSyncedSignatureByUid.set(
+    uid,
+    buildProfileSyncSignature(displayName, safe, savedWithRoster && !pvpRosterFallbackByUid.has(uid))
+  );
   return safe;
 }
 
@@ -751,6 +851,7 @@ export async function signOutUser(): Promise<void> {
   lastRawSchemaByUid.clear();
   lastWriteDiagByPath.clear();
   lastSyncedSignatureByUid.clear();
+  pvpRosterFallbackByUid.clear();
   await signOut(auth);
 }
 
@@ -907,7 +1008,8 @@ export async function savePlayerProfile(progressInput: PlayerProgress): Promise<
       applyMonotonicProgressFloor(uid, progressInput),
       docMeta.exists
     );
-    const signature = buildProfileSyncSignature(displayName, progress);
+    const includeRoster = !pvpRosterFallbackByUid.has(uid);
+    const signature = buildProfileSyncSignature(displayName, progress, includeRoster);
     if (
       docMeta.exists &&
       docMeta.hasValidUid &&

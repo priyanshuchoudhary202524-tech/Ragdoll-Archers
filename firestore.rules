@@ -23,7 +23,9 @@ service cloud.firestore {
     }
 
     function isValidUsernameOrEmpty(name) {
-      return name is string && (name == '' || isValidUsername(name));
+      return name is string
+        ? (name == '' ? true : isValidUsername(name))
+        : false;
     }
 
     function incoming() {
@@ -43,10 +45,15 @@ service cloud.firestore {
     }
 
     function isValidStringList(val, maxItems, maxItemLen) {
-      return val is list
-        && val.size() >= 1
-        && val.size() <= maxItems
-        && isValidString(val[0], 1, maxItemLen);
+      return val is list && val.size() >= 1 && val.size() <= maxItems
+        ? isValidString(val[0], 1, maxItemLen)
+        : false;
+    }
+
+    function isValidOptionalStringList(val, maxItems, maxItemLen) {
+      return val is list && val.size() <= maxItems
+        ? (val.size() == 0 ? true : isValidString(val[0], 1, maxItemLen))
+        : false;
     }
 
     function isValidUpgradesMap(u) {
@@ -100,7 +107,9 @@ service cloud.firestore {
     }
 
     function isValidHexColor(val) {
-      return val is string && val.matches('^#[0-9a-fA-F]{6}$');
+      return val is string && val.size() == 7
+        ? val[0:1] == '#'
+        : false;
     }
 
     function isValidCustomLook(look) {
@@ -152,6 +161,7 @@ service cloud.firestore {
 
     function isValidPvpRoster(r) {
       return r is map
+        && r.size() == 5
         && r.keys().hasAll([
           'activeMode',
           'selectedReadymadeHero',
@@ -159,16 +169,11 @@ service cloud.firestore {
           'customLook',
           'customLevels'
         ])
-        && r.keys().hasOnly([
-          'activeMode',
-          'selectedReadymadeHero',
-          'unlockedReadymadeHeroes',
-          'customLook',
-          'customLevels'
-        ])
         && r.activeMode in ['custom', 'readymade']
-        && isValidString(r.selectedReadymadeHero, 1, 24)
-        && isValidOptionalStringList(r.unlockedReadymadeHeroes, 8, 24)
+        && r.selectedReadymadeHero in ['trident', 'ember', 'crimson', 'jester', 'ratmech']
+        && r.unlockedReadymadeHeroes is list
+        && r.unlockedReadymadeHeroes.size() <= 8
+        && r.unlockedReadymadeHeroes.hasOnly(['trident', 'ember', 'crimson', 'jester', 'ratmech'])
         && isValidCustomLook(r.customLook)
         && isValidCustomLevels(r.customLevels);
     }
@@ -217,7 +222,7 @@ service cloud.firestore {
         && isIntInRange(data.pvpWins, 0, 999999)
         && isIntInRange(data.pvpMatches, 0, 999999)
         && isValidUpgradesMap(data.upgrades)
-        && (!('pvpRoster' in data) || isValidPvpRoster(data.pvpRoster))
+        && ('pvpRoster' in data ? isValidPvpRoster(data.pvpRoster) : true)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -321,12 +326,6 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    function isValidOptionalStringList(val, maxItems, maxItemLen) {
-      return val is list
-        && val.size() <= maxItems
-        && (val.size() == 0 || isValidString(val[0], 1, maxItemLen));
-    }
-
     function isValidPvpPresence(data, userId) {
       return data.keys().hasAll([
           'uid',
@@ -424,12 +423,12 @@ service cloud.firestore {
         && isVerifiedUser()
         && isOwner(playerId)
         && isValidPlayerProfile(incoming(), playerId)
-        && (!('uid' in existing()) || !(existing().uid is string) || existing().uid == '' || incoming().uid == existing().uid)
+        && ('uid' in existing() && existing().uid is string && existing().uid != '' ? incoming().uid == existing().uid : true)
         && incoming().updatedAt == request.time
-        && (!('username' in existing()) || !(existing().username is string) || existing().username == '' || incoming().username == existing().username)
-        && (!('pvpHeads' in existing()) || !(existing().pvpHeads is int) || (incoming().pvpHeads >= existing().pvpHeads && incoming().pvpHeads <= existing().pvpHeads + 5))
-        && (!('pvpWins' in existing()) || !(existing().pvpWins is int) || (incoming().pvpWins >= existing().pvpWins && incoming().pvpWins <= existing().pvpWins + 5))
-        && (!('pvpMatches' in existing()) || !(existing().pvpMatches is int) || (incoming().pvpMatches >= existing().pvpMatches && incoming().pvpMatches <= existing().pvpMatches + 5));
+        && ('username' in existing() && existing().username is string && existing().username != '' ? incoming().username == existing().username : true)
+        && ('pvpHeads' in existing() && existing().pvpHeads is int ? (incoming().pvpHeads >= existing().pvpHeads && incoming().pvpHeads <= existing().pvpHeads + 5) : true)
+        && ('pvpWins' in existing() && existing().pvpWins is int ? (incoming().pvpWins >= existing().pvpWins && incoming().pvpWins <= existing().pvpWins + 5) : true)
+        && ('pvpMatches' in existing() && existing().pvpMatches is int ? (incoming().pvpMatches >= existing().pvpMatches && incoming().pvpMatches <= existing().pvpMatches + 5) : true);
 
       allow delete: if false;
     }
@@ -448,11 +447,11 @@ service cloud.firestore {
         && isVerifiedUser()
         && isOwner(playerId)
         && isValidLeaderboardEntry(incoming(), playerId)
-        && (!('uid' in existing()) || !(existing().uid is string) || existing().uid == '' || incoming().uid == existing().uid)
+        && ('uid' in existing() && existing().uid is string && existing().uid != '' ? incoming().uid == existing().uid : true)
         && incoming().updatedAt == request.time
-        && (!('username' in existing()) || !(existing().username is string) || existing().username == '' || incoming().username == existing().username)
-        && (!('pvpHeads' in existing()) || !(existing().pvpHeads is int) || (incoming().pvpHeads >= existing().pvpHeads && incoming().pvpHeads <= existing().pvpHeads + 5))
-        && (!('pvpWins' in existing()) || !(existing().pvpWins is int) || (incoming().pvpWins >= existing().pvpWins && incoming().pvpWins <= existing().pvpWins + 5));
+        && ('username' in existing() && existing().username is string && existing().username != '' ? incoming().username == existing().username : true)
+        && ('pvpHeads' in existing() && existing().pvpHeads is int ? (incoming().pvpHeads >= existing().pvpHeads && incoming().pvpHeads <= existing().pvpHeads + 5) : true)
+        && ('pvpWins' in existing() && existing().pvpWins is int ? (incoming().pvpWins >= existing().pvpWins && incoming().pvpWins <= existing().pvpWins + 5) : true);
 
       allow delete: if false;
     }

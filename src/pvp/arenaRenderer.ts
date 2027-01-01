@@ -15,6 +15,7 @@ import type { PvpBarrelNet, PvpFighterNet, PvpProjectileNet, PvpSnapshot } from 
 import {
   DEFAULT_CUSTOM_LOOK_BOY,
   darkenHex,
+  isFullDressStyle,
   lightenHex,
   type CustomCharacterConfig,
 } from './customCharacter';
@@ -3332,25 +3333,99 @@ export class PvpArenaRenderer {
       const hairHi = lightenHex(hair, 0.25);
       const shirt = look.shirtColor;
 
-      // Back hair layers
-      if (look.hairStyle === 'ponytail') {
+      // Back hair layers (ALL Boy & Girl reference sheet styles + extras)
+      const hs = look.hairStyle;
+      if (hs === 'high_pony') {
         ctx.fillStyle = hairDark;
         ctx.beginPath();
         ctx.moveTo(-14, -18);
-        ctx.quadraticCurveTo(-32, -10 + Math.sin(t * 7) * 3, -24, 16 + Math.sin(t * 7) * 4);
-        ctx.quadraticCurveTo(-18, 8, -14, -4);
+        ctx.quadraticCurveTo(-34, -14 + Math.sin(t * 7) * 3, -25, 19 + Math.sin(t * 7) * 4);
+        ctx.quadraticCurveTo(-18, 9, -14, -4);
         ctx.closePath();
         ctx.fill();
         ctx.fillStyle = shirt;
         ctx.beginPath();
         ctx.arc(-15, -16, 4.5, 0, Math.PI * 2);
         ctx.fill();
-      } else if (look.hairStyle === 'long_wavy') {
+      } else if (hs === 'side_pony') {
         ctx.fillStyle = hairDark;
         ctx.beginPath();
-        ctx.roundRect(-21, -22, 42, 44, 15);
+        ctx.moveTo(-14, -14);
+        ctx.quadraticCurveTo(-30, -2 + Math.sin(t * 6) * 2.5, -24, 28 + Math.sin(t * 6) * 3);
+        ctx.lineTo(-14, 16);
+        ctx.closePath();
         ctx.fill();
-      } else if (look.hairStyle === 'twin_buns') {
+        ctx.fillStyle = shirt;
+        ctx.beginPath();
+        ctx.arc(-15, -13, 3.8, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (hs === 'twin_tails') {
+        ctx.fillStyle = hairDark;
+        ctx.beginPath();
+        ctx.moveTo(-14, -16);
+        ctx.quadraticCurveTo(-32, -8 + Math.sin(t * 6) * 2.5, -24, 22);
+        ctx.lineTo(-14, 12);
+        ctx.closePath();
+        ctx.moveTo(14, -16);
+        ctx.quadraticCurveTo(32, -8 + Math.sin(t * 6) * 2.5, 24, 22);
+        ctx.lineTo(14, 12);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = shirt;
+        ctx.beginPath();
+        ctx.arc(-16, -15, 3.8, 0, Math.PI * 2);
+        ctx.arc(16, -15, 3.8, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (hs === 'twin_braids') {
+        ctx.fillStyle = hairDark;
+        ctx.beginPath();
+        ctx.roundRect(-22, -8, 8, 30, 4);
+        ctx.roundRect(14, -8, 8, 30, 4);
+        ctx.fill();
+        ctx.fillStyle = shirt;
+        ctx.fillRect(-23, 14, 10, 4);
+        ctx.fillRect(13, 14, 10, 4);
+      } else if (hs === 'side_braid') {
+        ctx.fillStyle = hairDark;
+        ctx.beginPath();
+        ctx.moveTo(-14, -14);
+        ctx.quadraticCurveTo(-25, 4, -22, 34 + Math.sin(t * 6) * 3);
+        ctx.lineTo(-13, 30);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = hairHi;
+        ctx.lineWidth = 2;
+        for (const by of [-2, 8, 18]) {
+          ctx.beginPath();
+          ctx.moveTo(-22, by);
+          ctx.lineTo(-14, by + 3);
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(-24, 26, 11, 4.5);
+      } else if (hs === 'long_wavy' || hs === 'side_locks' || hs === 'royal_crown') {
+        ctx.fillStyle = hairDark;
+        ctx.beginPath();
+        ctx.roundRect(-22, -20, 44, 52, 16);
+        ctx.fill();
+        if (hs === 'royal_crown') {
+          ctx.fillStyle = '#facc15';
+          ctx.beginPath();
+          ctx.moveTo(-14, -22);
+          ctx.lineTo(-11, -34);
+          ctx.lineTo(-5, -26);
+          ctx.lineTo(0, -37);
+          ctx.lineTo(5, -26);
+          ctx.lineTo(11, -34);
+          ctx.lineTo(14, -22);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = '#ec4899';
+          ctx.beginPath();
+          ctx.arc(0, -28, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (hs === 'twin_buns') {
         ctx.fillStyle = hairDark;
         ctx.beginPath();
         ctx.arc(-19, -24, 9.5, 0, Math.PI * 2);
@@ -3361,7 +3436,75 @@ export class PvpArenaRenderer {
         ctx.arc(-21, -26, 3.2, 0, Math.PI * 2);
         ctx.arc(17, -26, 3.2, 0, Math.PI * 2);
         ctx.fill();
-      } else if (look.hairStyle === 'dreads') {
+      } else if (hs === 'curly_updo') {
+        ctx.fillStyle = hairDark;
+        ctx.beginPath();
+        ctx.arc(0, -31, 9.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = hair;
+        ctx.beginPath();
+        ctx.arc(-7, -27, 6, 0, Math.PI * 2);
+        ctx.arc(7, -27, 6, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (hs === 'pinned_bun') {
+        ctx.fillStyle = hairDark;
+        ctx.beginPath();
+        ctx.arc(19, -15, 8.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(13, -21, 10, 3);
+      } else if (hs === 'bun_ponytail') {
+        ctx.fillStyle = hairDark;
+        ctx.beginPath();
+        ctx.arc(0, -31, 8.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(-14, -4);
+        ctx.quadraticCurveTo(-28, 6, -22, 24);
+        ctx.lineTo(-14, 14);
+        ctx.closePath();
+        ctx.fill();
+      } else if (hs === 'star_drills') {
+        for (const i of [0, 1, 2]) {
+          ctx.fillStyle = i % 2 === 0 ? hairDark : hair;
+          ctx.beginPath();
+          ctx.ellipse(-22 - i * 1.5, -10 + i * 11, 6.5 - i * 0.8, 7, 0, 0, Math.PI * 2);
+          ctx.ellipse(22 + i * 1.5, -10 + i * 11, 6.5 - i * 0.8, 7, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = '#facc15';
+        drawSpikyStar(ctx, -18, -22, 5, 6, 2.5);
+        drawSpikyStar(ctx, 18, -22, 5, 6, 2.5);
+      } else if (hs === 'curly_bob') {
+        ctx.fillStyle = hairDark;
+        for (const [cx, cy, cr] of [[-19, -10, 9], [19, -10, 9], [-20, 2, 8.5], [20, 2, 8.5], [-15, 10, 7], [15, 10, 7]]) {
+          ctx.beginPath();
+          ctx.arc(cx, cy, cr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (hs === 'wolf_cut') {
+        ctx.fillStyle = hairDark;
+        ctx.beginPath();
+        ctx.moveTo(-18, -14);
+        ctx.lineTo(-22, 4);
+        ctx.lineTo(-15, 0);
+        ctx.lineTo(-16, 12);
+        ctx.lineTo(16, 12);
+        ctx.lineTo(15, 0);
+        ctx.lineTo(22, 4);
+        ctx.lineTo(18, -14);
+        ctx.closePath();
+        ctx.fill();
+      } else if (hs === 'top_knot' || hs === 'manbun_beard') {
+        ctx.fillStyle = hairDark;
+        ctx.beginPath();
+        ctx.ellipse(-2, -32, 8.5, 7, -0.15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = shirt;
+        ctx.beginPath();
+        ctx.roundRect(-9, -28, 14, 4, 2);
+        ctx.fill();
+      } else if (hs === 'dreads') {
         ctx.strokeStyle = hairDark;
         ctx.lineWidth = 4.6;
         for (const lx of [-17, -12, 12, 17]) {
@@ -3370,19 +3513,24 @@ export class PvpArenaRenderer {
           ctx.lineTo(lx + (lx < 0 ? -4 : 4), 10);
           ctx.stroke();
         }
+      } else if (hs === 'wavy_beard') {
+        ctx.fillStyle = hairDark;
+        ctx.beginPath();
+        ctx.roundRect(-20, -16, 40, 26, 12);
+        ctx.fill();
       }
 
-      // Ears & face
+      // Ears & borderless rounded-rect ragdoll face
       ctx.fillStyle = skin;
       ctx.beginPath();
       ctx.arc(-16, -6, 4.2, 0, Math.PI * 2);
       ctx.arc(16, -6, 4.2, 0, Math.PI * 2);
       ctx.fill();
       ctx.beginPath();
-      ctx.roundRect(-16, -24, 32, 33, 12);
+      ctx.roundRect(-16, -24, 32, 33, isGirl ? 14 : 12);
       ctx.fill();
       ctx.strokeStyle = skinDark;
-      ctx.lineWidth = 1.4;
+      ctx.lineWidth = 1.2;
       ctx.stroke();
 
       // Eyes & brows
@@ -3402,7 +3550,7 @@ export class PvpArenaRenderer {
       ctx.arc(9.5, -8.2, 0.9, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = hairDark;
-      ctx.lineWidth = 2.4;
+      ctx.lineWidth = isGirl ? 1.8 : 2.5;
       ctx.beginPath();
       ctx.moveTo(-10, -13);
       ctx.lineTo(-2, -12);
@@ -3417,44 +3565,172 @@ export class PvpArenaRenderer {
         ctx.ellipse(11, -1, 3, 1.8, 0, 0, Math.PI * 2);
         ctx.fill();
       }
-      ctx.strokeStyle = '#7c2d12';
-      ctx.lineWidth = 2.1;
+      ctx.strokeStyle = isGirl ? '#be123c' : '#7c2d12';
+      ctx.lineWidth = 2.0;
       ctx.beginPath();
-      ctx.arc(1.5, 0.5, 4.6, 0.15, Math.PI - 0.15);
+      ctx.arc(1.5, 0.5, 4.4, 0.15, Math.PI - 0.15);
       ctx.stroke();
+
+      // Boy Hair+Beard/Mustache combos (from reference sheet!)
+      if (hs === 'quiff_beard' || hs === 'pomp_stache') {
+        ctx.fillStyle = hairDark;
+        ctx.beginPath();
+        ctx.moveTo(-15, -1);
+        ctx.quadraticCurveTo(-15, 13, 0, 14);
+        ctx.quadraticCurveTo(15, 13, 15, -1);
+        ctx.lineTo(11, -1);
+        ctx.quadraticCurveTo(9, 8, 0, 8);
+        ctx.quadraticCurveTo(-9, 8, -11, -1);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = hair;
+        ctx.beginPath();
+        ctx.roundRect(-8, 1, 16, 3.8, 1.8);
+        ctx.fill();
+      } else if (hs === 'manbun_beard' || hs === 'wavy_beard') {
+        ctx.fillStyle = hairDark;
+        ctx.beginPath();
+        ctx.moveTo(-16, -2);
+        ctx.quadraticCurveTo(-15, 18, 0, 21);
+        ctx.quadraticCurveTo(15, 18, 16, -2);
+        ctx.lineTo(11, -2);
+        ctx.quadraticCurveTo(9, 8, 0, 8);
+        ctx.quadraticCurveTo(-9, 8, -11, -2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = hair;
+        ctx.beginPath();
+        ctx.roundRect(-9, 0.5, 18, 4.2, 2);
+        ctx.fill();
+      } else if (hs === 'fade_stache') {
+        ctx.fillStyle = hairDark;
+        ctx.beginPath();
+        ctx.roundRect(-10, 1, 20, 4, 2);
+        ctx.fill();
+      } else if (hs === 'sweep_goatee') {
+        ctx.fillStyle = hairDark;
+        ctx.beginPath();
+        ctx.roundRect(-7, 1, 14, 3, 1.5);
+        ctx.roundRect(-5, 6.5, 10, 5, 2.5);
+        ctx.fill();
+      }
 
       // Front hair
       ctx.fillStyle = hair;
-      if (look.hairStyle === 'spiky') {
+      if (hs === 'spiky' || hs === 'flame_spikes') {
         ctx.beginPath();
         ctx.moveTo(-18, -14);
-        ctx.lineTo(-22, -25);
+        ctx.lineTo(-23, -27);
         ctx.lineTo(-12, -21);
-        ctx.lineTo(-8, -36);
+        ctx.lineTo(-8, hs === 'flame_spikes' ? -40 : -36);
         ctx.lineTo(0, -24);
-        ctx.lineTo(7, -38);
+        ctx.lineTo(6, hs === 'flame_spikes' ? -42 : -38);
         ctx.lineTo(12, -24);
-        ctx.lineTo(22, -31);
+        ctx.lineTo(23, -32);
         ctx.lineTo(18, -14);
         ctx.quadraticCurveTo(0, -21, -18, -14);
         ctx.closePath();
         ctx.fill();
-      } else if (look.hairStyle === 'fade') {
+        if (hs === 'flame_spikes') {
+          ctx.strokeStyle = '#facc15';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(-11, -34);
+          ctx.lineTo(0, -26);
+          ctx.lineTo(8, -36);
+          ctx.stroke();
+        }
+      } else if (hs === 'cyber_mohawk') {
+        ctx.fillStyle = hairDark;
+        ctx.fillRect(-16, -20, 32, 6);
+        ctx.fillStyle = hair;
         ctx.beginPath();
-        ctx.arc(0, -16, 17, Math.PI, Math.PI * 2);
+        ctx.moveTo(-9, -18);
+        ctx.lineTo(-7, -34);
+        ctx.lineTo(6, -39);
+        ctx.lineTo(11, -18);
         ctx.closePath();
         ctx.fill();
+        ctx.fillStyle = shirt;
+        ctx.fillRect(-2, -33, 5, 14);
+      } else if (hs === 'quiff_fade' || hs === 'quiff_beard' || hs === 'pomp_stache' || hs === 'fade_stache') {
         ctx.fillStyle = hairDark;
-        ctx.fillRect(-16, -18, 32, 4.5);
-      } else if (look.hairStyle === 'swept') {
+        ctx.fillRect(-16, -20, 32, 6);
+        ctx.fillStyle = hair;
+        ctx.beginPath();
+        ctx.moveTo(-18, -15);
+        ctx.quadraticCurveTo(-18, hs === 'pomp_stache' ? -39 : -35, 10, hs === 'pomp_stache' ? -36 : -31);
+        ctx.quadraticCurveTo(23, -24, 19, -13);
+        ctx.quadraticCurveTo(8, -21, -18, -15);
+        ctx.closePath();
+        ctx.fill();
+      } else if (hs === 'faux_hawk') {
+        ctx.fillStyle = hairDark;
+        ctx.fillRect(-16, -19, 32, 5);
+        ctx.fillStyle = hair;
+        ctx.beginPath();
+        ctx.moveTo(-16, -16);
+        ctx.quadraticCurveTo(-8, -26, 0, -39);
+        ctx.quadraticCurveTo(8, -26, 16, -16);
+        ctx.closePath();
+        ctx.fill();
+      } else if (hs === 'curtain_flow') {
+        ctx.beginPath();
+        ctx.moveTo(-19, -11);
+        ctx.quadraticCurveTo(-18, -32, 0, -24);
+        ctx.quadraticCurveTo(18, -32, 19, -11);
+        ctx.quadraticCurveTo(6, -21, 0, -15);
+        ctx.quadraticCurveTo(-6, -21, -19, -11);
+        ctx.closePath();
+        ctx.fill();
+      } else if (hs === 'shaggy_bangs' || hs === 'wolf_cut') {
+        ctx.beginPath();
+        ctx.moveTo(-18, -10);
+        ctx.quadraticCurveTo(-19, -31, 0, -30);
+        ctx.quadraticCurveTo(19, -31, 18, -10);
+        ctx.lineTo(13, -10);
+        ctx.lineTo(9, -19);
+        ctx.lineTo(2, -12);
+        ctx.lineTo(-4, -20);
+        ctx.lineTo(-10, -11);
+        ctx.closePath();
+        ctx.fill();
+      } else if (hs === 'curly_mop') {
+        for (const [cx, cy, cr] of [[-12, -22, 8], [-3, -27, 9], [7, -26, 9], [14, -20, 7.5]]) {
+          ctx.beginPath();
+          ctx.arc(cx, cy, cr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (hs === 'buzz_fade') {
+        ctx.fillStyle = hairDark;
+        ctx.beginPath();
+        ctx.arc(0, -17, 16.5, Math.PI, Math.PI * 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = hair;
+        ctx.beginPath();
+        ctx.arc(0, -20, 14, Math.PI, Math.PI * 2);
+        ctx.closePath();
+        ctx.fill();
+      } else if (hs === 'side_sweep' || hs === 'sweep_goatee' || hs === 'wavy_beard') {
         ctx.beginPath();
         ctx.moveTo(-18, -13);
-        ctx.quadraticCurveTo(-18, -33, 8, -30);
-        ctx.quadraticCurveTo(22, -26, 20, -11);
+        ctx.quadraticCurveTo(-18, -33, 10, -30);
+        ctx.quadraticCurveTo(23, -25, 20, -10);
         ctx.quadraticCurveTo(8, -21, -18, -13);
         ctx.closePath();
         ctx.fill();
-      } else if (look.hairStyle === 'dreads') {
+      } else if (hs === 'bowl_cut') {
+        ctx.beginPath();
+        ctx.arc(0, -15, 19, Math.PI, Math.PI * 2);
+        ctx.closePath();
+        ctx.fill();
+      } else if (hs === 'top_knot' || hs === 'manbun_beard') {
+        ctx.beginPath();
+        ctx.arc(0, -16, 17, Math.PI * 0.96, Math.PI * 2.04);
+        ctx.closePath();
+        ctx.fill();
+      } else if (hs === 'dreads') {
         ctx.beginPath();
         ctx.arc(0, -16, 17.5, Math.PI, Math.PI * 2);
         ctx.closePath();
@@ -3463,18 +3739,49 @@ export class PvpArenaRenderer {
         ctx.beginPath();
         ctx.roundRect(-17.5, -19, 35, 5, 2.5);
         ctx.fill();
-      } else if (look.hairStyle === 'bob') {
+      } else if (hs === 'bow_bob' || hs === 'blunt_bob' || hs === 'flick_bob') {
         ctx.beginPath();
-        ctx.moveTo(-19, 5);
+        ctx.moveTo(-19, 6);
         ctx.quadraticCurveTo(-22, -30, 0, -30);
-        ctx.quadraticCurveTo(22, -30, 19, 5);
-        ctx.lineTo(13, 5);
-        ctx.quadraticCurveTo(14, -18, 0, -18);
-        ctx.quadraticCurveTo(-14, -18, -13, 5);
+        ctx.quadraticCurveTo(22, -30, 19, 6);
+        ctx.lineTo(13, 6);
+        ctx.quadraticCurveTo(14, -17, 0, -17);
+        ctx.quadraticCurveTo(-14, -17, -13, 6);
         ctx.closePath();
         ctx.fill();
+        if (hs === 'bow_bob') {
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath();
+          ctx.moveTo(0, -24);
+          ctx.lineTo(-13, -32);
+          ctx.lineTo(-12, -19);
+          ctx.closePath();
+          ctx.moveTo(0, -24);
+          ctx.lineTo(13, -32);
+          ctx.lineTo(12, -19);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = '#dc2626';
+          ctx.beginPath();
+          ctx.arc(0, -24, 3.6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (hs === 'pixie_sweep') {
+        ctx.beginPath();
+        ctx.moveTo(-18, -4);
+        ctx.quadraticCurveTo(-20, -32, 16, -26);
+        ctx.quadraticCurveTo(22, -14, 15, -6);
+        ctx.quadraticCurveTo(6, -18, -18, -4);
+        ctx.closePath();
+        ctx.fill();
+      } else if (hs === 'side_locks') {
+        ctx.beginPath();
+        ctx.arc(0, -16, 18, Math.PI * 0.9, Math.PI * 2.1);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillRect(-19, -12, 6, 26);
+        ctx.fillRect(13, -12, 6, 26);
       } else {
-        // ponytail / twin_buns / long_wavy top bangs
         ctx.beginPath();
         ctx.arc(0, -16, 17.5, Math.PI * 0.92, Math.PI * 2.08);
         ctx.quadraticCurveTo(0, -21, -17, -13);
@@ -3956,16 +4263,35 @@ export class PvpArenaRenderer {
     const hipY = -68 + breath * 0.5;
     const isCustom = f.heroId === 'custom';
     const cLook = isCustom ? (f.customLook || DEFAULT_CUSTOM_LOOK_BOY) : undefined;
-    const isShorts = cLook?.pantStyle === 'shorts';
+    const isDressOrSkirt = Boolean(
+      cLook &&
+        (isFullDressStyle(cLook.shirtStyle) ||
+          cLook.pantStyle === 'pleated_skirt' ||
+          cLook.pantStyle === 'ruffle_skirt' ||
+          cLook.pantStyle === 'royal_skirt' ||
+          cLook.pantStyle === 'tennis_skirt')
+    );
+    const isShorts = Boolean(
+      cLook &&
+        (cLook.pantStyle === 'combat_shorts' ||
+          cLook.pantStyle === 'cargo_shorts')
+    );
+    const showBareLegs = Boolean(
+      cLook &&
+        (isShorts || isDressOrSkirt) &&
+        cLook.pantStyle !== 'combat_leggings'
+    );
     const legLColor = isCustom && cLook
-      ? cLook.pantColor
+      ? (showBareLegs ? cLook.skinTone : cLook.pantColor)
       : f.heroId === 'trident' ? '#65d61b' :
         f.heroId === 'ember' ? '#f0b992' :
         f.heroId === 'crimson' ? '#dc2626' :
         f.heroId === 'jester' ? '#fbd5b8' : '#ef4444';
     const legRColor = legLColor;
     const bootLColor = isCustom && cLook
-      ? (isShorts ? cLook.skinTone : cLook.pantStyle === 'joggers' ? darkenHex(cLook.pantColor, 0.85) : cLook.pantColor)
+      ? (showBareLegs
+          ? (cLook.shoeStyle === 'valkyrie_boots' || cLook.shoeStyle === 'platform_boots' ? darkenHex(cLook.shoeColor, 0.85) : cLook.skinTone)
+          : cLook.pantStyle === 'cargo_joggers' ? darkenHex(cLook.pantColor, 0.85) : cLook.pantColor)
       : f.heroId === 'trident' ? '#f97316' :
         f.heroId === 'ember' ? '#78350f' :
         f.heroId === 'crimson' ? '#dc2626' :
@@ -3973,13 +4299,13 @@ export class PvpArenaRenderer {
     const bootRColor =
       f.heroId === 'jester' ? '#0284c7' : bootLColor;
     const legPin = isCustom && cLook
-      ? darkenHex(cLook.pantColor, 0.72)
+      ? darkenHex(showBareLegs ? cLook.skinTone : cLook.pantColor, 0.78)
       : f.heroId === 'trident' ? '#2e7d0c' :
         f.heroId === 'ember' ? '#d4946a' :
         f.heroId === 'crimson' ? '#991b1b' :
         f.heroId === 'jester' ? '#334155' : '#991b1b';
     const bootStripe = isCustom && cLook
-      ? (cLook.shoeStyle === 'cyber_kicks' ? '#22d3ee' : cLook.pantStyle === 'joggers' ? darkenHex(cLook.pantColor, 0.65) : darkenHex(cLook.shoeColor, 0.8))
+      ? (cLook.shoeStyle === 'cyber_high' ? cLook.shirtColor : cLook.pantStyle === 'shin_guards' || cLook.shoeStyle === 'valkyrie_boots' ? '#eab308' : cLook.shoeStyle === 'ribbon_heels' ? '#fef3c7' : darkenHex(cLook.shoeColor, 0.8))
       : f.heroId === 'trident' ? '#fb923c' :
         f.heroId === 'ember' ? '#f8fafc' :
         f.heroId === 'crimson' ? '#facc15' :
@@ -4126,7 +4452,13 @@ export class PvpArenaRenderer {
     const activeGun: GunStyle = f.activeGunStyle || h.weapons[1][0].gunStyle;
     const grip = this.getGunGripStyle(activeGun);
     const armCol = isCustom && cLook
-      ? ((cLook.shirtStyle === 'hoodie' || cLook.shirtStyle === 'jacket') ? darkenHex(cLook.shirtColor, 0.82) : cLook.skinTone)
+      ? (cLook.shirtStyle === 'crop_bomber' || cLook.shirtStyle === 'moto_jacket' || cLook.shirtStyle === 'idol_jacket'
+          ? '#1e293b'
+          : cLook.shirtStyle === 'varsity_crop'
+            ? '#f8fafc'
+            : (cLook.shirtStyle === 'tech_hoodie' || cLook.shirtStyle === 'street_bomber' || cLook.shirtStyle === 'ronin_haori')
+              ? darkenHex(cLook.shirtColor, 0.78)
+              : cLook.skinTone)
       : f.heroId === 'trident' ? '#eab676' :
         f.heroId === 'ember' ? '#f0b992' :
         f.heroId === 'crimson' ? '#f6c38d' :
@@ -4258,40 +4590,176 @@ export class PvpArenaRenderer {
     if (heroId === 'custom') {
       const look = customLook || DEFAULT_CUSTOM_LOOK_BOY;
       const shirt = look.shirtColor;
-      const shirtDark = darkenHex(shirt, 0.74);
-      const shirtHi = lightenHex(shirt, 0.25);
+      const shirtDark = darkenHex(shirt, 0.72);
+      const shirtHi = lightenHex(shirt, 0.28);
       const hw = look.gender === 'girl' ? 18 : 21;
+      const s = look.shirtStyle;
+      const p = look.pantStyle;
 
-      if (look.shirtStyle === 'hoodie') {
-        ctx.fillStyle = shirtDark;
-        ctx.beginPath();
-        ctx.roundRect(-13, -17, 26, 13, 4);
-        ctx.fill();
+      if (s === 'tech_hoodie') {
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(-hw, -48, hw * 2, 50);
+        ctx.fillStyle = shirt;
+        ctx.fillRect(-hw, -48, hw * 2, 18);
         ctx.strokeStyle = shirtHi;
-        ctx.lineWidth = 3.5;
+        ctx.lineWidth = 2.6;
         ctx.beginPath();
-        ctx.moveTo(-12, -46);
-        ctx.lineTo(0, -34);
-        ctx.lineTo(12, -46);
+        ctx.moveTo(0, -48);
+        ctx.lineTo(0, 2);
         ctx.stroke();
-        ctx.strokeStyle = '#f8fafc';
-        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 3.2;
         ctx.beginPath();
-        ctx.moveTo(-4, -39);
-        ctx.lineTo(-4, -24);
-        ctx.moveTo(4, -39);
-        ctx.lineTo(4, -24);
+        ctx.moveTo(-12, -47);
+        ctx.lineTo(-7, -26);
+        ctx.moveTo(12, -47);
+        ctx.lineTo(7, -26);
+        ctx.moveTo(-13, -34);
+        ctx.lineTo(13, -34);
         ctx.stroke();
-      } else if (look.shirtStyle === 'jacket') {
+        ctx.fillStyle = shirtHi;
+        ctx.fillRect(-3.5, -37, 7, 6);
+      } else if (s === 'moto_jacket') {
         ctx.fillStyle = '#f8fafc';
         ctx.fillRect(-7, -48, 14, 52);
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(-8.5, -48, 2.2, 52);
+        ctx.fillRect(6.3, -48, 2.2, 52);
+        ctx.fillStyle = '#18181b';
+        ctx.beginPath();
+        ctx.ellipse(-hw + 2, -43, 7, 5, 0, 0, Math.PI * 2);
+        ctx.ellipse(hw - 2, -43, 7, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (s === 'ronin_haori') {
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(-8, -48, 16, 52);
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(-8, -48);
+        ctx.lineTo(-8, 4);
+        ctx.moveTo(8, -48);
+        ctx.lineTo(8, 4);
+        ctx.stroke();
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(-hw - 1, -12, hw * 2 + 2, 9);
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(0, -7.5, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (s === 'street_bomber') {
+        ctx.fillStyle = '#18181b';
+        ctx.fillRect(-9, -48, 18, 52);
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.arc(0, -45, 9, 0.2, Math.PI - 0.2);
+        ctx.stroke();
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(0, -34, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (s === 'crop_bomber') {
+        ctx.fillStyle = look.skinTone;
+        ctx.fillRect(-hw + 2, -15, (hw - 2) * 2, 17);
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(-6, -48, 12, 33);
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.moveTo(0, -38);
+        ctx.lineTo(-8, -42);
+        ctx.lineTo(-7, -34);
+        ctx.closePath();
+        ctx.moveTo(0, -38);
+        ctx.lineTo(8, -42);
+        ctx.lineTo(7, -34);
+        ctx.closePath();
+        ctx.fill();
         ctx.fillStyle = shirtDark;
-        ctx.fillRect(-9, -48, 2.5, 52);
-        ctx.fillRect(6.5, -48, 2.5, 52);
+        ctx.fillRect(-hw, -19, hw * 2, 5);
+      } else if (s === 'star_dress') {
         ctx.fillStyle = shirtHi;
-        ctx.fillRect(-hw + 1, -46, 6, 14);
-        ctx.fillRect(hw - 7, -46, 6, 14);
-      } else if (look.shirtStyle === 'armor_vest') {
+        ctx.beginPath();
+        ctx.ellipse(-hw, -43, 7, 5, 0, 0, Math.PI * 2);
+        ctx.ellipse(hw, -43, 7, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#e0f2fe';
+        ctx.beginPath();
+        ctx.moveTo(0, -33);
+        ctx.lineTo(5, -26);
+        ctx.lineTo(0, -19);
+        ctx.lineTo(-5, -26);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(-hw, -8, hw * 2, 5.5);
+      } else if (s === 'crimson_gown') {
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(0, -48, hw, 52);
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.moveTo(-hw, -48);
+        ctx.lineTo(hw, -48);
+        ctx.lineTo(0, -39);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(-hw, -9, hw * 2, 6);
+      } else if (s === 'sun_dress') {
+        ctx.fillStyle = look.skinTone;
+        ctx.beginPath();
+        ctx.arc(0, -48, 12, 0, Math.PI);
+        ctx.fill();
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(-hw + 3, -34, (hw - 3) * 2, 4);
+      } else if (s === 'valkyrie_suit') {
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.moveTo(-7, -48);
+        ctx.lineTo(7, -48);
+        ctx.lineTo(4, 2);
+        ctx.lineTo(-4, 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.ellipse(-hw + 1, -43, 7.5, 4.8, 0, 0, Math.PI * 2);
+        ctx.ellipse(hw - 1, -43, 7.5, 4.8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillRect(-hw, -7, hw * 2, 5);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(-4, -29, 8, 8);
+      } else if (s === 'kunoichi_top') {
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(-hw + 3, -47);
+        ctx.lineTo(0, -22);
+        ctx.lineTo(hw - 3, -47);
+        ctx.stroke();
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(-hw, -10, hw * 2, 8);
+        ctx.fillStyle = '#2dd4bf';
+        ctx.fillRect(-5, -11, 10, 10);
+      } else if (s === 'varsity_crop') {
+        ctx.fillStyle = look.skinTone;
+        ctx.fillRect(-hw + 2, -16, (hw - 2) * 2, 18);
+        ctx.fillStyle = '#18181b';
+        ctx.fillRect(-8, -48, 16, 32);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(-hw, -17.5, hw * 2, 2);
+      } else if (s === 'idol_jacket') {
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(-7, -48, 14, 52);
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.moveTo(0, -34);
+        ctx.lineTo(5, -26);
+        ctx.lineTo(0, -18);
+        ctx.lineTo(-5, -26);
+        ctx.closePath();
+        ctx.fill();
+      } else if (s === 'armor_vest') {
         ctx.fillStyle = shirtDark;
         ctx.beginPath();
         ctx.roundRect(-hw + 3, -43, (hw - 3) * 2, 16, 4);
@@ -4301,7 +4769,7 @@ export class PvpArenaRenderer {
         ctx.beginPath();
         ctx.arc(0, -35, 4.2, 0, Math.PI * 2);
         ctx.fill();
-      } else if (look.shirtStyle === 'jersey') {
+      } else if (s === 'varsity_jersey') {
         ctx.fillStyle = shirtHi;
         ctx.fillRect(-hw, -34, hw * 2, 7);
         ctx.fillStyle = '#f8fafc';
@@ -4309,32 +4777,83 @@ export class PvpArenaRenderer {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText('7', 0, -16);
-      } else if (look.shirtStyle === 'crop_top') {
-        ctx.fillStyle = look.skinTone;
-        ctx.fillRect(-hw + 2, -14, (hw - 2) * 2, 16);
-        ctx.fillStyle = shirtHi;
-        ctx.fillRect(-hw, -18, hw * 2, 4.5);
-      } else {
-        ctx.fillStyle = look.skinTone;
-        ctx.beginPath();
-        ctx.arc(0, -48, 8, 0, Math.PI);
-        ctx.fill();
       }
 
-      if (look.pantStyle === 'skirt_leggings') {
-        ctx.fillStyle = shirtDark;
+      // Full Dress / Skirt Flare Layer
+      if (s === 'star_dress') {
+        ctx.fillStyle = shirt;
+        ctx.beginPath();
+        ctx.moveTo(-hw, -5);
+        ctx.lineTo(hw, -5);
+        ctx.lineTo(hw + 14, 28);
+        ctx.lineTo(-hw - 14, 28);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-hw - 13, 25);
+        ctx.lineTo(hw + 13, 25);
+        ctx.stroke();
+      } else if (s === 'crimson_gown') {
+        ctx.fillStyle = shirt;
+        ctx.beginPath();
+        ctx.moveTo(-hw, -5);
+        ctx.lineTo(0, -5);
+        ctx.lineTo(0, 30);
+        ctx.lineTo(-hw - 15, 27);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.moveTo(0, -5);
+        ctx.lineTo(hw, -5);
+        ctx.lineTo(hw + 15, 27);
+        ctx.lineTo(0, 30);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(-hw - 14, 24);
+        ctx.lineTo(0, 27);
+        ctx.lineTo(hw + 14, 24);
+        ctx.stroke();
+      } else if (s === 'sun_dress') {
+        ctx.fillStyle = shirt;
+        ctx.beginPath();
+        ctx.moveTo(-hw, -5);
+        ctx.lineTo(hw, -5);
+        ctx.lineTo(hw + 14, 26);
+        ctx.lineTo(-hw - 14, 26);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(-hw - 11, 18, (hw + 11) * 2, 5.5);
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(-hw, -6, hw * 2, 5);
+      } else if (s === 'valkyrie_suit' || p === 'pleated_skirt' || p === 'ruffle_skirt' || p === 'royal_skirt' || p === 'tennis_skirt') {
+        ctx.fillStyle = p === 'tennis_skirt' ? '#f8fafc' : look.pantColor;
         ctx.beginPath();
         ctx.moveTo(-hw, -4);
         ctx.lineTo(hw, -4);
-        ctx.lineTo(hw + 10, 22);
-        ctx.lineTo(-hw - 10, 22);
+        ctx.lineTo(hw + 12, 23);
+        ctx.lineTo(-hw - 12, 23);
         ctx.closePath();
         ctx.fill();
-      } else if (look.pantStyle === 'tactical' || look.pantStyle === 'cargo') {
+        ctx.strokeStyle = s === 'valkyrie_suit' || p === 'royal_skirt' ? '#facc15' : shirt;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(-hw - 10, 19);
+        ctx.lineTo(hw + 10, 19);
+        ctx.stroke();
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(-hw, -4, hw * 2, 5);
+      } else if (p === 'tactical_pants' || p === 'cargo_joggers' || p === 'cargo_shorts' || p === 'combat_shorts') {
         ctx.fillStyle = '#0f172a';
         ctx.fillRect(-hw, -4, hw * 2, 7);
-        if (look.pantStyle === 'tactical') {
-          ctx.fillStyle = '#eab308';
+        if (p === 'tactical_pants') {
+          ctx.fillStyle = '#facc15';
           ctx.fillRect(-5, -4, 10, 7);
         }
       }
@@ -4527,14 +5046,25 @@ export class PvpArenaRenderer {
     const limbSkin = isCustom && cLook ? cLook.skinTone : h.skinColor;
     const torsoCol = isCustom && cLook ? cLook.shirtColor : h.primaryColor;
 
+    const isBareRagdollLeg = Boolean(
+      cLook &&
+        (cLook.pantStyle === 'combat_shorts' ||
+          cLook.pantStyle === 'cargo_shorts' ||
+          cLook.pantStyle === 'pleated_skirt' ||
+          cLook.pantStyle === 'ruffle_skirt' ||
+          cLook.pantStyle === 'royal_skirt' ||
+          cLook.pantStyle === 'tennis_skirt' ||
+          isFullDressStyle(cLook.shirtStyle)) &&
+        cLook.pantStyle !== 'combat_leggings'
+    );
     const legColor = isCustom && cLook
-      ? cLook.pantColor
+      ? (isBareRagdollLeg ? cLook.skinTone : cLook.pantColor)
       : r.heroId === 'trident' ? '#65d61b' :
         r.heroId === 'ember' ? '#f0b992' :
         r.heroId === 'crimson' ? '#dc2626' :
         r.heroId === 'jester' ? '#fbd5b8' : '#ef4444';
     const bootLColor = isCustom && cLook
-      ? (cLook.pantStyle === 'shorts' ? cLook.skinTone : cLook.pantColor)
+      ? (isBareRagdollLeg ? cLook.skinTone : cLook.pantColor)
       : r.heroId === 'trident' ? '#f97316' :
         r.heroId === 'ember' ? '#78350f' :
         r.heroId === 'crimson' ? '#dc2626' :

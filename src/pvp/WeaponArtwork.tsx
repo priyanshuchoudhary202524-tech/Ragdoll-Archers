@@ -10,8 +10,13 @@ import {
   type WeaponFxTag,
   type WeaponTier,
 } from './avengersConfig';
-import { CustomCharacterSvg, ReadymadeFullBodySvg } from './CustomCharacterPreview';
-import { getArmorPercent } from './customCharacter';
+import {
+  CustomCharacterSvg,
+  ReadymadeFullBodySvg,
+} from './CustomCharacterPreview';
+import {
+  getArmorPercent,
+} from './customCharacter';
 import type { PvpFighterNet } from './pvpTypes';
 
 const FX_LABELS: Record<WeaponFxTag, { label: string; color: string }> = {
@@ -1018,11 +1023,11 @@ export const WeaponDraftModal: React.FC<WeaponDraftModalProps> = ({
             <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
               <div
                 style={{
-                  width: '74px',
-                  height: '92px',
+                  width: '82px',
+                  height: '108px',
                   borderRadius: '14px',
-                  backgroundColor: 'rgba(15,23,42,0.85)',
-                  border: confirmed ? '2px solid #34d399' : '2px solid rgba(56,189,248,0.55)',
+                  backgroundColor: '#0f172a',
+                  border: confirmed ? '2px solid #34d399' : '2px solid rgba(56,189,248,0.65)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -1031,9 +1036,9 @@ export const WeaponDraftModal: React.FC<WeaponDraftModalProps> = ({
                 }}
               >
                 {meFighter?.heroId === 'custom' ? (
-                  <CustomCharacterSvg look={meFighter.customLook} size={52} />
+                  <CustomCharacterSvg look={meFighter.customLook} size={62} />
                 ) : meFighter ? (
-                  <ReadymadeFullBodySvg heroId={meFighter.heroId} size={52} />
+                  <ReadymadeFullBodySvg heroId={meFighter.heroId} size={62} />
                 ) : null}
               </div>
               <div style={{ minWidth: 0 }}>
@@ -1136,11 +1141,11 @@ export const WeaponDraftModal: React.FC<WeaponDraftModalProps> = ({
               </div>
               <div
                 style={{
-                  width: '74px',
-                  height: '92px',
+                  width: '82px',
+                  height: '108px',
                   borderRadius: '14px',
-                  backgroundColor: 'rgba(15,23,42,0.85)',
-                  border: opponentConfirmed ? '2px solid #34d399' : '2px solid rgba(244,63,94,0.55)',
+                  backgroundColor: '#0f172a',
+                  border: opponentConfirmed ? '2px solid #34d399' : '2px solid rgba(244,63,94,0.65)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -1149,9 +1154,9 @@ export const WeaponDraftModal: React.FC<WeaponDraftModalProps> = ({
                 }}
               >
                 {oppFighter?.heroId === 'custom' ? (
-                  <CustomCharacterSvg look={oppFighter.customLook} size={52} flipX />
+                  <CustomCharacterSvg look={oppFighter.customLook} size={62} flipX />
                 ) : oppFighter ? (
-                  <ReadymadeFullBodySvg heroId={oppFighter.heroId} size={52} flipX />
+                  <ReadymadeFullBodySvg heroId={oppFighter.heroId} size={62} flipX />
                 ) : null}
               </div>
             </div>

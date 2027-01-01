@@ -13,32 +13,108 @@ export const READYMADE_HERO_ORDER: ReadymadeHeroId[] = [
 export type CustomGender = 'boy' | 'girl';
 
 export type CustomHairStyle =
+  // Boy exclusive (reference sheets + beard combos + extras)
   | 'spiky'
-  | 'fade'
-  | 'swept'
+  | 'quiff_fade'
+  | 'faux_hawk'
+  | 'curtain_flow'
+  | 'shaggy_bangs'
+  | 'curly_mop'
+  | 'buzz_fade'
+  | 'side_sweep'
+  | 'bowl_cut'
+  | 'wolf_cut'
+  | 'top_knot'
+  | 'quiff_beard'
+  | 'manbun_beard'
+  | 'pomp_stache'
+  | 'fade_stache'
+  | 'wavy_beard'
+  | 'sweep_goatee'
+  | 'cyber_mohawk'
+  | 'flame_spikes'
   | 'dreads'
-  | 'ponytail'
-  | 'bob'
+  // Girl exclusive (reference sheets + extras)
+  | 'bow_bob'
   | 'twin_buns'
-  | 'long_wavy';
+  | 'side_braid'
+  | 'curly_updo'
+  | 'flick_bob'
+  | 'pixie_sweep'
+  | 'side_pony'
+  | 'blunt_bob'
+  | 'curly_bob'
+  | 'side_locks'
+  | 'pinned_bun'
+  | 'bun_ponytail'
+  | 'long_wavy'
+  | 'twin_tails'
+  | 'twin_braids'
+  | 'high_pony'
+  | 'star_drills'
+  | 'royal_crown';
 
 export type CustomShirtStyle =
-  | 'tee'
-  | 'hoodie'
-  | 'jacket'
+  // Boy exclusive
+  | 'tech_hoodie'
+  | 'moto_jacket'
+  | 'ronin_haori'
   | 'armor_vest'
-  | 'jersey'
-  | 'crop_top';
+  | 'varsity_jersey'
+  | 'street_bomber'
+  // Girl exclusive (dresses + stylish tops)
+  | 'star_dress'
+  | 'crimson_gown'
+  | 'sun_dress'
+  | 'crop_bomber'
+  | 'valkyrie_suit'
+  | 'kunoichi_top'
+  | 'idol_jacket'
+  | 'varsity_crop';
 
 export type CustomPantStyle =
-  | 'jeans'
-  | 'cargo'
-  | 'joggers'
-  | 'shorts'
-  | 'tactical'
-  | 'skirt_leggings';
+  // Boy exclusive
+  | 'cargo_joggers'
+  | 'tactical_pants'
+  | 'shin_guards'
+  | 'ripped_jeans'
+  | 'combat_shorts'
+  | 'track_pants'
+  // Girl exclusive
+  | 'pleated_skirt'
+  | 'ruffle_skirt'
+  | 'royal_skirt'
+  | 'combat_leggings'
+  | 'cargo_shorts'
+  | 'tennis_skirt';
 
-export type CustomShoeStyle = 'sneakers' | 'boots' | 'high_tops' | 'cyber_kicks';
+export type CustomShoeStyle =
+  // Boy exclusive
+  | 'cyber_high'
+  | 'combat_boots'
+  | 'armored_kicks'
+  | 'street_sneakers'
+  // Girl exclusive
+  | 'platform_boots'
+  | 'valkyrie_boots'
+  | 'ribbon_heels'
+  | 'hightop_kicks';
+
+export type SignatureOutfitId =
+  // Boy
+  | 'shadow_tech'
+  | 'inferno_moto'
+  | 'ronin_strike'
+  | 'apex_striker'
+  | 'titan_guard'
+  | 'street_king'
+  // Girl
+  | 'sakura_blade'
+  | 'starlight_gown'
+  | 'valkyrie_nova'
+  | 'crimson_queen'
+  | 'sunburst_dress'
+  | 'neon_kunoichi';
 
 export interface CustomCharacterConfig {
   gender: CustomGender;
@@ -80,8 +156,237 @@ export interface SwatchOption {
 export interface StyleOption<T extends string> {
   id: T;
   label: string;
-  genderHint?: CustomGender;
+  gender: CustomGender;
+  tag?: string;
 }
+
+export interface SignatureOutfitDef {
+  id: SignatureOutfitId;
+  name: string;
+  styleNote: string;
+  gender: CustomGender;
+  accentHex: string;
+  backdropHex: string;
+  stripeHex: string;
+  hairStyle: CustomHairStyle;
+  hairColor: string;
+  shirtStyle: CustomShirtStyle;
+  shirtColor: string;
+  pantStyle: CustomPantStyle;
+  pantColor: string;
+  shoeStyle: CustomShoeStyle;
+  shoeColor: string;
+}
+
+export const SIGNATURE_OUTFITS: SignatureOutfitDef[] = [
+  // Boy-exclusive Ragdoll Hero Outfits (6 sets)
+  {
+    id: 'shadow_tech',
+    name: 'Shadow Tech',
+    styleNote: 'Cyber Hoodie · Knee Pads',
+    gender: 'boy',
+    accentHex: '#06b6d4',
+    backdropHex: '#0c2340',
+    stripeHex: '#0e7490',
+    hairStyle: 'spiky',
+    hairColor: '#1e293b',
+    shirtStyle: 'tech_hoodie',
+    shirtColor: '#06b6d4',
+    pantStyle: 'cargo_joggers',
+    pantColor: '#1e293b',
+    shoeStyle: 'cyber_high',
+    shoeColor: '#f1f5f9',
+  },
+  {
+    id: 'inferno_moto',
+    name: 'Inferno Moto',
+    styleNote: 'Armored Racer · Steel Boots',
+    gender: 'boy',
+    accentHex: '#f43f5e',
+    backdropHex: '#2f1019',
+    stripeHex: '#be123c',
+    hairStyle: 'quiff_beard',
+    hairColor: '#5c2d16',
+    shirtStyle: 'moto_jacket',
+    shirtColor: '#dc2626',
+    pantStyle: 'tactical_pants',
+    pantColor: '#18181b',
+    shoeStyle: 'combat_boots',
+    shoeColor: '#1e293b',
+  },
+  {
+    id: 'ronin_strike',
+    name: 'Ronin Strike',
+    styleNote: 'Samurai Haori · Gold Greaves',
+    gender: 'boy',
+    accentHex: '#facc15',
+    backdropHex: '#131d47',
+    stripeHex: '#1d4ed8',
+    hairStyle: 'manbun_beard',
+    hairColor: '#1e293b',
+    shirtStyle: 'ronin_haori',
+    shirtColor: '#1e3a8a',
+    pantStyle: 'shin_guards',
+    pantColor: '#1e293b',
+    shoeStyle: 'armored_kicks',
+    shoeColor: '#eab308',
+  },
+  {
+    id: 'apex_striker',
+    name: 'Apex Striker',
+    styleNote: 'Pro Jersey · Track Stripes',
+    gender: 'boy',
+    accentHex: '#10b981',
+    backdropHex: '#0a2b25',
+    stripeHex: '#059669',
+    hairStyle: 'curtain_flow',
+    hairColor: '#0f172a',
+    shirtStyle: 'varsity_jersey',
+    shirtColor: '#10b981',
+    pantStyle: 'track_pants',
+    pantColor: '#1e293b',
+    shoeStyle: 'street_sneakers',
+    shoeColor: '#f8fafc',
+  },
+  {
+    id: 'titan_guard',
+    name: 'Titan Guard',
+    styleNote: 'Reactor Vest · Battle Cape',
+    gender: 'boy',
+    accentHex: '#f59e0b',
+    backdropHex: '#251c0d',
+    stripeHex: '#b45309',
+    hairStyle: 'pomp_stache',
+    hairColor: '#4b2e1e',
+    shirtStyle: 'armor_vest',
+    shirtColor: '#f59e0b',
+    pantStyle: 'combat_shorts',
+    pantColor: '#334155',
+    shoeStyle: 'combat_boots',
+    shoeColor: '#92400e',
+  },
+  {
+    id: 'street_king',
+    name: 'Street King',
+    styleNote: 'Varsity Bomber · Gold Chain',
+    gender: 'boy',
+    accentHex: '#a855f7',
+    backdropHex: '#231138',
+    stripeHex: '#7e22ce',
+    hairStyle: 'flame_spikes',
+    hairColor: '#eab308',
+    shirtStyle: 'street_bomber',
+    shirtColor: '#7c3aed',
+    pantStyle: 'ripped_jeans',
+    pantColor: '#1e3a8a',
+    shoeStyle: 'cyber_high',
+    shoeColor: '#facc15',
+  },
+
+  // Girl-exclusive Ragdoll Hero Outfits & Dresses (6 sets)
+  {
+    id: 'sakura_blade',
+    name: 'Sakura Idol',
+    styleNote: 'Bow Bomber · Pleated Skirt',
+    gender: 'girl',
+    accentHex: '#ec4899',
+    backdropHex: '#33112d',
+    stripeHex: '#db2777',
+    hairStyle: 'bow_bob',
+    hairColor: '#271a18',
+    shirtStyle: 'crop_bomber',
+    shirtColor: '#ec4899',
+    pantStyle: 'pleated_skirt',
+    pantColor: '#1e293b',
+    shoeStyle: 'platform_boots',
+    shoeColor: '#f8fafc',
+  },
+  {
+    id: 'starlight_gown',
+    name: 'Starlight Gown',
+    styleNote: 'Scale Dress · Ribbon Heels',
+    gender: 'girl',
+    accentHex: '#38bdf8',
+    backdropHex: '#0b2545',
+    stripeHex: '#0284c7',
+    hairStyle: 'side_braid',
+    hairColor: '#fde047',
+    shirtStyle: 'star_dress',
+    shirtColor: '#0ea5e9',
+    pantStyle: 'royal_skirt',
+    pantColor: '#0284c7',
+    shoeStyle: 'ribbon_heels',
+    shoeColor: '#fde047',
+  },
+  {
+    id: 'valkyrie_nova',
+    name: 'Valkyrie Nova',
+    styleNote: 'Wing Armor · Knee Boots',
+    gender: 'girl',
+    accentHex: '#a78bfa',
+    backdropHex: '#1f1142',
+    stripeHex: '#7c3aed',
+    hairStyle: 'curly_updo',
+    hairColor: '#60a5fa',
+    shirtStyle: 'valkyrie_suit',
+    shirtColor: '#7c3aed',
+    pantStyle: 'ruffle_skirt',
+    pantColor: '#5b21b6',
+    shoeStyle: 'valkyrie_boots',
+    shoeColor: '#f8fafc',
+  },
+  {
+    id: 'crimson_queen',
+    name: 'Crimson Queen',
+    styleNote: 'Royal Gown · Lace Boots',
+    gender: 'girl',
+    accentHex: '#f43f5e',
+    backdropHex: '#360d1c',
+    stripeHex: '#e11d48',
+    hairStyle: 'star_drills',
+    hairColor: '#881337',
+    shirtStyle: 'crimson_gown',
+    shirtColor: '#e11d48',
+    pantStyle: 'royal_skirt',
+    pantColor: '#881337',
+    shoeStyle: 'platform_boots',
+    shoeColor: '#0f172a',
+  },
+  {
+    id: 'sunburst_dress',
+    name: 'Sunburst Dress',
+    styleNote: 'Flared Sundress · High-Tops',
+    gender: 'girl',
+    accentHex: '#fb923c',
+    backdropHex: '#36190c',
+    stripeHex: '#ea580c',
+    hairStyle: 'side_locks',
+    hairColor: '#e9d5ff',
+    shirtStyle: 'sun_dress',
+    shirtColor: '#f97316',
+    pantStyle: 'tennis_skirt',
+    pantColor: '#facc15',
+    shoeStyle: 'hightop_kicks',
+    shoeColor: '#f8fafc',
+  },
+  {
+    id: 'neon_kunoichi',
+    name: 'Neon Kunoichi',
+    styleNote: 'Kimono Top · Battle Leggings',
+    gender: 'girl',
+    accentHex: '#2dd4bf',
+    backdropHex: '#0a2a2e',
+    stripeHex: '#0d9488',
+    hairStyle: 'bun_ponytail',
+    hairColor: '#4b2e1e',
+    shirtStyle: 'kunoichi_top',
+    shirtColor: '#14b8a6',
+    pantStyle: 'combat_leggings',
+    pantColor: '#1e293b',
+    shoeStyle: 'valkyrie_boots',
+    shoeColor: '#2dd4bf',
+  },
+];
 
 export const SKIN_TONE_OPTIONS: SwatchOption[] = [
   { id: 'porcelain', label: 'Fair', hex: '#fde0c4' },
@@ -93,87 +398,152 @@ export const SKIN_TONE_OPTIONS: SwatchOption[] = [
 ];
 
 export const HAIR_STYLE_OPTIONS: StyleOption<CustomHairStyle>[] = [
-  { id: 'spiky', label: 'Spiky', genderHint: 'boy' },
-  { id: 'fade', label: 'Fade', genderHint: 'boy' },
-  { id: 'swept', label: 'Swept', genderHint: 'boy' },
-  { id: 'dreads', label: 'Dreads', genderHint: 'boy' },
-  { id: 'ponytail', label: 'Ponytail', genderHint: 'girl' },
-  { id: 'bob', label: 'Bob Cut', genderHint: 'girl' },
-  { id: 'twin_buns', label: 'Twin Buns', genderHint: 'girl' },
-  { id: 'long_wavy', label: 'Long Wavy', genderHint: 'girl' },
+  // Boy — Clean Haircuts + Beard/Stache Combos + Extras
+  { id: 'spiky', label: 'Spiky Crop', gender: 'boy' },
+  { id: 'quiff_fade', label: 'Quiff Fade', gender: 'boy' },
+  { id: 'faux_hawk', label: 'Faux Hawk', gender: 'boy' },
+  { id: 'curtain_flow', label: 'Middle Part', gender: 'boy' },
+  { id: 'shaggy_bangs', label: 'Shaggy Bangs', gender: 'boy' },
+  { id: 'curly_mop', label: 'Curly Mop', gender: 'boy' },
+  { id: 'buzz_fade', label: 'Crew Buzz', gender: 'boy' },
+  { id: 'side_sweep', label: 'Side Sweep', gender: 'boy' },
+  { id: 'bowl_cut', label: 'Bowl Cut', gender: 'boy' },
+  { id: 'wolf_cut', label: 'Wolf Cut', gender: 'boy' },
+  { id: 'top_knot', label: 'Samurai Bun', gender: 'boy' },
+  { id: 'dreads', label: 'Street Dreads', gender: 'boy' },
+  { id: 'quiff_beard', label: 'Quiff + Beard', gender: 'boy', tag: 'Beard' },
+  { id: 'manbun_beard', label: 'Bun + Beard', gender: 'boy', tag: 'Beard' },
+  { id: 'pomp_stache', label: 'Pomp + Stache', gender: 'boy', tag: 'Beard' },
+  { id: 'fade_stache', label: 'Fade + Stache', gender: 'boy', tag: 'Beard' },
+  { id: 'wavy_beard', label: 'Wavy + Beard', gender: 'boy', tag: 'Beard' },
+  { id: 'sweep_goatee', label: 'Sweep + Goatee', gender: 'boy', tag: 'Beard' },
+  { id: 'cyber_mohawk', label: 'Cyber Mohawk', gender: 'boy', tag: 'New' },
+  { id: 'flame_spikes', label: 'Flame Spikes', gender: 'boy', tag: 'New' },
+
+  // Girl — Reference Sheets + Extras
+  { id: 'bow_bob', label: 'Bow Bob', gender: 'girl' },
+  { id: 'side_braid', label: 'Side Braid', gender: 'girl' },
+  { id: 'curly_updo', label: 'Curly Updo', gender: 'girl' },
+  { id: 'flick_bob', label: 'Flicked Bob', gender: 'girl' },
+  { id: 'pixie_sweep', label: 'Swept Pixie', gender: 'girl' },
+  { id: 'side_pony', label: 'Side Pony', gender: 'girl' },
+  { id: 'blunt_bob', label: 'Straight Bob', gender: 'girl' },
+  { id: 'curly_bob', label: 'Curly Bob', gender: 'girl' },
+  { id: 'side_locks', label: 'Side Locks', gender: 'girl' },
+  { id: 'pinned_bun', label: 'Pinned Bun', gender: 'girl' },
+  { id: 'bun_ponytail', label: 'Bun + Pony', gender: 'girl' },
+  { id: 'long_wavy', label: 'Long Waves', gender: 'girl' },
+  { id: 'twin_buns', label: 'Twin Buns', gender: 'girl' },
+  { id: 'twin_tails', label: 'Twin Tails', gender: 'girl' },
+  { id: 'twin_braids', label: 'Twin Braids', gender: 'girl' },
+  { id: 'high_pony', label: 'High Pony', gender: 'girl' },
+  { id: 'star_drills', label: 'Star Drills', gender: 'girl', tag: 'New' },
+  { id: 'royal_crown', label: 'Crown Updo', gender: 'girl', tag: 'New' },
 ];
 
 export const HAIR_COLOR_OPTIONS: SwatchOption[] = [
-  { id: 'jet', label: 'Black', hex: '#1e1b18' },
+  { id: 'jet', label: 'Black', hex: '#1e293b' },
+  { id: 'void', label: 'Ink', hex: '#0f172a' },
   { id: 'espresso', label: 'Brown', hex: '#4b2e1e' },
-  { id: 'auburn', label: 'Auburn', hex: '#8b3a2b' },
-  { id: 'blonde', label: 'Blonde', hex: '#eab308' },
+  { id: 'chestnut', label: 'Chestnut', hex: '#6d3b22' },
+  { id: 'auburn', label: 'Auburn', hex: '#a43f26' },
+  { id: 'blonde', label: 'Blonde', hex: '#fde047' },
+  { id: 'honey', label: 'Honey', hex: '#f59e0b' },
   { id: 'silver', label: 'Silver', hex: '#cbd5e1' },
+  { id: 'lavender', label: 'Lavender', hex: '#e9d5ff' },
   { id: 'crimson', label: 'Red', hex: '#dc2626' },
-  { id: 'cobalt', label: 'Blue', hex: '#2563eb' },
-  { id: 'emerald', label: 'Green', hex: '#16a34a' },
-  { id: 'violet', label: 'Violet', hex: '#7c3aed' },
+  { id: 'plum', label: 'Plum', hex: '#701a75' },
+  { id: 'mint', label: 'Mint', hex: '#34d399' },
+  { id: 'cobalt', label: 'Blue', hex: '#3b82f6' },
   { id: 'rose', label: 'Pink', hex: '#ec4899' },
 ];
 
 export const SHIRT_STYLE_OPTIONS: StyleOption<CustomShirtStyle>[] = [
-  { id: 'tee', label: 'T-Shirt' },
-  { id: 'hoodie', label: 'Hoodie' },
-  { id: 'jacket', label: 'Jacket' },
-  { id: 'armor_vest', label: 'Armor Vest' },
-  { id: 'jersey', label: 'Jersey' },
-  { id: 'crop_top', label: 'Crop Top' },
+  // Boy
+  { id: 'tech_hoodie', label: 'Tech Hoodie', gender: 'boy' },
+  { id: 'moto_jacket', label: 'Moto Racer', gender: 'boy' },
+  { id: 'ronin_haori', label: 'Ronin Haori', gender: 'boy' },
+  { id: 'armor_vest', label: 'Titan Vest', gender: 'boy' },
+  { id: 'varsity_jersey', label: 'Pro Jersey', gender: 'boy' },
+  { id: 'street_bomber', label: 'Varsity Bomber', gender: 'boy' },
+  // Girl (Full Dresses + Stylish Tops)
+  { id: 'star_dress', label: 'Star Dress', gender: 'girl', tag: 'Dress' },
+  { id: 'crimson_gown', label: 'Royal Gown', gender: 'girl', tag: 'Dress' },
+  { id: 'sun_dress', label: 'Sun Dress', gender: 'girl', tag: 'Dress' },
+  { id: 'valkyrie_suit', label: 'Valkyrie Dress', gender: 'girl', tag: 'Dress' },
+  { id: 'crop_bomber', label: 'Bow Bomber', gender: 'girl' },
+  { id: 'kunoichi_top', label: 'Kimono Top', gender: 'girl' },
+  { id: 'idol_jacket', label: 'Idol Jacket', gender: 'girl' },
+  { id: 'varsity_crop', label: 'Varsity Crop', gender: 'girl' },
 ];
 
 export const OUTFIT_COLOR_OPTIONS: SwatchOption[] = [
   { id: 'cyan', label: 'Cyan', hex: '#06b6d4' },
-  { id: 'royal', label: 'Blue', hex: '#2563eb' },
-  { id: 'crimson', label: 'Red', hex: '#e11d48' },
+  { id: 'sky', label: 'Sky', hex: '#0ea5e9' },
+  { id: 'royal', label: 'Navy', hex: '#1e3a8a' },
+  { id: 'crimson', label: 'Crimson', hex: '#e11d48' },
+  { id: 'red', label: 'Red', hex: '#dc2626' },
+  { id: 'rose', label: 'Sakura', hex: '#ec4899' },
+  { id: 'violet', label: 'Violet', hex: '#7c3aed' },
+  { id: 'orange', label: 'Blaze', hex: '#f97316' },
   { id: 'amber', label: 'Gold', hex: '#f59e0b' },
-  { id: 'lime', label: 'Lime', hex: '#22c55e' },
-  { id: 'purple', label: 'Purple', hex: '#9333ea' },
-  { id: 'pink', label: 'Pink', hex: '#ec4899' },
-  { id: 'orange', label: 'Orange', hex: '#f97316' },
-  { id: 'slate', label: 'Dark', hex: '#334155' },
-  { id: 'white', label: 'White', hex: '#e2e8f0' },
+  { id: 'teal', label: 'Teal', hex: '#14b8a6' },
+  { id: 'emerald', label: 'Emerald', hex: '#10b981' },
+  { id: 'slate', label: 'Charcoal', hex: '#334155' },
+  { id: 'pearl', label: 'Pearl', hex: '#e2e8f0' },
 ];
 
 export const PANT_STYLE_OPTIONS: StyleOption<CustomPantStyle>[] = [
-  { id: 'jeans', label: 'Jeans' },
-  { id: 'cargo', label: 'Cargo' },
-  { id: 'joggers', label: 'Joggers' },
-  { id: 'shorts', label: 'Shorts' },
-  { id: 'tactical', label: 'Tactical' },
-  { id: 'skirt_leggings', label: 'Skirt' },
+  // Boy
+  { id: 'cargo_joggers', label: 'Cargo Joggers', gender: 'boy' },
+  { id: 'tactical_pants', label: 'Tactical Pants', gender: 'boy' },
+  { id: 'shin_guards', label: 'Ronin Greaves', gender: 'boy' },
+  { id: 'ripped_jeans', label: 'Ripped Jeans', gender: 'boy' },
+  { id: 'combat_shorts', label: 'Combat Shorts', gender: 'boy' },
+  { id: 'track_pants', label: 'Track Pants', gender: 'boy' },
+  // Girl
+  { id: 'pleated_skirt', label: 'Pleated Skirt', gender: 'girl' },
+  { id: 'ruffle_skirt', label: 'Ruffle Skirt', gender: 'girl' },
+  { id: 'royal_skirt', label: 'Gown Skirt', gender: 'girl' },
+  { id: 'combat_leggings', label: 'Battle Leggings', gender: 'girl' },
+  { id: 'cargo_shorts', label: 'Cargo Shorts', gender: 'girl' },
+  { id: 'tennis_skirt', label: 'Sport Skirt', gender: 'girl' },
 ];
 
 export const PANT_COLOR_OPTIONS: SwatchOption[] = [
+  { id: 'void', label: 'Obsidian', hex: '#18181b' },
+  { id: 'charcoal', label: 'Charcoal', hex: '#1e293b' },
+  { id: 'slate', label: 'Steel', hex: '#334155' },
   { id: 'indigo', label: 'Denim', hex: '#1e3a8a' },
-  { id: 'charcoal', label: 'Black', hex: '#1e293b' },
+  { id: 'sky', label: 'Azure', hex: '#0284c7' },
   { id: 'olive', label: 'Olive', hex: '#3f6212' },
-  { id: 'khaki', label: 'Khaki', hex: '#a16207' },
-  { id: 'crimson', label: 'Red', hex: '#991b1b' },
-  { id: 'slate', label: 'Grey', hex: '#475569' },
-  { id: 'teal', label: 'Teal', hex: '#0f766e' },
-  { id: 'plum', label: 'Plum', hex: '#6b21a8' },
-  { id: 'cream', label: 'Sand', hex: '#d6cbb5' },
+  { id: 'crimson', label: 'Ruby', hex: '#881337' },
+  { id: 'plum', label: 'Plum', hex: '#5b21b6' },
+  { id: 'gold', label: 'Sun', hex: '#facc15' },
+  { id: 'cream', label: 'Cream', hex: '#e2e8f0' },
 ];
 
 export const SHOE_STYLE_OPTIONS: StyleOption<CustomShoeStyle>[] = [
-  { id: 'sneakers', label: 'Sneakers' },
-  { id: 'boots', label: 'Boots' },
-  { id: 'high_tops', label: 'High-Tops' },
-  { id: 'cyber_kicks', label: 'Cyber Kicks' },
+  // Boy
+  { id: 'cyber_high', label: 'Cyber Highs', gender: 'boy' },
+  { id: 'combat_boots', label: 'Combat Boots', gender: 'boy' },
+  { id: 'armored_kicks', label: 'Ronin Kicks', gender: 'boy' },
+  { id: 'street_sneakers', label: 'Street Lows', gender: 'boy' },
+  // Girl
+  { id: 'platform_boots', label: 'Lace Boots', gender: 'girl' },
+  { id: 'valkyrie_boots', label: 'Knee Boots', gender: 'girl' },
+  { id: 'ribbon_heels', label: 'Ribbon Heels', gender: 'girl' },
+  { id: 'hightop_kicks', label: 'High-Tops', gender: 'girl' },
 ];
 
 export const SHOE_COLOR_OPTIONS: SwatchOption[] = [
-  { id: 'white', label: 'White', hex: '#f1f5f9' },
+  { id: 'white', label: 'White', hex: '#f8fafc' },
   { id: 'black', label: 'Black', hex: '#0f172a' },
-  { id: 'red', label: 'Red', hex: '#dc2626' },
-  { id: 'cyan', label: 'Cyan', hex: '#0891b2' },
+  { id: 'red', label: 'Crimson', hex: '#dc2626' },
+  { id: 'cyan', label: 'Cyan', hex: '#2dd4bf' },
   { id: 'gold', label: 'Gold', hex: '#eab308' },
-  { id: 'lime', label: 'Lime', hex: '#16a34a' },
-  { id: 'orange', label: 'Orange', hex: '#ea580c' },
+  { id: 'pink', label: 'Sakura', hex: '#ec4899' },
+  { id: 'brown', label: 'Leather', hex: '#92400e' },
   { id: 'violet', label: 'Violet', hex: '#7c3aed' },
 ];
 
@@ -221,26 +591,26 @@ export const DEFAULT_CUSTOM_LOOK_BOY: CustomCharacterConfig = {
   gender: 'boy',
   skinTone: '#e2a878',
   hairStyle: 'spiky',
-  hairColor: '#1e1b18',
-  shirtStyle: 'hoodie',
+  hairColor: '#1e293b',
+  shirtStyle: 'tech_hoodie',
   shirtColor: '#06b6d4',
-  pantStyle: 'joggers',
+  pantStyle: 'cargo_joggers',
   pantColor: '#1e293b',
-  shoeStyle: 'sneakers',
+  shoeStyle: 'cyber_high',
   shoeColor: '#f1f5f9',
 };
 
 export const DEFAULT_CUSTOM_LOOK_GIRL: CustomCharacterConfig = {
   gender: 'girl',
   skinTone: '#f4c29f',
-  hairStyle: 'ponytail',
-  hairColor: '#4b2e1e',
-  shirtStyle: 'jacket',
+  hairStyle: 'bow_bob',
+  hairColor: '#271a18',
+  shirtStyle: 'crop_bomber',
   shirtColor: '#ec4899',
-  pantStyle: 'skirt_leggings',
+  pantStyle: 'pleated_skirt',
   pantColor: '#1e293b',
-  shoeStyle: 'high_tops',
-  shoeColor: '#f1f5f9',
+  shoeStyle: 'platform_boots',
+  shoeColor: '#f8fafc',
 };
 
 export const DEFAULT_CUSTOM_LEVELS: FighterStatLevels = {
@@ -257,12 +627,136 @@ export const DEFAULT_PVP_ROSTER: PvpRosterProgress = {
   customLevels: { ...DEFAULT_CUSTOM_LEVELS },
 };
 
-const VALID_HAIR_SET = new Set<string>(HAIR_STYLE_OPTIONS.map((o) => o.id));
-const VALID_SHIRT_SET = new Set<string>(SHIRT_STYLE_OPTIONS.map((o) => o.id));
-const VALID_PANT_SET = new Set<string>(PANT_STYLE_OPTIONS.map((o) => o.id));
-const VALID_SHOE_SET = new Set<string>(SHOE_STYLE_OPTIONS.map((o) => o.id));
+export function isFullDressStyle(shirtStyle: string): boolean {
+  return (
+    shirtStyle === 'star_dress' ||
+    shirtStyle === 'crimson_gown' ||
+    shirtStyle === 'sun_dress' ||
+    shirtStyle === 'valkyrie_suit'
+  );
+}
+
+export function isBeardHairStyle(hairStyle: string): boolean {
+  return (
+    hairStyle === 'quiff_beard' ||
+    hairStyle === 'manbun_beard' ||
+    hairStyle === 'pomp_stache' ||
+    hairStyle === 'fade_stache' ||
+    hairStyle === 'wavy_beard' ||
+    hairStyle === 'sweep_goatee'
+  );
+}
+
+export function getSignatureOutfitsForGender(gender: CustomGender): SignatureOutfitDef[] {
+  return SIGNATURE_OUTFITS.filter((o) => o.gender === gender);
+}
+
+export function getHairOptionsForGender(gender: CustomGender): StyleOption<CustomHairStyle>[] {
+  return HAIR_STYLE_OPTIONS.filter((o) => o.gender === gender);
+}
+
+export function getShirtOptionsForGender(gender: CustomGender): StyleOption<CustomShirtStyle>[] {
+  return SHIRT_STYLE_OPTIONS.filter((o) => o.gender === gender);
+}
+
+export function getPantOptionsForGender(gender: CustomGender): StyleOption<CustomPantStyle>[] {
+  return PANT_STYLE_OPTIONS.filter((o) => o.gender === gender);
+}
+
+export function getShoeOptionsForGender(gender: CustomGender): StyleOption<CustomShoeStyle>[] {
+  return SHOE_STYLE_OPTIONS.filter((o) => o.gender === gender);
+}
+
+export function findMatchingSignatureOutfit(
+  look?: CustomCharacterConfig | null
+): SignatureOutfitDef | null {
+  if (!look) return null;
+  return (
+    SIGNATURE_OUTFITS.find(
+      (o) =>
+        o.gender === look.gender &&
+        o.shirtStyle === look.shirtStyle &&
+        o.pantStyle === look.pantStyle &&
+        o.shoeStyle === look.shoeStyle
+    ) ?? null
+  );
+}
+
+const VALID_BOY_HAIR = new Set<string>(getHairOptionsForGender('boy').map((o) => o.id));
+const VALID_GIRL_HAIR = new Set<string>(getHairOptionsForGender('girl').map((o) => o.id));
+const VALID_BOY_SHIRT = new Set<string>(getShirtOptionsForGender('boy').map((o) => o.id));
+const VALID_GIRL_SHIRT = new Set<string>(getShirtOptionsForGender('girl').map((o) => o.id));
+const VALID_BOY_PANT = new Set<string>(getPantOptionsForGender('boy').map((o) => o.id));
+const VALID_GIRL_PANT = new Set<string>(getPantOptionsForGender('girl').map((o) => o.id));
+const VALID_BOY_SHOE = new Set<string>(getShoeOptionsForGender('boy').map((o) => o.id));
+const VALID_GIRL_SHOE = new Set<string>(getShoeOptionsForGender('girl').map((o) => o.id));
 const VALID_READYMADE_SET = new Set<string>(READYMADE_HERO_ORDER);
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+
+function mapLegacyHair(raw: string, gender: CustomGender): CustomHairStyle {
+  if (gender === 'boy') {
+    if (VALID_BOY_HAIR.has(raw)) return raw as CustomHairStyle;
+    if (raw === 'fade') return 'quiff_fade';
+    if (raw === 'swept') return 'side_sweep';
+    return DEFAULT_CUSTOM_LOOK_BOY.hairStyle;
+  }
+  if (VALID_GIRL_HAIR.has(raw)) return raw as CustomHairStyle;
+  if (raw === 'ponytail') return 'high_pony';
+  if (raw === 'bob') return 'blunt_bob';
+  if (raw === 'high_braid') return 'side_braid';
+  return DEFAULT_CUSTOM_LOOK_GIRL.hairStyle;
+}
+
+function mapLegacyShirt(raw: string, gender: CustomGender): CustomShirtStyle {
+  if (gender === 'boy') {
+    if (VALID_BOY_SHIRT.has(raw)) return raw as CustomShirtStyle;
+    if (raw === 'hoodie') return 'tech_hoodie';
+    if (raw === 'jacket') return 'moto_jacket';
+    if (raw === 'jersey') return 'varsity_jersey';
+    if (raw === 'street_tee' || raw === 'tee') return 'street_bomber';
+    return DEFAULT_CUSTOM_LOOK_BOY.shirtStyle;
+  }
+  if (VALID_GIRL_SHIRT.has(raw)) return raw as CustomShirtStyle;
+  if (raw === 'jacket' || raw === 'hoodie') return 'crop_bomber';
+  if (raw === 'crop_top' || raw === 'tee' || raw === 'tank_crop') return 'varsity_crop';
+  if (raw === 'sakura_top') return 'kunoichi_top';
+  if (raw === 'armor_vest') return 'valkyrie_suit';
+  if (raw === 'jersey') return 'star_dress';
+  return DEFAULT_CUSTOM_LOOK_GIRL.shirtStyle;
+}
+
+function mapLegacyPant(raw: string, gender: CustomGender): CustomPantStyle {
+  if (gender === 'boy') {
+    if (VALID_BOY_PANT.has(raw)) return raw as CustomPantStyle;
+    if (raw === 'joggers' || raw === 'cargo') return 'cargo_joggers';
+    if (raw === 'tactical') return 'tactical_pants';
+    if (raw === 'jeans') return 'ripped_jeans';
+    if (raw === 'shorts') return 'combat_shorts';
+    return DEFAULT_CUSTOM_LOOK_BOY.pantStyle;
+  }
+  if (VALID_GIRL_PANT.has(raw)) return raw as CustomPantStyle;
+  if (raw === 'skirt_leggings') return 'pleated_skirt';
+  if (raw === 'shorts' || raw === 'cargo') return 'cargo_shorts';
+  if (raw === 'joggers' || raw === 'high_joggers') return 'combat_leggings';
+  if (raw === 'tactical' || raw === 'skinny_jeans' || raw === 'jeans') return 'combat_leggings';
+  return DEFAULT_CUSTOM_LOOK_GIRL.pantStyle;
+}
+
+function mapLegacyShoe(raw: string, gender: CustomGender): CustomShoeStyle {
+  if (gender === 'boy') {
+    if (VALID_BOY_SHOE.has(raw)) return raw as CustomShoeStyle;
+    if (raw === 'cyber_kicks' || raw === 'high_tops') return 'cyber_high';
+    if (raw === 'boots') return 'combat_boots';
+    if (raw === 'sneakers') return 'street_sneakers';
+    return DEFAULT_CUSTOM_LOOK_BOY.shoeStyle;
+  }
+  if (VALID_GIRL_SHOE.has(raw)) return raw as CustomShoeStyle;
+  if (raw === 'boots') return 'platform_boots';
+  if (raw === 'cyber_kicks') return 'valkyrie_boots';
+  if (raw === 'high_tops') return 'hightop_kicks';
+  if (raw === 'sneakers' || raw === 'sport_runners') return 'hightop_kicks';
+  return DEFAULT_CUSTOM_LOOK_GIRL.shoeStyle;
+}
 
 function clampInt(raw: unknown, min: number, max: number, fallback = 0): number {
   const n = typeof raw === 'number' && Number.isFinite(raw) ? Math.floor(raw) : fallback;
@@ -284,32 +778,20 @@ export function sanitizeCustomLook(raw: unknown): CustomCharacterConfig {
   const obj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   const gender: CustomGender = obj.gender === 'girl' ? 'girl' : 'boy';
   const def = gender === 'girl' ? DEFAULT_CUSTOM_LOOK_GIRL : DEFAULT_CUSTOM_LOOK_BOY;
-  const hairStyle =
-    typeof obj.hairStyle === 'string' && VALID_HAIR_SET.has(obj.hairStyle)
-      ? (obj.hairStyle as CustomHairStyle)
-      : def.hairStyle;
-  const shirtStyle =
-    typeof obj.shirtStyle === 'string' && VALID_SHIRT_SET.has(obj.shirtStyle)
-      ? (obj.shirtStyle as CustomShirtStyle)
-      : def.shirtStyle;
-  const pantStyle =
-    typeof obj.pantStyle === 'string' && VALID_PANT_SET.has(obj.pantStyle)
-      ? (obj.pantStyle as CustomPantStyle)
-      : def.pantStyle;
-  const shoeStyle =
-    typeof obj.shoeStyle === 'string' && VALID_SHOE_SET.has(obj.shoeStyle)
-      ? (obj.shoeStyle as CustomShoeStyle)
-      : def.shoeStyle;
   return {
     gender,
     skinTone: cleanHex(obj.skinTone, def.skinTone),
-    hairStyle,
+    hairStyle:
+      typeof obj.hairStyle === 'string' ? mapLegacyHair(obj.hairStyle, gender) : def.hairStyle,
     hairColor: cleanHex(obj.hairColor, def.hairColor),
-    shirtStyle,
+    shirtStyle:
+      typeof obj.shirtStyle === 'string' ? mapLegacyShirt(obj.shirtStyle, gender) : def.shirtStyle,
     shirtColor: cleanHex(obj.shirtColor, def.shirtColor),
-    pantStyle,
+    pantStyle:
+      typeof obj.pantStyle === 'string' ? mapLegacyPant(obj.pantStyle, gender) : def.pantStyle,
     pantColor: cleanHex(obj.pantColor, def.pantColor),
-    shoeStyle,
+    shoeStyle:
+      typeof obj.shoeStyle === 'string' ? mapLegacyShoe(obj.shoeStyle, gender) : def.shoeStyle,
     shoeColor: cleanHex(obj.shoeColor, def.shoeColor),
   };
 }

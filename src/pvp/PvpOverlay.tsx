@@ -57,29 +57,36 @@ import {
 import { FirebaseWebRtcPvpClient } from './webrtcPvpClient';
 import { PvpTouchControls, useIsTouchGameDevice, type JoystickVector } from './TouchJoystick';
 import { WeaponDraftModal, WeaponIllustration } from './WeaponArtwork';
-import { CustomCharacterSvg, ReadymadeFullBodySvg } from './CustomCharacterPreview';
+import {
+  CustomCharacterSvg,
+  OutfitItemThumbSvg,
+  ReadymadeFullBodySvg,
+  SignatureOutfitCardArt,
+} from './CustomCharacterPreview';
 import {
   CUSTOM_UPGRADE_MAX_LEVEL,
   DEFAULT_CUSTOM_LOOK_BOY,
   DEFAULT_CUSTOM_LOOK_GIRL,
   HAIR_COLOR_OPTIONS,
-  HAIR_STYLE_OPTIONS,
   OUTFIT_COLOR_OPTIONS,
   PANT_COLOR_OPTIONS,
-  PANT_STYLE_OPTIONS,
   READYMADE_HERO_ORDER,
   READYMADE_HERO_SHOP,
-  SHIRT_STYLE_OPTIONS,
   SHOE_COLOR_OPTIONS,
-  SHOE_STYLE_OPTIONS,
   SKIN_TONE_OPTIONS,
   computeEnergyRegen,
   computeMaxEnergy,
   computeMaxHp,
   darkenHex,
+  findMatchingSignatureOutfit,
   getActiveHeroFromRoster,
   getArmorPercent,
   getCustomUpgradeCost,
+  getHairOptionsForGender,
+  getPantOptionsForGender,
+  getShirtOptionsForGender,
+  getShoeOptionsForGender,
+  getSignatureOutfitsForGender,
   lightenHex,
   sanitizePvpRoster,
   type CustomCharacterConfig,
@@ -87,6 +94,7 @@ import {
   type FighterStatLevels,
   type PvpRosterProgress,
   type ReadymadeHeroId,
+  type SignatureOutfitDef,
 } from './customCharacter';
 import type {
   ClientToServerMsg,
@@ -129,60 +137,22 @@ const BrawlerAvatar: React.FC<{
   const h = AVENGER_HEROES[heroId];
   if (heroId === 'custom') {
     const look = customLook || DEFAULT_CUSTOM_LOOK_BOY;
-    const hairDark = darkenHex(look.hairColor, 0.72);
-    const hairHi = lightenHex(look.hairColor, 0.25);
     return (
       <div
         style={{ width: size, height: size }}
         className="rounded-full border-[3px] border-white bg-[#172554] overflow-hidden shrink-0 shadow-lg flex items-center justify-center"
       >
-        <svg
-          viewBox="-36 -48 72 72"
-          className="w-full h-full"
-          style={flip ? { transform: 'scaleX(-1)' } : undefined}
+        <div
+          style={{
+            width: size * 1.15,
+            height: size * 1.85,
+            marginTop: size * 0.72,
+            transform: flip ? 'scaleX(-1)' : undefined,
+          }}
+          className="flex items-start justify-center shrink-0"
         >
-          {/* Shoulders / Shirt */}
-          <rect x="-24" y="4" width="48" height="26" rx="10" fill={look.shirtColor} />
-          {/* Back hair */}
-          {look.hairStyle === 'ponytail' && (
-            <path d="M -14 -14 Q -30 -4 -22 18 Q -15 8 -14 -2 Z" fill={hairDark} />
-          )}
-          {look.hairStyle === 'long_wavy' && (
-            <rect x="-21" y="-22" width="42" height="40" rx="14" fill={hairDark} />
-          )}
-          {look.hairStyle === 'twin_buns' && (
-            <>
-              <circle cx="-18" cy="-24" r="9" fill={hairDark} />
-              <circle cx="18" cy="-24" r="9" fill={hairDark} />
-              <circle cx="-20" cy="-26" r="3" fill={hairHi} opacity="0.6" />
-              <circle cx="16" cy="-26" r="3" fill={hairHi} opacity="0.6" />
-            </>
-          )}
-          {/* Head */}
-          <rect x="-17" y="-26" width="34" height="33" rx="13" fill={look.skinTone} />
-          {/* Eyes */}
-          <circle cx="-6" cy="-8" r="3.8" fill="#fff" />
-          <circle cx="7" cy="-8" r="3.8" fill="#fff" />
-          <circle cx="-5" cy="-8" r="2.1" fill="#0f172a" />
-          <circle cx="8" cy="-8" r="2.1" fill="#0f172a" />
-          <line x1="-11" y1="-14" x2="-2" y2="-13" stroke={hairDark} strokeWidth="2.4" strokeLinecap="round" />
-          <line x1="3" y1="-13" x2="12" y2="-14" stroke={hairDark} strokeWidth="2.4" strokeLinecap="round" />
-          {look.gender === 'girl' && (
-            <>
-              <ellipse cx="-11" cy="-2" rx="3" ry="1.7" fill="#fb7185" opacity="0.45" />
-              <ellipse cx="11" cy="-2" rx="3" ry="1.7" fill="#fb7185" opacity="0.45" />
-            </>
-          )}
-          <path d="M -4 -1 Q 1 3 6 -1" fill="none" stroke="#7c2d12" strokeWidth="2" strokeLinecap="round" />
-          {/* Front hair */}
-          {look.hairStyle === 'spiky' ? (
-            <path d="M -18 -14 L -21 -26 L -11 -21 L -7 -37 L 0 -24 L 7 -38 L 12 -24 L 21 -30 L 18 -14 Q 0 -22 -18 -14 Z" fill={look.hairColor} />
-          ) : look.hairStyle === 'bob' ? (
-            <path d="M -20 4 Q -22 -30 0 -30 Q 22 -30 20 4 L 13 4 Q 14 -18 0 -18 Q -14 -18 -13 4 Z" fill={look.hairColor} />
-          ) : (
-            <path d="M -18 -14 A 18 18 0 0 1 18 -14 Q 0 -22 -18 -14 Z" fill={look.hairColor} />
-          )}
-        </svg>
+          <CustomCharacterSvg look={look} size={Math.round(size * 1.12)} />
+        </div>
       </div>
     );
   }
@@ -340,7 +310,8 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
   const pvpRoster = useMemo(() => sanitizePvpRoster(progress.pvpRoster), [progress.pvpRoster]);
   const selectedHero: AvengerHeroId = getActiveHeroFromRoster(pvpRoster);
   const [pvpTab, setPvpTab] = useState<'custom' | 'readymade'>(pvpRoster.activeMode);
-  const [customSubTab, setCustomSubTab] = useState<'look' | 'upgrade'>('look');
+  const [customSubTab, setCustomSubTab] = useState<'outfits' | 'mix' | 'upgrade'>('outfits');
+  const [mixCat, setMixCat] = useState<'hair' | 'shirt' | 'pant' | 'shoe' | 'skin'>('hair');
   const [shopNotice, setShopNotice] = useState('');
   const rosterRef = useRef<PvpRosterProgress>(pvpRoster);
   rosterRef.current = pvpRoster;
@@ -372,6 +343,29 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
     [commitRoster]
   );
 
+  const applySignatureOutfit = useCallback(
+    (outfit: SignatureOutfitDef) => {
+      const cur = rosterRef.current;
+      commitRoster({
+        ...cur,
+        activeMode: 'custom',
+        customLook: {
+          ...cur.customLook,
+          gender: outfit.gender,
+          hairStyle: outfit.hairStyle,
+          hairColor: outfit.hairColor,
+          shirtStyle: outfit.shirtStyle,
+          shirtColor: outfit.shirtColor,
+          pantStyle: outfit.pantStyle,
+          pantColor: outfit.pantColor,
+          shoeStyle: outfit.shoeStyle,
+          shoeColor: outfit.shoeColor,
+        },
+      });
+    },
+    [commitRoster]
+  );
+
   const handleSelectGender = useCallback(
     (gender: CustomGender) => {
       const cur = rosterRef.current;
@@ -380,11 +374,8 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
         ...cur,
         activeMode: 'custom',
         customLook: {
-          ...cur.customLook,
-          gender,
-          hairStyle: def.hairStyle,
-          pantStyle: gender === 'girl' ? cur.customLook.pantStyle : (cur.customLook.pantStyle === 'skirt_leggings' ? 'joggers' : cur.customLook.pantStyle),
-          shirtStyle: gender === 'boy' && cur.customLook.shirtStyle === 'crop_top' ? 'tee' : cur.customLook.shirtStyle,
+          ...def,
+          skinTone: cur.customLook.skinTone || def.skinTone,
         },
       });
     },
@@ -2647,92 +2638,123 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
               </div>
             )}
 
-            {pvpTab === 'custom' ? (
+            {pvpTab === 'custom' ? (() => {
+              const curLook = pvpRoster.customLook;
+              const curGender = curLook.gender;
+              const matchedOutfit = findMatchingSignatureOutfit(curLook);
+              const genderOutfits = getSignatureOutfitsForGender(curGender);
+              const genderHair = getHairOptionsForGender(curGender);
+              const genderShirts = getShirtOptionsForGender(curGender);
+              const genderPants = getPantOptionsForGender(curGender);
+              const genderShoes = getShoeOptionsForGender(curGender);
+              return (
               <div className="rounded-xl bg-[#0d111b] border border-cyan-400/25 p-3.5 space-y-3">
-                {/* Live Character Preview + Stats + Gender */}
-                <div className="flex items-center gap-3.5 bg-[#090d16] rounded-xl p-3 border border-white/10">
-                  <div className="w-[86px] h-[126px] rounded-xl bg-[#131c31] border border-cyan-400/35 flex items-center justify-center shrink-0 overflow-hidden">
-                    <CustomCharacterSvg look={pvpRoster.customLook} size={74} />
+                {/* Showcase Hero Card: Live In-Game Ragdoll Fighter + Gender + Stats */}
+                <div className="flex items-stretch gap-3.5 bg-[#090d16] rounded-xl p-2.5 border border-white/10">
+                  <div
+                    className="relative w-[108px] h-[146px] rounded-xl border border-cyan-400/35 flex items-center justify-center shrink-0 overflow-hidden"
+                    style={{
+                      backgroundColor: matchedOutfit ? matchedOutfit.backdropHex : '#111a2e',
+                    }}
+                  >
+                    <CustomCharacterSvg look={curLook} size={86} />
                   </div>
-                  <div className="flex-1 min-w-0 space-y-2">
-                    <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <div>
-                        <div className="font-display text-xl font-extrabold text-white leading-none">
-                          CUSTOM FIGHTER
+                  <div className="flex-1 min-w-0 flex flex-col justify-between py-0.5">
+                    <div className="flex items-start justify-between gap-2 flex-wrap">
+                      <div className="min-w-0">
+                        <div className="font-display text-xl font-extrabold text-white leading-tight truncate">
+                          {matchedOutfit ? matchedOutfit.name : 'Custom Mix'}
                         </div>
-                        <div className="text-[10px] font-mono text-emerald-400 mt-0.5 font-bold">
-                          {selectedHero === 'custom' ? 'ACTIVE FOR BATTLE' : 'FREE · READY TO EQUIP'}
+                        <div className="text-[11px] text-slate-400 mt-0.5 truncate">
+                          {curGender === 'girl' ? 'Girls Wardrobe' : 'Boys Wardrobe'}
+                          <span aria-hidden="true"> · </span>
+                          <span className="text-emerald-400 font-semibold">
+                            {selectedHero === 'custom' ? 'Equipped' : 'Ready'}
+                          </span>
                         </div>
                       </div>
-                      <div className="flex gap-1 bg-[#141b2d] p-0.5 rounded-lg border border-white/10">
+                      <div className="flex gap-1 bg-[#141b2d] p-0.5 rounded-lg border border-white/10 shrink-0">
                         {(['boy', 'girl'] as CustomGender[]).map((g) => (
                           <button
                             key={g}
                             type="button"
                             onClick={() => handleSelectGender(g)}
-                            className={`px-3 py-1 rounded-md text-[11px] font-extrabold uppercase cursor-pointer ${
-                              pvpRoster.customLook.gender === g
+                            className={`px-3 py-1 rounded-md text-[11px] font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                              curGender === g
                                 ? g === 'boy'
                                   ? 'bg-sky-500 text-slate-950'
                                   : 'bg-pink-500 text-white'
                                 : 'text-neutral-400 hover:text-white'
                             }`}
                           >
-                            {g}
+                            {g === 'boy' ? 'Boy' : 'Girl'}
                           </button>
                         ))}
                       </div>
                     </div>
 
                     {/* Live Computed Stats */}
-                    <div className="grid grid-cols-3 gap-1.5 text-center font-mono">
-                      <div className="rounded-lg bg-[#141c2f] border border-rose-500/25 py-1.5 px-1">
-                        <div className="text-[9px] text-rose-300 font-bold">HEALTH</div>
-                        <div className="text-xs font-extrabold text-white">
+                    <div className="grid grid-cols-3 gap-1.5 text-center font-mono tabular-nums mt-2">
+                      <div className="rounded-lg bg-[#141c2f] border border-rose-500/20 py-1.5 px-1">
+                        <div className="text-[9px] text-rose-300 font-semibold">Health</div>
+                        <div className="text-sm font-extrabold text-white">
                           {computeMaxHp(AVENGER_HEROES.custom.maxHp, pvpRoster.customLevels.health)}
                         </div>
-                        <div className="text-[9px] text-neutral-400">Lv.{pvpRoster.customLevels.health}</div>
+                        <div className="text-[9px] text-slate-400">Lv.{pvpRoster.customLevels.health}</div>
                       </div>
-                      <div className="rounded-lg bg-[#141c2f] border border-sky-500/25 py-1.5 px-1">
-                        <div className="text-[9px] text-sky-300 font-bold">STAMINA</div>
-                        <div className="text-xs font-extrabold text-white">
+                      <div className="rounded-lg bg-[#141c2f] border border-sky-500/20 py-1.5 px-1">
+                        <div className="text-[9px] text-sky-300 font-semibold">Stamina</div>
+                        <div className="text-sm font-extrabold text-white">
                           {computeMaxEnergy(AVENGER_HEROES.custom.maxEnergy, pvpRoster.customLevels.stamina)}
                         </div>
-                        <div className="text-[9px] text-neutral-400">
+                        <div className="text-[9px] text-slate-400">
                           {computeEnergyRegen(AVENGER_HEROES.custom.energyRegenPerSec, pvpRoster.customLevels.stamina)}/s
                         </div>
                       </div>
-                      <div className="rounded-lg bg-[#141c2f] border border-amber-500/25 py-1.5 px-1">
-                        <div className="text-[9px] text-amber-300 font-bold">ARMOR</div>
-                        <div className="text-xs font-extrabold text-white">
+                      <div className="rounded-lg bg-[#141c2f] border border-amber-500/20 py-1.5 px-1">
+                        <div className="text-[9px] text-amber-300 font-semibold">Armor</div>
+                        <div className="text-sm font-extrabold text-white">
                           {getArmorPercent(pvpRoster.customLevels.armor)}%
                         </div>
-                        <div className="text-[9px] text-neutral-400">Lv.{pvpRoster.customLevels.armor}</div>
+                        <div className="text-[9px] text-slate-400">Lv.{pvpRoster.customLevels.armor}</div>
                       </div>
                     </div>
                   </div>
                 </div>
 
-                {/* Inner Sub-Tabs: Customize Look vs Update Stats */}
-                <div className="grid grid-cols-2 gap-1.5">
+                {/* Inner Sub-Tabs: Outfits / Mix & Match / Update Stats */}
+                <div className="grid grid-cols-3 gap-1.5">
                   <button
                     type="button"
-                    onClick={() => setCustomSubTab('look')}
-                    className={`py-1.5 rounded-lg text-[11px] font-extrabold uppercase border cursor-pointer ${
-                      customSubTab === 'look'
-                        ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200'
-                        : 'bg-[#141a29] border-white/10 text-neutral-400 hover:text-white'
+                    onClick={() => setCustomSubTab('outfits')}
+                    className={`py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer whitespace-nowrap transition-colors ${
+                      customSubTab === 'outfits'
+                        ? curGender === 'girl'
+                          ? 'bg-pink-500/20 border-pink-400 text-pink-100'
+                          : 'bg-cyan-500/20 border-cyan-400 text-cyan-100'
+                        : 'bg-[#141a29] border-white/10 text-slate-400 hover:text-white'
                     }`}
                   >
-                    Outfit &amp; Look
+                    {curGender === 'girl' ? 'Girl Outfits' : 'Boy Outfits'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCustomSubTab('mix')}
+                    className={`py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer whitespace-nowrap transition-colors ${
+                      customSubTab === 'mix'
+                        ? 'bg-cyan-500/20 border-cyan-400 text-cyan-100'
+                        : 'bg-[#141a29] border-white/10 text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    Mix &amp; Match
                   </button>
                   <button
                     type="button"
                     onClick={() => setCustomSubTab('upgrade')}
-                    className={`py-1.5 rounded-lg text-[11px] font-extrabold uppercase border cursor-pointer flex items-center justify-center gap-1 ${
+                    className={`py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer flex items-center justify-center gap-1 whitespace-nowrap transition-colors ${
                       customSubTab === 'upgrade'
-                        ? 'bg-amber-500/20 border-amber-400 text-amber-200'
-                        : 'bg-[#141a29] border-white/10 text-neutral-400 hover:text-white'
+                        ? 'bg-amber-500/20 border-amber-400 text-amber-100'
+                        : 'bg-[#141a29] border-white/10 text-slate-400 hover:text-white'
                     }`}
                   >
                     <Skull className="w-3 h-3" />
@@ -2740,186 +2762,289 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
                   </button>
                 </div>
 
-                {customSubTab === 'look' ? (
-                  <div className="space-y-2.5 max-h-[290px] overflow-y-auto pr-1">
-                    {/* Skin Tone */}
-                    <div>
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 mb-1">
-                        Skin Color Tone
-                      </div>
-                      <div className="flex flex-wrap gap-1.5">
+                {customSubTab === 'outfits' ? (
+                  /* Exclusive Gender Ragdoll Outfit Gallery — 100% Gameplay Match */
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-3 gap-2 max-h-[360px] overflow-y-auto pr-0.5">
+                      {genderOutfits.map((outfit) => {
+                        const isEquipped = matchedOutfit?.id === outfit.id;
+                        return (
+                          <button
+                            key={outfit.id}
+                            type="button"
+                            onClick={() => applySignatureOutfit(outfit)}
+                            className={`group relative rounded-xl overflow-hidden text-left border-2 transition-transform duration-150 hover:-translate-y-0.5 cursor-pointer bg-[#0f172a] ${
+                              isEquipped
+                                ? curGender === 'girl'
+                                  ? 'border-pink-400'
+                                  : 'border-cyan-400'
+                                : 'border-white/15 hover:border-white/40'
+                            }`}
+                          >
+                            <div className="aspect-[3/4] w-full overflow-hidden">
+                              <SignatureOutfitCardArt
+                                outfit={outfit}
+                                skinTone={curLook.skinTone}
+                                className="w-full h-full"
+                              />
+                            </div>
+                            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#090d16] via-[#090d16]/85 to-transparent pt-6 pb-1.5 px-2">
+                              <div className="text-[11px] font-extrabold text-white leading-tight truncate">
+                                {outfit.name}
+                              </div>
+                              <div className="text-[9px] text-slate-300 leading-tight truncate mt-0.5">
+                                {outfit.styleNote}
+                              </div>
+                            </div>
+                            {isEquipped && (
+                              <div
+                                className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full flex items-center justify-center text-slate-950"
+                                style={{ backgroundColor: outfit.accentHex }}
+                              >
+                                <Check className="w-3 h-3 stroke-[3]" />
+                              </div>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div className="flex items-center justify-between text-[10px] text-slate-400 px-0.5">
+                      <span>
+                        {curGender === 'girl'
+                          ? '6 Girl Dresses & Outfits · Switch to Boy for Men Sets'
+                          : '6 Boy Hero Outfits · Switch to Girl for Dresses & Sets'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setCustomSubTab('mix')}
+                        className="text-cyan-300 hover:text-white font-semibold cursor-pointer whitespace-nowrap"
+                      >
+                        Customize pieces →
+                      </button>
+                    </div>
+                  </div>
+                ) : customSubTab === 'mix' ? (
+                  /* Exclusive Gender Mix & Match with Ragdoll-Exact Thumbnails */
+                  <div className="space-y-2.5">
+                    <div className="grid grid-cols-5 gap-1 bg-[#141a29] p-1 rounded-lg border border-white/10">
+                      {([
+                        { id: 'hair' as const, label: 'Hair' },
+                        { id: 'shirt' as const, label: curGender === 'girl' ? 'Dresses' : 'Tops' },
+                        { id: 'pant' as const, label: 'Bottoms' },
+                        { id: 'shoe' as const, label: 'Shoes' },
+                        { id: 'skin' as const, label: 'Skin' },
+                      ]).map((cat) => (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() => setMixCat(cat.id)}
+                          className={`py-1 rounded-md text-[10px] font-bold cursor-pointer whitespace-nowrap transition-colors ${
+                            mixCat === cat.id
+                              ? 'bg-white text-slate-950'
+                              : 'text-slate-300 hover:text-white'
+                          }`}
+                        >
+                          {cat.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {mixCat === 'skin' && (
+                      <div className="grid grid-cols-3 gap-2">
                         {SKIN_TONE_OPTIONS.map((opt) => (
                           <button
                             key={opt.id}
                             type="button"
-                            title={opt.label}
                             onClick={() => updateCustomLook({ skinTone: opt.hex })}
-                            className={`w-7 h-7 rounded-full border-2 cursor-pointer ${
-                              pvpRoster.customLook.skinTone === opt.hex
-                                ? 'border-white scale-110'
-                                : 'border-white/20'
-                            }`}
-                            style={{ backgroundColor: opt.hex }}
-                          />
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Hair Style & Color */}
-                    <div className="space-y-1">
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
-                        Hair Style &amp; Color
-                      </div>
-                      <div className="flex flex-wrap gap-1">
-                        {HAIR_STYLE_OPTIONS.map((opt) => (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            onClick={() => updateCustomLook({ hairStyle: opt.id })}
-                            className={`px-2 py-1 rounded-md text-[10px] font-bold border cursor-pointer ${
-                              pvpRoster.customLook.hairStyle === opt.id
-                                ? 'bg-cyan-500/25 border-cyan-300 text-white'
-                                : 'bg-[#151b2c] border-white/10 text-neutral-300'
+                            className={`flex items-center gap-2.5 p-2.5 rounded-xl border cursor-pointer transition-colors ${
+                              curLook.skinTone === opt.hex
+                                ? 'bg-cyan-500/20 border-cyan-300 text-white'
+                                : 'bg-[#121828] border-white/10 text-slate-300 hover:border-white/30'
                             }`}
                           >
-                            {opt.label}
+                            <span
+                              className="w-7 h-7 rounded-full border border-white/30 shrink-0"
+                              style={{ backgroundColor: opt.hex }}
+                            />
+                            <span className="text-[11px] font-bold truncate">{opt.label}</span>
                           </button>
                         ))}
                       </div>
-                      <div className="flex flex-wrap gap-1.5 pt-0.5">
-                        {HAIR_COLOR_OPTIONS.map((opt) => (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            title={opt.label}
-                            onClick={() => updateCustomLook({ hairColor: opt.hex })}
-                            className={`w-5.5 h-5.5 rounded-full border-2 cursor-pointer ${
-                              pvpRoster.customLook.hairColor === opt.hex
-                                ? 'border-white scale-110'
-                                : 'border-white/20'
-                            }`}
-                            style={{ backgroundColor: opt.hex }}
-                          />
-                        ))}
-                      </div>
-                    </div>
+                    )}
 
-                    {/* Outfit / T-Shirt Style & Color */}
-                    <div className="space-y-1">
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
-                        Outfit / T-Shirt
+                    {mixCat === 'hair' && (
+                      <div className="space-y-2.5">
+                        <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5 max-h-[250px] overflow-y-auto pr-0.5">
+                          {genderHair.map((opt) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => updateCustomLook({ hairStyle: opt.id })}
+                              className={`flex flex-col items-center gap-0.5 p-1.5 rounded-xl border cursor-pointer transition-colors ${
+                                curLook.hairStyle === opt.id
+                                  ? 'bg-cyan-500/20 border-cyan-300 text-white'
+                                  : 'bg-[#121828] border-white/10 text-slate-300 hover:border-white/30'
+                              }`}
+                            >
+                              <OutfitItemThumbSvg
+                                category="hair"
+                                styleId={opt.id}
+                                color={curLook.hairColor}
+                                gender={curGender}
+                                size={46}
+                              />
+                              <span className="text-[9.5px] font-bold leading-tight truncate w-full text-center">
+                                {opt.label}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {HAIR_COLOR_OPTIONS.map((opt) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              title={opt.label}
+                              onClick={() => updateCustomLook({ hairColor: opt.hex })}
+                              className={`w-6 h-6 rounded-full border-2 cursor-pointer ${
+                                curLook.hairColor === opt.hex ? 'border-white scale-110' : 'border-white/20'
+                              }`}
+                              style={{ backgroundColor: opt.hex }}
+                            />
+                          ))}
+                        </div>
                       </div>
-                      <div className="flex flex-wrap gap-1">
-                        {SHIRT_STYLE_OPTIONS.map((opt) => (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            onClick={() => updateCustomLook({ shirtStyle: opt.id })}
-                            className={`px-2 py-1 rounded-md text-[10px] font-bold border cursor-pointer ${
-                              pvpRoster.customLook.shirtStyle === opt.id
-                                ? 'bg-cyan-500/25 border-cyan-300 text-white'
-                                : 'bg-[#151b2c] border-white/10 text-neutral-300'
-                            }`}
-                          >
-                            {opt.label}
-                          </button>
-                        ))}
-                      </div>
-                      <div className="flex flex-wrap gap-1.5 pt-0.5">
-                        {OUTFIT_COLOR_OPTIONS.map((opt) => (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            title={opt.label}
-                            onClick={() => updateCustomLook({ shirtColor: opt.hex })}
-                            className={`w-5.5 h-5.5 rounded-full border-2 cursor-pointer ${
-                              pvpRoster.customLook.shirtColor === opt.hex
-                                ? 'border-white scale-110'
-                                : 'border-white/20'
-                            }`}
-                            style={{ backgroundColor: opt.hex }}
-                          />
-                        ))}
-                      </div>
-                    </div>
+                    )}
 
-                    {/* Pant Style & Color */}
-                    <div className="space-y-1">
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
-                        Pants
+                    {mixCat === 'shirt' && (
+                      <div className="space-y-2.5">
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {genderShirts.map((opt) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => updateCustomLook({ shirtStyle: opt.id })}
+                              className={`flex flex-col items-center gap-1 p-2 rounded-xl border cursor-pointer transition-colors ${
+                                curLook.shirtStyle === opt.id
+                                  ? 'bg-cyan-500/20 border-cyan-300 text-white'
+                                  : 'bg-[#121828] border-white/10 text-slate-300 hover:border-white/30'
+                              }`}
+                            >
+                              <OutfitItemThumbSvg
+                                category="shirt"
+                                styleId={opt.id}
+                                color={curLook.shirtColor}
+                                gender={curGender}
+                                size={44}
+                              />
+                              <span className="text-[10px] font-bold leading-tight truncate w-full text-center">
+                                {opt.label}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {OUTFIT_COLOR_OPTIONS.map((opt) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              title={opt.label}
+                              onClick={() => updateCustomLook({ shirtColor: opt.hex })}
+                              className={`w-6 h-6 rounded-full border-2 cursor-pointer ${
+                                curLook.shirtColor === opt.hex ? 'border-white scale-110' : 'border-white/20'
+                              }`}
+                              style={{ backgroundColor: opt.hex }}
+                            />
+                          ))}
+                        </div>
                       </div>
-                      <div className="flex flex-wrap gap-1">
-                        {PANT_STYLE_OPTIONS.map((opt) => (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            onClick={() => updateCustomLook({ pantStyle: opt.id })}
-                            className={`px-2 py-1 rounded-md text-[10px] font-bold border cursor-pointer ${
-                              pvpRoster.customLook.pantStyle === opt.id
-                                ? 'bg-cyan-500/25 border-cyan-300 text-white'
-                                : 'bg-[#151b2c] border-white/10 text-neutral-300'
-                            }`}
-                          >
-                            {opt.label}
-                          </button>
-                        ))}
-                      </div>
-                      <div className="flex flex-wrap gap-1.5 pt-0.5">
-                        {PANT_COLOR_OPTIONS.map((opt) => (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            title={opt.label}
-                            onClick={() => updateCustomLook({ pantColor: opt.hex })}
-                            className={`w-5.5 h-5.5 rounded-full border-2 cursor-pointer ${
-                              pvpRoster.customLook.pantColor === opt.hex
-                                ? 'border-white scale-110'
-                                : 'border-white/20'
-                            }`}
-                            style={{ backgroundColor: opt.hex }}
-                          />
-                        ))}
-                      </div>
-                    </div>
+                    )}
 
-                    {/* Shoes Style & Color */}
-                    <div className="space-y-1">
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
-                        Shoes
+                    {mixCat === 'pant' && (
+                      <div className="space-y-2.5">
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {genderPants.map((opt) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => updateCustomLook({ pantStyle: opt.id })}
+                              className={`flex flex-col items-center gap-1 p-2 rounded-xl border cursor-pointer transition-colors ${
+                                curLook.pantStyle === opt.id
+                                  ? 'bg-cyan-500/20 border-cyan-300 text-white'
+                                  : 'bg-[#121828] border-white/10 text-slate-300 hover:border-white/30'
+                              }`}
+                            >
+                              <OutfitItemThumbSvg
+                                category="pant"
+                                styleId={opt.id}
+                                color={curLook.pantColor}
+                                gender={curGender}
+                                size={44}
+                              />
+                              <span className="text-[10px] font-bold leading-tight truncate w-full text-center">
+                                {opt.label}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {PANT_COLOR_OPTIONS.map((opt) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              title={opt.label}
+                              onClick={() => updateCustomLook({ pantColor: opt.hex })}
+                              className={`w-6 h-6 rounded-full border-2 cursor-pointer ${
+                                curLook.pantColor === opt.hex ? 'border-white scale-110' : 'border-white/20'
+                              }`}
+                              style={{ backgroundColor: opt.hex }}
+                            />
+                          ))}
+                        </div>
                       </div>
-                      <div className="flex flex-wrap gap-1">
-                        {SHOE_STYLE_OPTIONS.map((opt) => (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            onClick={() => updateCustomLook({ shoeStyle: opt.id })}
-                            className={`px-2 py-1 rounded-md text-[10px] font-bold border cursor-pointer ${
-                              pvpRoster.customLook.shoeStyle === opt.id
-                                ? 'bg-cyan-500/25 border-cyan-300 text-white'
-                                : 'bg-[#151b2c] border-white/10 text-neutral-300'
-                            }`}
-                          >
-                            {opt.label}
-                          </button>
-                        ))}
+                    )}
+
+                    {mixCat === 'shoe' && (
+                      <div className="space-y-2.5">
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {genderShoes.map((opt) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => updateCustomLook({ shoeStyle: opt.id })}
+                              className={`flex items-center gap-2.5 p-2 rounded-xl border cursor-pointer transition-colors ${
+                                curLook.shoeStyle === opt.id
+                                  ? 'bg-cyan-500/20 border-cyan-300 text-white'
+                                  : 'bg-[#121828] border-white/10 text-slate-300 hover:border-white/30'
+                              }`}
+                            >
+                              <OutfitItemThumbSvg
+                                category="shoe"
+                                styleId={opt.id}
+                                color={curLook.shoeColor}
+                                gender={curGender}
+                                size={42}
+                              />
+                              <span className="text-[11px] font-bold truncate">{opt.label}</span>
+                            </button>
+                          ))}
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {SHOE_COLOR_OPTIONS.map((opt) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              title={opt.label}
+                              onClick={() => updateCustomLook({ shoeColor: opt.hex })}
+                              className={`w-6 h-6 rounded-full border-2 cursor-pointer ${
+                                curLook.shoeColor === opt.hex ? 'border-white scale-110' : 'border-white/20'
+                              }`}
+                              style={{ backgroundColor: opt.hex }}
+                            />
+                          ))}
+                        </div>
                       </div>
-                      <div className="flex flex-wrap gap-1.5 pt-0.5">
-                        {SHOE_COLOR_OPTIONS.map((opt) => (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            title={opt.label}
-                            onClick={() => updateCustomLook({ shoeColor: opt.hex })}
-                            className={`w-5.5 h-5.5 rounded-full border-2 cursor-pointer ${
-                              pvpRoster.customLook.shoeColor === opt.hex
-                                ? 'border-white scale-110'
-                                : 'border-white/20'
-                            }`}
-                            style={{ backgroundColor: opt.hex }}
-                          />
-                        ))}
-                      </div>
-                    </div>
+                    )}
                   </div>
                 ) : (
                   /* Custom Character Skull Upgrade ("Update") Section */
@@ -3014,7 +3139,8 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
                   </div>
                 )}
               </div>
-            ) : (
+              );
+            })() : (
               /* READYMADE HEROES SHOP (Buy using Skulls · Pre-Upgraded Stats!) */
               <div className="rounded-xl bg-[#0d111b] border border-amber-400/25 p-3 space-y-2 max-h-[455px] overflow-y-auto">
                 <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-amber-300 px-1">
