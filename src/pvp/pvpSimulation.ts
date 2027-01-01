@@ -24,6 +24,16 @@ import {
   type GunStyle,
   type WeaponTier,
 } from './avengersConfig';
+import {
+  computeArmorReduction,
+  computeEnergyRegen,
+  computeMaxEnergy,
+  computeMaxHp,
+  getEffectiveStatLevels,
+  sanitizeCustomLook,
+  type CustomCharacterConfig,
+  type FighterStatLevels,
+} from './customCharacter';
 import type {
   PvpBarrelNet,
   PvpEffectEvent,
@@ -62,6 +72,9 @@ export interface SimFighter extends PvpFighterNet {
   comboTimer?: number;
   overdriveTimer?: number;
   shieldHp?: number;
+  customLook?: CustomCharacterConfig;
+  statLevels: FighterStatLevels;
+  armorLevel: number;
   input: PvpInputState;
 }
 
@@ -151,9 +164,14 @@ export function createSimFighter(
   heroId: AvengerHeroId,
   slotIndex: 0 | 1,
   preserveScore?: { roundWins: number; damageDealt: number },
-  tier: WeaponTier = 1
+  tier: WeaponTier = 1,
+  fighterMeta?: { customLook?: CustomCharacterConfig; statLevels?: FighterStatLevels }
 ): SimFighter {
   const hero = AVENGER_HEROES[heroId];
+  const statLevels = getEffectiveStatLevels(heroId, fighterMeta?.statLevels);
+  const customLook = heroId === 'custom' ? sanitizeCustomLook(fighterMeta?.customLook) : undefined;
+  const maxHp = computeMaxHp(hero.maxHp, statLevels.health);
+  const maxEnergy = computeMaxEnergy(hero.maxEnergy, statLevels.stamina);
   const x = slotIndex === 0 ? 520 : PVP_ARENA_WIDTH - 520;
   const y = FLOOR_Y;
   const facing: 1 | -1 = slotIndex === 0 ? 1 : -1;
@@ -169,10 +187,10 @@ export function createSimFighter(
     vy: 0,
     facing,
     aimAngle: facing === 1 ? 0 : Math.PI,
-    hp: hero.maxHp,
-    maxHp: hero.maxHp,
-    energy: hero.maxEnergy,
-    maxEnergy: hero.maxEnergy,
+    hp: maxHp,
+    maxHp,
+    energy: maxEnergy,
+    maxEnergy,
     onGround: true,
     isFlying: false,
     isGuarding: false,
@@ -208,6 +226,9 @@ export function createSimFighter(
     comboTimer: 0,
     overdriveTimer: 0,
     shieldHp: 0,
+    customLook,
+    statLevels,
+    armorLevel: statLevels.armor,
     input: defaultInput(facing),
   };
 }
@@ -277,8 +298,8 @@ export function createRoundBarrels(): PvpBarrelNet[] {
 
 export function createSimRoom(
   id: string,
-  host: { uid: string; username: string; heroId: AvengerHeroId },
-  guest: { uid: string; username: string; heroId: AvengerHeroId }
+  host: { uid: string; username: string; heroId: AvengerHeroId; customLook?: CustomCharacterConfig; statLevels?: FighterStatLevels },
+  guest: { uid: string; username: string; heroId: AvengerHeroId; customLook?: CustomCharacterConfig; statLevels?: FighterStatLevels }
 ): SimRoom {
   const tier = tierForRound(1);
   return {
@@ -291,8 +312,14 @@ export function createSimRoom(
     matchWinnerUid: null,
     winReason: null,
     fighters: [
-      createSimFighter(host.uid, host.username, host.heroId, 0, undefined, tier),
-      createSimFighter(guest.uid, guest.username, guest.heroId, 1, undefined, tier),
+      createSimFighter(host.uid, host.username, host.heroId, 0, undefined, tier, {
+        customLook: host.customLook,
+        statLevels: host.statLevels,
+      }),
+      createSimFighter(guest.uid, guest.username, guest.heroId, 1, undefined, tier, {
+        customLook: guest.customLook,
+        statLevels: guest.statLevels,
+      }),
     ],
     projectiles: [],
     pickups: [{ id: 9001, x: Math.round(PVP_ARENA_WIDTH * 0.5), y: FLOOR_Y - 210, kind: 'arc_core' }],
@@ -487,7 +514,8 @@ function applyDamage(
   const airJuggleBonus = !isSelfHit && !target.onGround && (target.hitStun ?? 0) > 0.04;
   const juggleMult = airJuggleBonus ? 1.15 : 1;
 
-  let dmg = rawDamage * 1.28 * (isHeadshot ? 1.32 : 1) * comboMult * overdriveMult * suddenMult * juggleMult;
+  const armorReduction = computeArmorReduction(target.armorLevel ?? 0);
+  let dmg = rawDamage * 1.28 * (isHeadshot ? 1.32 : 1) * comboMult * overdriveMult * suddenMult * juggleMult * (1 - armorReduction);
   const blocked = target.isGuarding;
   if (blocked) {
     dmg *= 0.36;
@@ -972,7 +1000,8 @@ function stepFighter(room: SimRoom, f: SimFighter, enemy: SimFighter, dt: number
     if (f.comboTimer <= 0) f.comboCount = 0;
   }
   const regenMult = (room.suddenDeathActive ? 1.5 : 1) * ((f.overdriveTimer ?? 0) > 0 ? 1.45 : 1);
-  f.energy = Math.min(f.maxEnergy, f.energy + hero.energyRegenPerSec * regenMult * dt);
+  const effRegen = computeEnergyRegen(hero.energyRegenPerSec, f.statLevels?.stamina ?? 0);
+  f.energy = Math.min(f.maxEnergy, f.energy + effRegen * regenMult * dt);
 
   const dx = inp.aimX - f.x;
   const dy = inp.aimY - (f.y - 78);
@@ -1629,7 +1658,8 @@ export function resetSimFightersForRound(room: SimRoom): void {
     f0.heroId,
     0,
     { roundWins: f0.roundWins, damageDealt: f0.damageDealt },
-    room.tier
+    room.tier,
+    { customLook: f0.customLook, statLevels: f0.statLevels }
   );
   room.fighters[1] = createSimFighter(
     f1.uid,
@@ -1637,7 +1667,8 @@ export function resetSimFightersForRound(room: SimRoom): void {
     f1.heroId,
     1,
     { roundWins: f1.roundWins, damageDealt: f1.damageDealt },
-    room.tier
+    room.tier,
+    { customLook: f1.customLook, statLevels: f1.statLevels }
   );
   room.projectiles = [];
   room.pickups = [{ id: room.nextEntityId++, x: Math.round(PVP_ARENA_WIDTH * 0.5), y: FLOOR_Y - 210, kind: 'arc_core' }];
@@ -1872,6 +1903,9 @@ export function buildSimSnapshot(room: SimRoom): PvpSnapshot {
       dashCd: Number((f.dashCd ?? 0).toFixed(2)),
       dashTimer: Number((f.dashTimer ?? 0).toFixed(2)),
       lastStandActive: Boolean(f.lastStandActive),
+      customLook: f.customLook,
+      statLevels: f.statLevels,
+      armorLevel: f.armorLevel,
     })) as [PvpFighterNet, PvpFighterNet],
     projectiles: room.projectiles.map((p) => ({
       id: p.id,

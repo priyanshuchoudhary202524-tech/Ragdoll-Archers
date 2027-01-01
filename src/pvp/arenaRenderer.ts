@@ -12,6 +12,12 @@ import {
   type GunStyle,
 } from './avengersConfig';
 import type { PvpBarrelNet, PvpFighterNet, PvpProjectileNet, PvpSnapshot } from './pvpTypes';
+import {
+  DEFAULT_CUSTOM_LOOK_BOY,
+  darkenHex,
+  lightenHex,
+  type CustomCharacterConfig,
+} from './customCharacter';
 
 interface Particle {
   x: number;
@@ -104,6 +110,7 @@ interface RagdollBody {
   nodes: VerletNode[];
   bones: VerletBone[];
   heroId: AvengerHeroId;
+  customLook?: CustomCharacterConfig;
   facing: 1 | -1;
   weapon: DroppedWeapon | null;
   age: number;
@@ -659,6 +666,7 @@ export class PvpArenaRenderer {
       nodes,
       bones,
       heroId,
+      customLook: f.customLook,
       facing: dir,
       age: 0,
       weapon: {
@@ -3301,12 +3309,181 @@ export class PvpArenaRenderer {
     ctx.restore();
   }
 
-  private drawBrawlerHead(ctx: CanvasRenderingContext2D, heroId: AvengerHeroId, facing: 1 | -1, t: number): void {
+  private drawBrawlerHead(
+    ctx: CanvasRenderingContext2D,
+    heroId: AvengerHeroId,
+    facing: 1 | -1,
+    t: number,
+    customLook?: CustomCharacterConfig
+  ): void {
     const h = AVENGER_HEROES[heroId];
     ctx.save();
     ctx.scale(facing, 1);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
+
+    if (h.headStyle === 'custom_avatar') {
+      const look = customLook || DEFAULT_CUSTOM_LOOK_BOY;
+      const isGirl = look.gender === 'girl';
+      const skin = look.skinTone;
+      const skinDark = darkenHex(skin, 0.84);
+      const hair = look.hairColor;
+      const hairDark = darkenHex(hair, 0.72);
+      const hairHi = lightenHex(hair, 0.25);
+      const shirt = look.shirtColor;
+
+      // Back hair layers
+      if (look.hairStyle === 'ponytail') {
+        ctx.fillStyle = hairDark;
+        ctx.beginPath();
+        ctx.moveTo(-14, -18);
+        ctx.quadraticCurveTo(-32, -10 + Math.sin(t * 7) * 3, -24, 16 + Math.sin(t * 7) * 4);
+        ctx.quadraticCurveTo(-18, 8, -14, -4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = shirt;
+        ctx.beginPath();
+        ctx.arc(-15, -16, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (look.hairStyle === 'long_wavy') {
+        ctx.fillStyle = hairDark;
+        ctx.beginPath();
+        ctx.roundRect(-21, -22, 42, 44, 15);
+        ctx.fill();
+      } else if (look.hairStyle === 'twin_buns') {
+        ctx.fillStyle = hairDark;
+        ctx.beginPath();
+        ctx.arc(-19, -24, 9.5, 0, Math.PI * 2);
+        ctx.arc(19, -24, 9.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = hairHi;
+        ctx.beginPath();
+        ctx.arc(-21, -26, 3.2, 0, Math.PI * 2);
+        ctx.arc(17, -26, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (look.hairStyle === 'dreads') {
+        ctx.strokeStyle = hairDark;
+        ctx.lineWidth = 4.6;
+        for (const lx of [-17, -12, 12, 17]) {
+          ctx.beginPath();
+          ctx.moveTo(lx, -18);
+          ctx.lineTo(lx + (lx < 0 ? -4 : 4), 10);
+          ctx.stroke();
+        }
+      }
+
+      // Ears & face
+      ctx.fillStyle = skin;
+      ctx.beginPath();
+      ctx.arc(-16, -6, 4.2, 0, Math.PI * 2);
+      ctx.arc(16, -6, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.roundRect(-16, -24, 32, 33, 12);
+      ctx.fill();
+      ctx.strokeStyle = skinDark;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      // Eyes & brows
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(-5.5, -7, 3.9, 0, Math.PI * 2);
+      ctx.arc(7.5, -7, 3.9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(-4.2, -7, 2.2, 0, Math.PI * 2);
+      ctx.arc(8.8, -7, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(-3.5, -8.2, 0.9, 0, Math.PI * 2);
+      ctx.arc(9.5, -8.2, 0.9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = hairDark;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(-10, -13);
+      ctx.lineTo(-2, -12);
+      ctx.moveTo(4, -12);
+      ctx.lineTo(12, -13);
+      ctx.stroke();
+
+      if (isGirl) {
+        ctx.fillStyle = 'rgba(251, 113, 133, 0.45)';
+        ctx.beginPath();
+        ctx.ellipse(-10, -1, 3, 1.8, 0, 0, Math.PI * 2);
+        ctx.ellipse(11, -1, 3, 1.8, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.strokeStyle = '#7c2d12';
+      ctx.lineWidth = 2.1;
+      ctx.beginPath();
+      ctx.arc(1.5, 0.5, 4.6, 0.15, Math.PI - 0.15);
+      ctx.stroke();
+
+      // Front hair
+      ctx.fillStyle = hair;
+      if (look.hairStyle === 'spiky') {
+        ctx.beginPath();
+        ctx.moveTo(-18, -14);
+        ctx.lineTo(-22, -25);
+        ctx.lineTo(-12, -21);
+        ctx.lineTo(-8, -36);
+        ctx.lineTo(0, -24);
+        ctx.lineTo(7, -38);
+        ctx.lineTo(12, -24);
+        ctx.lineTo(22, -31);
+        ctx.lineTo(18, -14);
+        ctx.quadraticCurveTo(0, -21, -18, -14);
+        ctx.closePath();
+        ctx.fill();
+      } else if (look.hairStyle === 'fade') {
+        ctx.beginPath();
+        ctx.arc(0, -16, 17, Math.PI, Math.PI * 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = hairDark;
+        ctx.fillRect(-16, -18, 32, 4.5);
+      } else if (look.hairStyle === 'swept') {
+        ctx.beginPath();
+        ctx.moveTo(-18, -13);
+        ctx.quadraticCurveTo(-18, -33, 8, -30);
+        ctx.quadraticCurveTo(22, -26, 20, -11);
+        ctx.quadraticCurveTo(8, -21, -18, -13);
+        ctx.closePath();
+        ctx.fill();
+      } else if (look.hairStyle === 'dreads') {
+        ctx.beginPath();
+        ctx.arc(0, -16, 17.5, Math.PI, Math.PI * 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = shirt;
+        ctx.beginPath();
+        ctx.roundRect(-17.5, -19, 35, 5, 2.5);
+        ctx.fill();
+      } else if (look.hairStyle === 'bob') {
+        ctx.beginPath();
+        ctx.moveTo(-19, 5);
+        ctx.quadraticCurveTo(-22, -30, 0, -30);
+        ctx.quadraticCurveTo(22, -30, 19, 5);
+        ctx.lineTo(13, 5);
+        ctx.quadraticCurveTo(14, -18, 0, -18);
+        ctx.quadraticCurveTo(-14, -18, -13, 5);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        // ponytail / twin_buns / long_wavy top bangs
+        ctx.beginPath();
+        ctx.arc(0, -16, 17.5, Math.PI * 0.92, Math.PI * 2.08);
+        ctx.quadraticCurveTo(0, -21, -17, -13);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+      return;
+    }
 
     if (h.headStyle === 'tide_king') {
       // EXACT COLLECT ALL HEROES #1: Long dark-brown flowing hair + thick full beard + muscular tan brow + dark eyes!
@@ -3777,39 +3954,47 @@ export class PvpArenaRenderer {
     const airKick = !f.onGround ? Math.max(-16, Math.min(22, f.vy * 0.028)) : 0;
 
     const hipY = -68 + breath * 0.5;
-    const legLColor =
-      f.heroId === 'trident' ? '#65d61b' :
-      f.heroId === 'ember' ? '#f0b992' :
-      f.heroId === 'crimson' ? '#dc2626' :
-      f.heroId === 'jester' ? '#fbd5b8' : '#ef4444';
+    const isCustom = f.heroId === 'custom';
+    const cLook = isCustom ? (f.customLook || DEFAULT_CUSTOM_LOOK_BOY) : undefined;
+    const isShorts = cLook?.pantStyle === 'shorts';
+    const legLColor = isCustom && cLook
+      ? cLook.pantColor
+      : f.heroId === 'trident' ? '#65d61b' :
+        f.heroId === 'ember' ? '#f0b992' :
+        f.heroId === 'crimson' ? '#dc2626' :
+        f.heroId === 'jester' ? '#fbd5b8' : '#ef4444';
     const legRColor = legLColor;
-    const bootLColor =
-      f.heroId === 'trident' ? '#f97316' :
-      f.heroId === 'ember' ? '#78350f' :
-      f.heroId === 'crimson' ? '#dc2626' :
-      f.heroId === 'jester' ? '#dc2626' : '#475569';
+    const bootLColor = isCustom && cLook
+      ? (isShorts ? cLook.skinTone : cLook.pantStyle === 'joggers' ? darkenHex(cLook.pantColor, 0.85) : cLook.pantColor)
+      : f.heroId === 'trident' ? '#f97316' :
+        f.heroId === 'ember' ? '#78350f' :
+        f.heroId === 'crimson' ? '#dc2626' :
+        f.heroId === 'jester' ? '#dc2626' : '#475569';
     const bootRColor =
       f.heroId === 'jester' ? '#0284c7' : bootLColor;
-    const legPin =
-      f.heroId === 'trident' ? '#2e7d0c' :
-      f.heroId === 'ember' ? '#d4946a' :
-      f.heroId === 'crimson' ? '#991b1b' :
-      f.heroId === 'jester' ? '#334155' : '#991b1b';
-    const bootStripe =
-      f.heroId === 'trident' ? '#fb923c' :
-      f.heroId === 'ember' ? '#f8fafc' :
-      f.heroId === 'crimson' ? '#facc15' :
-      f.heroId === 'jester' ? '#f8fafc' : '#facc15';
-    const shoeLColor =
-      f.heroId === 'trident' ? '#ea580c' :
-      f.heroId === 'ember' ? '#5c2808' :
-      f.heroId === 'crimson' ? '#78350f' :
-      f.heroId === 'jester' ? '#991b1b' : '#334155';
+    const legPin = isCustom && cLook
+      ? darkenHex(cLook.pantColor, 0.72)
+      : f.heroId === 'trident' ? '#2e7d0c' :
+        f.heroId === 'ember' ? '#d4946a' :
+        f.heroId === 'crimson' ? '#991b1b' :
+        f.heroId === 'jester' ? '#334155' : '#991b1b';
+    const bootStripe = isCustom && cLook
+      ? (cLook.shoeStyle === 'cyber_kicks' ? '#22d3ee' : cLook.pantStyle === 'joggers' ? darkenHex(cLook.pantColor, 0.65) : darkenHex(cLook.shoeColor, 0.8))
+      : f.heroId === 'trident' ? '#fb923c' :
+        f.heroId === 'ember' ? '#f8fafc' :
+        f.heroId === 'crimson' ? '#facc15' :
+        f.heroId === 'jester' ? '#f8fafc' : '#facc15';
+    const shoeLColor = isCustom && cLook
+      ? cLook.shoeColor
+      : f.heroId === 'trident' ? '#ea580c' :
+        f.heroId === 'ember' ? '#5c2808' :
+        f.heroId === 'crimson' ? '#78350f' :
+        f.heroId === 'jester' ? '#991b1b' : '#334155';
     const shoeRColor =
       f.heroId === 'jester' ? '#0369a1' : shoeLColor;
 
-    const thighW = f.heroId === 'ember' || f.heroId === 'jester' ? 13 : 16.5;
-    const calfW = f.heroId === 'ember' || f.heroId === 'jester' ? 12 : 15;
+    const thighW = f.heroId === 'ember' || f.heroId === 'jester' || cLook?.gender === 'girl' ? 13 : 16.5;
+    const calfW = f.heroId === 'ember' || f.heroId === 'jester' || cLook?.gender === 'girl' ? 12 : 15;
 
     const footLX = -11 - stride * 28 + airSplay * 1.15;
     const footLY = -6 - liftL + airKick;
@@ -3913,12 +4098,14 @@ export class PvpArenaRenderer {
     ctx.rotate(lean);
 
     // Borderless Flat-Vector Torso
-    ctx.fillStyle = hitFlash > 0.25 ? '#ffffff' : h.primaryColor;
+    const torsoBaseColor = isCustom && cLook ? cLook.shirtColor : h.primaryColor;
+    const torsoHalfW = cLook?.gender === 'girl' ? 18 : 21;
+    ctx.fillStyle = hitFlash > 0.25 ? '#ffffff' : torsoBaseColor;
     ctx.beginPath();
-    ctx.roundRect(-21, -48, 42, 52, 13);
+    ctx.roundRect(-torsoHalfW, -48, torsoHalfW * 2, 52, 13);
     ctx.fill();
 
-    this.drawHeroTorsoEmblem(ctx, f.heroId);
+    this.drawHeroTorsoEmblem(ctx, f.heroId, cLook);
 
     // Ember Queen's signature golden shoulder mini-dragon breathing fire!
     if (f.heroId === 'ember') {
@@ -3932,17 +4119,18 @@ export class PvpArenaRenderer {
     ctx.save();
     ctx.translate(0, -56);
     ctx.rotate(v.flinchAng * 0.55);
-    this.drawBrawlerHead(ctx, f.heroId, f.facing, t);
+    this.drawBrawlerHead(ctx, f.heroId, f.facing, t, cLook);
     ctx.restore();
 
     // === UNIQUE GUN-HOLDING / GRIP STANCE PER WEAPON ===
     const activeGun: GunStyle = f.activeGunStyle || h.weapons[1][0].gunStyle;
     const grip = this.getGunGripStyle(activeGun);
-    const armCol =
-      f.heroId === 'trident' ? '#eab676' :
-      f.heroId === 'ember' ? '#f0b992' :
-      f.heroId === 'crimson' ? '#f6c38d' :
-      f.heroId === 'jester' ? '#fbd5b8' : '#fef2f2';
+    const armCol = isCustom && cLook
+      ? ((cLook.shirtStyle === 'hoodie' || cLook.shirtStyle === 'jacket') ? darkenHex(cLook.shirtColor, 0.82) : cLook.skinTone)
+      : f.heroId === 'trident' ? '#eab676' :
+        f.heroId === 'ember' ? '#f0b992' :
+        f.heroId === 'crimson' ? '#f6c38d' :
+        f.heroId === 'jester' ? '#fbd5b8' : '#fef2f2';
     const armPin = f.heroId === 'ratmech' ? '#ef4444' : 'rgba(0,0,0,0.18)';
     const recoilPx = recoil * 13;
 
@@ -4062,7 +4250,97 @@ export class PvpArenaRenderer {
     ctx.restore();
   }
 
-  private drawHeroTorsoEmblem(ctx: CanvasRenderingContext2D, heroId: AvengerHeroId): void {
+  private drawHeroTorsoEmblem(
+    ctx: CanvasRenderingContext2D,
+    heroId: AvengerHeroId,
+    customLook?: CustomCharacterConfig
+  ): void {
+    if (heroId === 'custom') {
+      const look = customLook || DEFAULT_CUSTOM_LOOK_BOY;
+      const shirt = look.shirtColor;
+      const shirtDark = darkenHex(shirt, 0.74);
+      const shirtHi = lightenHex(shirt, 0.25);
+      const hw = look.gender === 'girl' ? 18 : 21;
+
+      if (look.shirtStyle === 'hoodie') {
+        ctx.fillStyle = shirtDark;
+        ctx.beginPath();
+        ctx.roundRect(-13, -17, 26, 13, 4);
+        ctx.fill();
+        ctx.strokeStyle = shirtHi;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(-12, -46);
+        ctx.lineTo(0, -34);
+        ctx.lineTo(12, -46);
+        ctx.stroke();
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(-4, -39);
+        ctx.lineTo(-4, -24);
+        ctx.moveTo(4, -39);
+        ctx.lineTo(4, -24);
+        ctx.stroke();
+      } else if (look.shirtStyle === 'jacket') {
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(-7, -48, 14, 52);
+        ctx.fillStyle = shirtDark;
+        ctx.fillRect(-9, -48, 2.5, 52);
+        ctx.fillRect(6.5, -48, 2.5, 52);
+        ctx.fillStyle = shirtHi;
+        ctx.fillRect(-hw + 1, -46, 6, 14);
+        ctx.fillRect(hw - 7, -46, 6, 14);
+      } else if (look.shirtStyle === 'armor_vest') {
+        ctx.fillStyle = shirtDark;
+        ctx.beginPath();
+        ctx.roundRect(-hw + 3, -43, (hw - 3) * 2, 16, 4);
+        ctx.roundRect(-hw + 5, -24, (hw - 5) * 2, 18, 4);
+        ctx.fill();
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(0, -35, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (look.shirtStyle === 'jersey') {
+        ctx.fillStyle = shirtHi;
+        ctx.fillRect(-hw, -34, hw * 2, 7);
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '900 18px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('7', 0, -16);
+      } else if (look.shirtStyle === 'crop_top') {
+        ctx.fillStyle = look.skinTone;
+        ctx.fillRect(-hw + 2, -14, (hw - 2) * 2, 16);
+        ctx.fillStyle = shirtHi;
+        ctx.fillRect(-hw, -18, hw * 2, 4.5);
+      } else {
+        ctx.fillStyle = look.skinTone;
+        ctx.beginPath();
+        ctx.arc(0, -48, 8, 0, Math.PI);
+        ctx.fill();
+      }
+
+      if (look.pantStyle === 'skirt_leggings') {
+        ctx.fillStyle = shirtDark;
+        ctx.beginPath();
+        ctx.moveTo(-hw, -4);
+        ctx.lineTo(hw, -4);
+        ctx.lineTo(hw + 10, 22);
+        ctx.lineTo(-hw - 10, 22);
+        ctx.closePath();
+        ctx.fill();
+      } else if (look.pantStyle === 'tactical' || look.pantStyle === 'cargo') {
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(-hw, -4, hw * 2, 7);
+        if (look.pantStyle === 'tactical') {
+          ctx.fillStyle = '#eab308';
+          ctx.fillRect(-5, -4, 10, 7);
+        }
+      }
+      return;
+    }
+
     if (heroId === 'trident') {
       // EXACT COLLECT ALL HEROES #1: Muscular tan shirtless torso + dark chevron scale tattoos + pink seashell chest badge + orange scale pauldrons + gold belt!
       ctx.fillStyle = '#f3cba0';
@@ -4244,17 +4522,23 @@ export class PvpArenaRenderer {
   private drawRagdoll(ctx: CanvasRenderingContext2D, r: RagdollBody, t: number): void {
     const h = AVENGER_HEROES[r.heroId];
     const [head, neck, , hip, elbowL, handL, elbowR, handR, kneeL, footL, kneeR, footR] = r.nodes;
+    const isCustom = r.heroId === 'custom';
+    const cLook = isCustom ? (r.customLook || DEFAULT_CUSTOM_LOOK_BOY) : undefined;
+    const limbSkin = isCustom && cLook ? cLook.skinTone : h.skinColor;
+    const torsoCol = isCustom && cLook ? cLook.shirtColor : h.primaryColor;
 
-    const legColor =
-      r.heroId === 'trident' ? '#65d61b' :
-      r.heroId === 'ember' ? '#f0b992' :
-      r.heroId === 'crimson' ? '#dc2626' :
-      r.heroId === 'jester' ? '#fbd5b8' : '#ef4444';
-    const bootLColor =
-      r.heroId === 'trident' ? '#f97316' :
-      r.heroId === 'ember' ? '#78350f' :
-      r.heroId === 'crimson' ? '#dc2626' :
-      r.heroId === 'jester' ? '#dc2626' : '#475569';
+    const legColor = isCustom && cLook
+      ? cLook.pantColor
+      : r.heroId === 'trident' ? '#65d61b' :
+        r.heroId === 'ember' ? '#f0b992' :
+        r.heroId === 'crimson' ? '#dc2626' :
+        r.heroId === 'jester' ? '#fbd5b8' : '#ef4444';
+    const bootLColor = isCustom && cLook
+      ? (cLook.pantStyle === 'shorts' ? cLook.skinTone : cLook.pantColor)
+      : r.heroId === 'trident' ? '#f97316' :
+        r.heroId === 'ember' ? '#78350f' :
+        r.heroId === 'crimson' ? '#dc2626' :
+        r.heroId === 'jester' ? '#dc2626' : '#475569';
     const bootRColor = r.heroId === 'jester' ? '#0284c7' : bootLColor;
 
     // Ground shadow directly below ragdoll hip
@@ -4278,8 +4562,8 @@ export class PvpArenaRenderer {
       ctx.restore();
     }
 
-    drawChunkyLimb(ctx, neck.x, neck.y, elbowL.x, elbowL.y, 12, h.skinColor, 'rgba(0,0,0,0.18)');
-    drawChunkyLimb(ctx, elbowL.x, elbowL.y, handL.x, handL.y, 11, h.skinColor, 'rgba(0,0,0,0.18)');
+    drawChunkyLimb(ctx, neck.x, neck.y, elbowL.x, elbowL.y, 12, limbSkin, 'rgba(0,0,0,0.18)');
+    drawChunkyLimb(ctx, elbowL.x, elbowL.y, handL.x, handL.y, 11, limbSkin, 'rgba(0,0,0,0.18)');
     drawChunkyLimb(ctx, hip.x, hip.y, kneeL.x, kneeL.y, 16, legColor, '#991b1b');
     drawChunkyLimb(ctx, kneeL.x, kneeL.y, footL.x, footL.y, 14.5, bootLColor, '#991b1b', '#facc15');
 
@@ -4287,19 +4571,19 @@ export class PvpArenaRenderer {
     ctx.save();
     ctx.translate(hip.x, hip.y);
     ctx.rotate(torsoAng);
-    ctx.fillStyle = h.primaryColor;
+    ctx.fillStyle = torsoCol;
     ctx.beginPath();
     ctx.roundRect(-21, -48, 42, 52, 13);
     ctx.fill();
-    this.drawHeroTorsoEmblem(ctx, r.heroId);
+    this.drawHeroTorsoEmblem(ctx, r.heroId, cLook);
     ctx.restore();
 
     drawChunkyLimb(ctx, hip.x, hip.y, kneeR.x, kneeR.y, 16, legColor, '#991b1b');
     drawChunkyLimb(ctx, kneeR.x, kneeR.y, footR.x, footR.y, 14.5, bootRColor, '#991b1b', '#facc15');
-    drawChunkyLimb(ctx, neck.x, neck.y, elbowR.x, elbowR.y, 12, h.skinColor, 'rgba(0,0,0,0.18)');
-    drawChunkyLimb(ctx, elbowR.x, elbowR.y, handR.x, handR.y, 11, h.skinColor, 'rgba(0,0,0,0.18)');
+    drawChunkyLimb(ctx, neck.x, neck.y, elbowR.x, elbowR.y, 12, limbSkin, 'rgba(0,0,0,0.18)');
+    drawChunkyLimb(ctx, elbowR.x, elbowR.y, handR.x, handR.y, 11, limbSkin, 'rgba(0,0,0,0.18)');
 
-    for (const [knee, foot, sc] of [[kneeL, footL, bootLColor], [kneeR, footR, bootRColor]] as const) {
+    for (const [knee, foot, sc] of [[kneeL, footL, isCustom && cLook ? cLook.shoeColor : bootLColor], [kneeR, footR, isCustom && cLook ? cLook.shoeColor : bootRColor]] as const) {
       const ba = Math.atan2(foot.y - knee.y, foot.x - knee.x) - Math.PI / 2;
       ctx.save();
       ctx.translate(foot.x, foot.y);
@@ -4317,7 +4601,7 @@ export class PvpArenaRenderer {
     ctx.save();
     ctx.translate(head.x, head.y);
     ctx.rotate(headAng);
-    this.drawBrawlerHead(ctx, r.heroId, r.facing, t);
+    this.drawBrawlerHead(ctx, r.heroId, r.facing, t, cLook);
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 3;
     ctx.beginPath();

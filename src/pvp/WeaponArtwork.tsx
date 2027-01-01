@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Check, Clock, Flame, Lock, ShieldCheck, Sparkles, Zap } from 'lucide-react';
 import {
+  AVENGER_HEROES,
   getDefaultLoadout,
   getTierWeapons,
   getWeaponById,
@@ -9,6 +10,9 @@ import {
   type WeaponFxTag,
   type WeaponTier,
 } from './avengersConfig';
+import { CustomCharacterSvg, ReadymadeFullBodySvg } from './CustomCharacterPreview';
+import { getArmorPercent } from './customCharacter';
+import type { PvpFighterNet } from './pvpTypes';
 
 const FX_LABELS: Record<WeaponFxTag, { label: string; color: string }> = {
   rapid_flash: { label: 'RAPID SPIKE', color: '#facc15' },
@@ -635,6 +639,8 @@ export interface WeaponDraftModalProps {
   confirmed: boolean;
   opponentConfirmed: boolean;
   opponentName: string;
+  meFighter?: PvpFighterNet;
+  oppFighter?: PvpFighterNet;
   onUpdateSelection: (weaponIds: string[], confirm: boolean) => void;
 }
 
@@ -798,6 +804,8 @@ export const WeaponDraftModal: React.FC<WeaponDraftModalProps> = ({
   confirmed,
   opponentConfirmed,
   opponentName,
+  meFighter,
+  oppFighter,
   onUpdateSelection,
 }) => {
   const pool = useMemo(() => getTierWeapons(tier), [tier]);
@@ -993,13 +1001,170 @@ export const WeaponDraftModal: React.FC<WeaponDraftModalProps> = ({
           </div>
         </div>
 
+        {/* Side-by-Side Fighters Face-Off Banner */}
+        {(meFighter || oppFighter) && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'stretch',
+              justifyContent: 'space-between',
+              gap: '10px',
+              padding: '10px 18px',
+              background: 'linear-gradient(90deg, rgba(6,182,212,0.16) 0%, rgba(11,18,40,0.96) 50%, rgba(225,29,72,0.16) 100%)',
+              borderBottom: '2px solid rgba(255,255,255,0.10)',
+            }}
+          >
+            {/* Left Fighter (You) */}
+            <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+              <div
+                style={{
+                  width: '74px',
+                  height: '92px',
+                  borderRadius: '14px',
+                  backgroundColor: 'rgba(15,23,42,0.85)',
+                  border: confirmed ? '2px solid #34d399' : '2px solid rgba(56,189,248,0.55)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                  overflow: 'hidden',
+                }}
+              >
+                {meFighter?.heroId === 'custom' ? (
+                  <CustomCharacterSvg look={meFighter.customLook} size={52} />
+                ) : meFighter ? (
+                  <ReadymadeFullBodySvg heroId={meFighter.heroId} size={52} />
+                ) : null}
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: '10px', fontWeight: 900, color: '#38bdf8', letterSpacing: '0.08em' }}>
+                  YOU · {meFighter ? AVENGER_HEROES[meFighter.heroId].name : 'FIGHTER'}
+                </div>
+                <div
+                  style={{
+                    fontSize: '16px',
+                    fontWeight: 900,
+                    color: '#ffffff',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {meFighter?.username || 'YOU'}
+                </div>
+                {meFighter && (
+                  <div style={{ display: 'flex', gap: '6px', marginTop: '4px', flexWrap: 'wrap', fontSize: '10px', fontWeight: 800 }}>
+                    <span style={{ color: '#4ade80' }}>HP {meFighter.maxHp}</span>
+                    <span style={{ color: '#38bdf8' }}>STA {meFighter.maxEnergy}</span>
+                    <span style={{ color: '#facc15' }}>ARM {getArmorPercent(meFighter.armorLevel ?? meFighter.statLevels?.armor ?? 0)}%</span>
+                  </div>
+                )}
+                <div
+                  style={{
+                    display: 'inline-block',
+                    marginTop: '4px',
+                    padding: '2px 7px',
+                    borderRadius: '6px',
+                    fontSize: '9px',
+                    fontWeight: 900,
+                    backgroundColor: confirmed ? 'rgba(16,185,129,0.22)' : 'rgba(56,189,248,0.16)',
+                    color: confirmed ? '#6ee7b7' : '#7dd3fc',
+                  }}
+                >
+                  {confirmed ? 'READY' : 'PICKING...'}
+                </div>
+              </div>
+            </div>
+
+            {/* Center VS Emblem */}
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '0 6px', flexShrink: 0 }}>
+              <div
+                className="font-display"
+                style={{
+                  fontSize: '26px',
+                  fontWeight: 900,
+                  color: '#facc15',
+                  lineHeight: 1,
+                }}
+              >
+                VS
+              </div>
+              <div style={{ fontSize: '9px', fontWeight: 800, color: '#94a3b8', marginTop: '2px' }}>
+                R{round}
+              </div>
+            </div>
+
+            {/* Right Fighter (Opponent) */}
+            <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '12px', minWidth: 0, textAlign: 'right' }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: '10px', fontWeight: 900, color: '#fb7185', letterSpacing: '0.08em' }}>
+                  {oppFighter ? AVENGER_HEROES[oppFighter.heroId].name : 'RIVAL'} · FOE
+                </div>
+                <div
+                  style={{
+                    fontSize: '16px',
+                    fontWeight: 900,
+                    color: '#ffffff',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {oppFighter?.username || opponentName}
+                </div>
+                {oppFighter && (
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px', marginTop: '4px', flexWrap: 'wrap', fontSize: '10px', fontWeight: 800 }}>
+                    <span style={{ color: '#4ade80' }}>HP {oppFighter.maxHp}</span>
+                    <span style={{ color: '#38bdf8' }}>STA {oppFighter.maxEnergy}</span>
+                    <span style={{ color: '#facc15' }}>ARM {getArmorPercent(oppFighter.armorLevel ?? oppFighter.statLevels?.armor ?? 0)}%</span>
+                  </div>
+                )}
+                <div
+                  style={{
+                    display: 'inline-block',
+                    marginTop: '4px',
+                    padding: '2px 7px',
+                    borderRadius: '6px',
+                    fontSize: '9px',
+                    fontWeight: 900,
+                    backgroundColor: opponentConfirmed ? 'rgba(16,185,129,0.22)' : 'rgba(244,63,94,0.16)',
+                    color: opponentConfirmed ? '#6ee7b7' : '#fda4af',
+                  }}
+                >
+                  {opponentConfirmed ? 'READY' : 'PICKING...'}
+                </div>
+              </div>
+              <div
+                style={{
+                  width: '74px',
+                  height: '92px',
+                  borderRadius: '14px',
+                  backgroundColor: 'rgba(15,23,42,0.85)',
+                  border: opponentConfirmed ? '2px solid #34d399' : '2px solid rgba(244,63,94,0.55)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                  overflow: 'hidden',
+                }}
+              >
+                {oppFighter?.heroId === 'custom' ? (
+                  <CustomCharacterSvg look={oppFighter.customLook} size={52} flipX />
+                ) : oppFighter ? (
+                  <ReadymadeFullBodySvg heroId={oppFighter.heroId} size={52} flipX />
+                ) : null}
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* 3x2 Weapon Cards Grid */}
         <div
           style={{
-            padding: '16px 18px',
+            padding: '12px 18px',
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fit, minmax(245px, 1fr))',
-            gap: '12px',
+            gap: '10px',
           }}
         >
           {pool.map((w) => (

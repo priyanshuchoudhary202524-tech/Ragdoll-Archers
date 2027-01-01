@@ -1,4 +1,5 @@
 import type { AvengerHeroId, GunStyle, ProjectileBehavior, WeaponTier } from './avengersConfig';
+import type { CustomCharacterConfig, FighterStatLevels } from './customCharacter';
 
 export interface PvpInputState {
   left: boolean;
@@ -55,6 +56,9 @@ export interface PvpFighterNet {
   dashCd?: number;
   dashTimer?: number;
   lastStandActive?: boolean;
+  customLook?: CustomCharacterConfig;
+  statLevels?: FighterStatLevels;
+  armorLevel?: number;
 }
 
 export interface PvpProjectileNet {
@@ -167,12 +171,12 @@ export interface PvpLiveInvite {
 }
 
 export type ClientToServerMsg =
-  | { type: 'AUTH'; token: string; username: string; heroId: AvengerHeroId }
-  | { type: 'UPDATE_HERO'; heroId: AvengerHeroId }
-  | { type: 'FIND_RANDOM'; heroId: AvengerHeroId }
+  | { type: 'AUTH'; token: string; username: string; heroId: AvengerHeroId; customLook?: CustomCharacterConfig; statLevels?: FighterStatLevels }
+  | { type: 'UPDATE_HERO'; heroId: AvengerHeroId; customLook?: CustomCharacterConfig; statLevels?: FighterStatLevels }
+  | { type: 'FIND_RANDOM'; heroId: AvengerHeroId; customLook?: CustomCharacterConfig; statLevels?: FighterStatLevels }
   | { type: 'CANCEL_QUEUE' }
-  | { type: 'CREATE_INVITE_ROOM'; roomId: string; heroId: AvengerHeroId; targetUid?: string; inviteId?: string }
-  | { type: 'JOIN_INVITE_ROOM'; roomId: string; heroId: AvengerHeroId }
+  | { type: 'CREATE_INVITE_ROOM'; roomId: string; heroId: AvengerHeroId; targetUid?: string; inviteId?: string; customLook?: CustomCharacterConfig; statLevels?: FighterStatLevels }
+  | { type: 'JOIN_INVITE_ROOM'; roomId: string; heroId: AvengerHeroId; customLook?: CustomCharacterConfig; statLevels?: FighterStatLevels }
   | { type: 'INPUT'; input: PvpInputState }
   | { type: 'SELECT_WEAPONS'; weaponIds: string[]; confirm?: boolean }
   | { type: 'LEAVE_ROOM' }

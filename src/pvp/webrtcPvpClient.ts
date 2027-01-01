@@ -1,6 +1,15 @@
 import type { PvpPresenceRecord, PvpRoomSignalRecord } from '../firebaseBridge';
 import { isAvengerHeroId, type AvengerHeroId } from './avengersConfig';
 import {
+  computeMaxEnergy,
+  computeMaxHp,
+  getEffectiveStatLevels,
+  sanitizeCustomLook,
+  sanitizeStatLevels,
+  type CustomCharacterConfig,
+  type FighterStatLevels,
+} from './customCharacter';
+import {
   applyWeaponSelection,
   buildSimSnapshot,
   createSimRoom,
@@ -63,6 +72,8 @@ export class FirebaseWebRtcPvpClient {
   private uid: string;
   private username: string;
   private heroId: AvengerHeroId;
+  private customLook?: CustomCharacterConfig;
+  private statLevels?: FighterStatLevels;
   private emit: (msg: ServerToClientMsg) => void;
 
   private destroyed = false;
@@ -81,7 +92,13 @@ export class FirebaseWebRtcPvpClient {
 
   private simRoom: SimRoom | null = null;
   private simTimer: number | null = null;
-  private opponentInfo: { uid: string; username: string; heroId: AvengerHeroId } | null = null;
+  private opponentInfo: {
+    uid: string;
+    username: string;
+    heroId: AvengerHeroId;
+    customLook?: CustomCharacterConfig;
+    statLevels?: FighterStatLevels;
+  } | null = null;
   private latestPresence: PvpPresenceRecord[] = [];
   private matchFoundEmitted = false;
   private startingMatch = false;
@@ -91,12 +108,16 @@ export class FirebaseWebRtcPvpClient {
     uid: string;
     username: string;
     heroId: AvengerHeroId;
+    customLook?: CustomCharacterConfig;
+    statLevels?: FighterStatLevels;
     onMessage: (msg: ServerToClientMsg) => void;
   }) {
     this.fb = params.fb;
     this.uid = params.uid;
     this.username = params.username;
     this.heroId = params.heroId;
+    this.customLook = params.heroId === 'custom' ? sanitizeCustomLook(params.customLook) : undefined;
+    this.statLevels = params.heroId === 'custom' ? sanitizeStatLevels(params.statLevels) : undefined;
     this.emit = params.onMessage;
   }
 
@@ -154,6 +175,8 @@ export class FirebaseWebRtcPvpClient {
     if (msg.type === 'UPDATE_HERO') {
       if (isAvengerHeroId(msg.heroId)) {
         this.heroId = msg.heroId;
+        this.customLook = msg.heroId === 'custom' ? sanitizeCustomLook(msg.customLook) : undefined;
+        this.statLevels = msg.heroId === 'custom' ? sanitizeStatLevels(msg.statLevels) : undefined;
         void this.fb.setPvpPresence({
           username: this.username,
           heroId: this.heroId,
@@ -165,7 +188,11 @@ export class FirebaseWebRtcPvpClient {
     }
 
     if (msg.type === 'FIND_RANDOM') {
-      if (isAvengerHeroId(msg.heroId)) this.heroId = msg.heroId;
+      if (isAvengerHeroId(msg.heroId)) {
+        this.heroId = msg.heroId;
+        this.customLook = msg.heroId === 'custom' ? sanitizeCustomLook(msg.customLook) : undefined;
+        this.statLevels = msg.heroId === 'custom' ? sanitizeStatLevels(msg.statLevels) : undefined;
+      }
       this.cleanupRoom(false);
       this.seekingRandom = true;
       void this.fb.setPvpPresence({
@@ -196,7 +223,11 @@ export class FirebaseWebRtcPvpClient {
     }
 
     if (msg.type === 'CREATE_INVITE_ROOM') {
-      if (isAvengerHeroId(msg.heroId)) this.heroId = msg.heroId;
+      if (isAvengerHeroId(msg.heroId)) {
+        this.heroId = msg.heroId;
+        this.customLook = msg.heroId === 'custom' ? sanitizeCustomLook(msg.customLook) : undefined;
+        this.statLevels = msg.heroId === 'custom' ? sanitizeStatLevels(msg.statLevels) : undefined;
+      }
       if (!msg.targetUid) {
         this.emit({ type: 'ROOM_ERROR', message: 'Missing invite target player.' });
         return;
@@ -211,7 +242,11 @@ export class FirebaseWebRtcPvpClient {
     }
 
     if (msg.type === 'JOIN_INVITE_ROOM') {
-      if (isAvengerHeroId(msg.heroId)) this.heroId = msg.heroId;
+      if (isAvengerHeroId(msg.heroId)) {
+        this.heroId = msg.heroId;
+        this.customLook = msg.heroId === 'custom' ? sanitizeCustomLook(msg.customLook) : undefined;
+        this.statLevels = msg.heroId === 'custom' ? sanitizeStatLevels(msg.statLevels) : undefined;
+      }
       void this.joinGuestRoom(msg.roomId);
       return;
     }
@@ -340,6 +375,19 @@ export class FirebaseWebRtcPvpClient {
       if (this.destroyed || this.activeRoomId !== roomId) return;
       if (this.isHost) {
         this.beginHostSimulation(roomId);
+      } else {
+        try {
+          channel.send(
+            JSON.stringify({
+              type: 'CUSTOM_META',
+              heroId: this.heroId,
+              customLook: this.customLook,
+              statLevels: this.statLevels,
+            })
+          );
+        } catch {
+          // Ignore transient send failures
+        }
       }
     };
 
@@ -349,6 +397,21 @@ export class FirebaseWebRtcPvpClient {
       try {
         msg = JSON.parse(String(evt.data)) as Record<string, unknown>;
       } catch {
+        return;
+      }
+
+      if (this.isHost && msg.type === 'CUSTOM_META' && this.simRoom?.fighters[1]) {
+        const guest = this.simRoom.fighters[1];
+        if (guest.heroId === 'custom' && this.simRoom.phase === 'WEAPON_SELECT') {
+          guest.customLook = sanitizeCustomLook(msg.customLook);
+          const levels = getEffectiveStatLevels('custom', sanitizeStatLevels(msg.statLevels));
+          guest.statLevels = levels;
+          guest.armorLevel = levels.armor;
+          guest.maxHp = computeMaxHp(390, levels.health);
+          guest.hp = guest.maxHp;
+          guest.maxEnergy = computeMaxEnergy(100, levels.stamina);
+          guest.energy = guest.maxEnergy;
+        }
         return;
       }
 
@@ -544,7 +607,13 @@ export class FirebaseWebRtcPvpClient {
 
     const sim = createSimRoom(
       roomId,
-      { uid: this.uid, username: this.username, heroId: this.heroId },
+      {
+        uid: this.uid,
+        username: this.username,
+        heroId: this.heroId,
+        customLook: this.customLook,
+        statLevels: this.statLevels,
+      },
       this.opponentInfo
     );
     this.simRoom = sim;

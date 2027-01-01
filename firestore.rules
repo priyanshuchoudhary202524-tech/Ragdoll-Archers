@@ -99,6 +99,80 @@ service cloud.firestore {
         && u.replayEnabled is bool;
     }
 
+    function isValidHexColor(val) {
+      return val is string && val.matches('^#[0-9a-fA-F]{6}$');
+    }
+
+    function isValidCustomLook(look) {
+      return look is map
+        && look.keys().hasAll([
+          'gender',
+          'skinTone',
+          'hairStyle',
+          'hairColor',
+          'shirtStyle',
+          'shirtColor',
+          'pantStyle',
+          'pantColor',
+          'shoeStyle',
+          'shoeColor'
+        ])
+        && look.keys().hasOnly([
+          'gender',
+          'skinTone',
+          'hairStyle',
+          'hairColor',
+          'shirtStyle',
+          'shirtColor',
+          'pantStyle',
+          'pantColor',
+          'shoeStyle',
+          'shoeColor'
+        ])
+        && look.gender in ['boy', 'girl']
+        && isValidHexColor(look.skinTone)
+        && isValidString(look.hairStyle, 1, 24)
+        && isValidHexColor(look.hairColor)
+        && isValidString(look.shirtStyle, 1, 24)
+        && isValidHexColor(look.shirtColor)
+        && isValidString(look.pantStyle, 1, 24)
+        && isValidHexColor(look.pantColor)
+        && isValidString(look.shoeStyle, 1, 24)
+        && isValidHexColor(look.shoeColor);
+    }
+
+    function isValidCustomLevels(lv) {
+      return lv is map
+        && lv.keys().hasAll(['health', 'stamina', 'armor'])
+        && lv.keys().hasOnly(['health', 'stamina', 'armor'])
+        && isIntInRange(lv.health, 0, 10)
+        && isIntInRange(lv.stamina, 0, 10)
+        && isIntInRange(lv.armor, 0, 10);
+    }
+
+    function isValidPvpRoster(r) {
+      return r is map
+        && r.keys().hasAll([
+          'activeMode',
+          'selectedReadymadeHero',
+          'unlockedReadymadeHeroes',
+          'customLook',
+          'customLevels'
+        ])
+        && r.keys().hasOnly([
+          'activeMode',
+          'selectedReadymadeHero',
+          'unlockedReadymadeHeroes',
+          'customLook',
+          'customLevels'
+        ])
+        && r.activeMode in ['custom', 'readymade']
+        && isValidString(r.selectedReadymadeHero, 1, 24)
+        && isValidOptionalStringList(r.unlockedReadymadeHeroes, 8, 24)
+        && isValidCustomLook(r.customLook)
+        && isValidCustomLevels(r.customLevels);
+    }
+
     function isValidPlayerProfile(data, playerId) {
       return data.keys().hasAll([
           'uid',
@@ -127,6 +201,7 @@ service cloud.firestore {
           'pvpWins',
           'pvpMatches',
           'upgrades',
+          'pvpRoster',
           'createdAt',
           'updatedAt'
         ])
@@ -142,6 +217,7 @@ service cloud.firestore {
         && isIntInRange(data.pvpWins, 0, 999999)
         && isIntInRange(data.pvpMatches, 0, 999999)
         && isValidUpgradesMap(data.upgrades)
+        && (!('pvpRoster' in data) || isValidPvpRoster(data.pvpRoster))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }

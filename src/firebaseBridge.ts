@@ -1,5 +1,6 @@
 import './styles.css';
 import { initializeApp } from 'firebase/app';
+import { sanitizePvpRoster, type PvpRosterProgress } from './pvp/customCharacter';
 import {
   getAuth,
   GoogleAuthProvider,
@@ -85,6 +86,7 @@ export interface PlayerProgress {
   pvpWins: number;
   pvpMatches: number;
   upgrades: PlayerUpgrades;
+  pvpRoster?: PvpRosterProgress;
 }
 
 export interface LeaderboardEntry {
@@ -174,9 +176,12 @@ const ALLOWED_PLAYER_ROOT_KEYS = new Set([
   'pvpWins',
   'pvpMatches',
   'upgrades',
+  'pvpRoster',
   'createdAt',
   'updatedAt',
 ]);
+
+const OPTIONAL_PLAYER_ROOT_KEYS = new Set(['pvpRoster']);
 
 const ALLOWED_UPGRADE_KEYS = new Set([
   'maxHpLevel',
@@ -352,6 +357,7 @@ function needsPlayerDocMigration(uid: string, rawCloud: Record<string, unknown>)
     if (!ALLOWED_PLAYER_ROOT_KEYS.has(key)) return true;
   }
   for (const reqKey of ALLOWED_PLAYER_ROOT_KEYS) {
+    if (OPTIONAL_PLAYER_ROOT_KEYS.has(reqKey)) continue;
     if (!(reqKey in rawCloud)) return true;
   }
   const rawUpgrades = rawCloud.upgrades;
@@ -383,7 +389,7 @@ async function writePlayerDocCleanly(
 
   try {
     if (useUpdate) {
-      const updatePayload = {
+      const updatePayload: Record<string, unknown> = {
         displayName,
         username: safe.username,
         skulls: safe.skulls,
@@ -396,10 +402,13 @@ async function writePlayerDocCleanly(
         upgrades: safe.upgrades,
         updatedAt: serverTimestamp(),
       };
+      if (safe.pvpRoster) {
+        updatePayload.pvpRoster = sanitizePvpRoster(safe.pvpRoster);
+      }
       writtenPayloadKeys = Object.keys(updatePayload);
       await updateDoc(playerRef, updatePayload);
     } else {
-      const fullPayload = {
+      const fullPayload: Record<string, unknown> = {
         uid,
         displayName,
         username: safe.username,
@@ -417,6 +426,9 @@ async function writePlayerDocCleanly(
             : serverTimestamp(),
         updatedAt: serverTimestamp(),
       };
+      if (safe.pvpRoster) {
+        fullPayload.pvpRoster = sanitizePvpRoster(safe.pvpRoster);
+      }
       writtenPayloadKeys = Object.keys(fullPayload);
       await setDoc(playerRef, fullPayload);
     }
@@ -620,6 +632,7 @@ export function sanitizeProgress(raw: Partial<PlayerProgress> | null | undefined
       equippedArms: sanitizeId(u.equippedArms, unlockedArms, 'none'),
       replayEnabled: typeof u.replayEnabled === 'boolean' ? u.replayEnabled : true,
     },
+    ...(raw?.pvpRoster ? { pvpRoster: sanitizePvpRoster(raw.pvpRoster) } : {}),
   };
 }
 
@@ -661,6 +674,38 @@ function mergeLocalAndCloudProgress(localRaw: PlayerProgress, cloudRaw: PlayerPr
       equippedArms: cloud.upgrades.equippedArms || local.upgrades.equippedArms,
       replayEnabled: cloud.upgrades.replayEnabled,
     },
+    ...((cloud.pvpRoster || local.pvpRoster)
+      ? {
+          pvpRoster: sanitizePvpRoster({
+            activeMode: local.pvpRoster?.activeMode ?? cloud.pvpRoster?.activeMode ?? 'custom',
+            selectedReadymadeHero:
+              local.pvpRoster?.selectedReadymadeHero ??
+              cloud.pvpRoster?.selectedReadymadeHero ??
+              'crimson',
+            unlockedReadymadeHeroes: Array.from(
+              new Set([
+                ...(cloud.pvpRoster?.unlockedReadymadeHeroes ?? []),
+                ...(local.pvpRoster?.unlockedReadymadeHeroes ?? []),
+              ])
+            ),
+            customLook: local.pvpRoster?.customLook ?? cloud.pvpRoster?.customLook,
+            customLevels: {
+              health: Math.max(
+                cloud.pvpRoster?.customLevels.health ?? 0,
+                local.pvpRoster?.customLevels.health ?? 0
+              ),
+              stamina: Math.max(
+                cloud.pvpRoster?.customLevels.stamina ?? 0,
+                local.pvpRoster?.customLevels.stamina ?? 0
+              ),
+              armor: Math.max(
+                cloud.pvpRoster?.customLevels.armor ?? 0,
+                local.pvpRoster?.customLevels.armor ?? 0
+              ),
+            },
+          }),
+        }
+      : {}),
   };
 
   const needsCloudUpdate = JSON.stringify(merged) !== JSON.stringify(cloud);

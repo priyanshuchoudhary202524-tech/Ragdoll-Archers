@@ -15,6 +15,12 @@ import {
   type AvengerHeroId,
 } from './src/pvp/avengersConfig';
 import {
+  sanitizeCustomLook,
+  sanitizeStatLevels,
+  type CustomCharacterConfig,
+  type FighterStatLevels,
+} from './src/pvp/customCharacter';
+import {
   applyWeaponSelection,
   buildSimSnapshot,
   createRoundBarrels,
@@ -54,6 +60,8 @@ interface ClientSession {
   uid: string;
   username: string;
   heroId: AvengerHeroId;
+  customLook?: CustomCharacterConfig;
+  statLevels?: FighterStatLevels;
   roomId: string | null;
   authenticated: boolean;
 }
@@ -278,8 +286,14 @@ function tryPairRandomQueue(): void {
       matchWinnerUid: null,
       winReason: null,
       fighters: [
-        createSimFighter(sessA.uid, sessA.username, sessA.heroId, 0),
-        createSimFighter(sessB.uid, sessB.username, sessB.heroId, 1),
+        createSimFighter(sessA.uid, sessA.username, sessA.heroId, 0, undefined, 1, {
+          customLook: sessA.customLook,
+          statLevels: sessA.statLevels,
+        }),
+        createSimFighter(sessB.uid, sessB.username, sessB.heroId, 1, undefined, 1, {
+          customLook: sessB.customLook,
+          statLevels: sessB.statLevels,
+        }),
       ],
       projectiles: [],
       pickups: [{ id: 9001, x: 1600, y: PVP_FLOOR_Y - 210, kind: 'arc_core' }],
@@ -302,7 +316,9 @@ async function authenticateSession(
   session: ClientSession,
   token: unknown,
   username: unknown,
-  heroId: unknown
+  heroId: unknown,
+  customLook?: unknown,
+  statLevels?: unknown
 ): Promise<{ ok: true; uid: string; username: string; onlineCount: number } | { ok: false; message: string }> {
   try {
     if (typeof token !== 'string' || !token) {
@@ -322,7 +338,9 @@ async function authenticateSession(
     }
     session.uid = decoded.uid;
     session.username = uname;
-    session.heroId = isAvengerHeroId(heroId) ? heroId : 'crimson';
+    session.heroId = isAvengerHeroId(heroId) ? heroId : 'custom';
+    session.customLook = session.heroId === 'custom' ? sanitizeCustomLook(customLook) : undefined;
+    session.statLevels = session.heroId === 'custom' ? sanitizeStatLevels(statLevels) : undefined;
     session.authenticated = true;
     session.lastSeenAt = Date.now();
     onlineByUid.set(session.uid, session);
@@ -353,7 +371,7 @@ async function handleClientMessage(
   }
 
   if (msg.type === 'AUTH') {
-    const res = await authenticateSession(session, msg.token, msg.username, msg.heroId);
+    const res = await authenticateSession(session, msg.token, msg.username, msg.heroId, msg.customLook, msg.statLevels);
     if (!res.ok) {
       sendToSession(session, { type: 'AUTH_ERROR', message: res.message });
       return;
@@ -377,6 +395,8 @@ async function handleClientMessage(
   if (msg.type === 'UPDATE_HERO') {
     if (isAvengerHeroId(msg.heroId)) {
       session.heroId = msg.heroId;
+      session.customLook = msg.heroId === 'custom' ? sanitizeCustomLook(msg.customLook) : undefined;
+      session.statLevels = msg.heroId === 'custom' ? sanitizeStatLevels(msg.statLevels) : undefined;
     }
     return;
   }
@@ -386,6 +406,8 @@ async function handleClientMessage(
     removeFromQueue(session.uid);
     if (isAvengerHeroId(msg.heroId)) {
       session.heroId = msg.heroId;
+      session.customLook = msg.heroId === 'custom' ? sanitizeCustomLook(msg.customLook) : undefined;
+      session.statLevels = msg.heroId === 'custom' ? sanitizeStatLevels(msg.statLevels) : undefined;
     }
     matchmakingQueue.push(session.uid);
     sendToSession(session, {
@@ -414,6 +436,8 @@ async function handleClientMessage(
     handleLeaveRoom(session);
     if (isAvengerHeroId(msg.heroId)) {
       session.heroId = msg.heroId;
+      session.customLook = msg.heroId === 'custom' ? sanitizeCustomLook(msg.customLook) : undefined;
+      session.statLevels = msg.heroId === 'custom' ? sanitizeStatLevels(msg.statLevels) : undefined;
     }
     const room: MatchRoom = {
       id: msg.roomId,
@@ -428,7 +452,13 @@ async function handleClientMessage(
       roundWinnerUid: null,
       matchWinnerUid: null,
       winReason: null,
-      fighters: [createSimFighter(session.uid, session.username, session.heroId, 0), null],
+      fighters: [
+        createSimFighter(session.uid, session.username, session.heroId, 0, undefined, 1, {
+          customLook: session.customLook,
+          statLevels: session.statLevels,
+        }),
+        null,
+      ],
       projectiles: [],
       pickups: [{ id: 9001, x: 1600, y: PVP_FLOOR_Y - 210, kind: 'arc_core' }],
       barrels: createRoundBarrels(),
@@ -469,6 +499,8 @@ async function handleClientMessage(
     handleLeaveRoom(session);
     if (isAvengerHeroId(msg.heroId)) {
       session.heroId = msg.heroId;
+      session.customLook = msg.heroId === 'custom' ? sanitizeCustomLook(msg.customLook) : undefined;
+      session.statLevels = msg.heroId === 'custom' ? sanitizeStatLevels(msg.statLevels) : undefined;
     }
     const room = rooms.get(msg.roomId);
     if (!room) {
@@ -490,7 +522,10 @@ async function handleClientMessage(
       sendToSession(session, { type: 'ROOM_ERROR', message: 'This invite is reserved for another player.' });
       return;
     }
-    room.fighters[1] = createSimFighter(session.uid, session.username, session.heroId, 1);
+    room.fighters[1] = createSimFighter(session.uid, session.username, session.heroId, 1, undefined, 1, {
+      customLook: session.customLook,
+      statLevels: session.statLevels,
+    });
     session.roomId = room.id;
     startRoomSimulation(room);
     return;

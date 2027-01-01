@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bot,
+  Check,
   Crown,
   Globe,
+  Heart,
+  Lock,
   LogIn,
-  Plane,
   RotateCcw,
   Search,
   Send,
@@ -55,6 +57,37 @@ import {
 import { FirebaseWebRtcPvpClient } from './webrtcPvpClient';
 import { PvpTouchControls, useIsTouchGameDevice, type JoystickVector } from './TouchJoystick';
 import { WeaponDraftModal, WeaponIllustration } from './WeaponArtwork';
+import { CustomCharacterSvg, ReadymadeFullBodySvg } from './CustomCharacterPreview';
+import {
+  CUSTOM_UPGRADE_MAX_LEVEL,
+  DEFAULT_CUSTOM_LOOK_BOY,
+  DEFAULT_CUSTOM_LOOK_GIRL,
+  HAIR_COLOR_OPTIONS,
+  HAIR_STYLE_OPTIONS,
+  OUTFIT_COLOR_OPTIONS,
+  PANT_COLOR_OPTIONS,
+  PANT_STYLE_OPTIONS,
+  READYMADE_HERO_ORDER,
+  READYMADE_HERO_SHOP,
+  SHIRT_STYLE_OPTIONS,
+  SHOE_COLOR_OPTIONS,
+  SHOE_STYLE_OPTIONS,
+  SKIN_TONE_OPTIONS,
+  computeEnergyRegen,
+  computeMaxEnergy,
+  computeMaxHp,
+  darkenHex,
+  getActiveHeroFromRoster,
+  getArmorPercent,
+  getCustomUpgradeCost,
+  lightenHex,
+  sanitizePvpRoster,
+  type CustomCharacterConfig,
+  type CustomGender,
+  type FighterStatLevels,
+  type PvpRosterProgress,
+  type ReadymadeHeroId,
+} from './customCharacter';
 import type {
   ClientToServerMsg,
   PvpInputState,
@@ -82,12 +115,77 @@ type LobbyView = 'MENU' | 'QUEUEING' | 'WAITING_INVITE' | 'BATTLE';
 
 const ARENA_ROUND_LABELS = ['STEEL FOUNDRY', 'STORM CITADEL', 'ORBITAL HANGAR'];
 
-const BrawlerAvatar: React.FC<{ heroId: AvengerHeroId; size?: number; flip?: boolean }> = React.memo(({
+const BrawlerAvatar: React.FC<{
+  heroId: AvengerHeroId;
+  customLook?: CustomCharacterConfig;
+  size?: number;
+  flip?: boolean;
+}> = React.memo(({
   heroId,
+  customLook,
   size = 56,
   flip = false,
 }) => {
   const h = AVENGER_HEROES[heroId];
+  if (heroId === 'custom') {
+    const look = customLook || DEFAULT_CUSTOM_LOOK_BOY;
+    const hairDark = darkenHex(look.hairColor, 0.72);
+    const hairHi = lightenHex(look.hairColor, 0.25);
+    return (
+      <div
+        style={{ width: size, height: size }}
+        className="rounded-full border-[3px] border-white bg-[#172554] overflow-hidden shrink-0 shadow-lg flex items-center justify-center"
+      >
+        <svg
+          viewBox="-36 -48 72 72"
+          className="w-full h-full"
+          style={flip ? { transform: 'scaleX(-1)' } : undefined}
+        >
+          {/* Shoulders / Shirt */}
+          <rect x="-24" y="4" width="48" height="26" rx="10" fill={look.shirtColor} />
+          {/* Back hair */}
+          {look.hairStyle === 'ponytail' && (
+            <path d="M -14 -14 Q -30 -4 -22 18 Q -15 8 -14 -2 Z" fill={hairDark} />
+          )}
+          {look.hairStyle === 'long_wavy' && (
+            <rect x="-21" y="-22" width="42" height="40" rx="14" fill={hairDark} />
+          )}
+          {look.hairStyle === 'twin_buns' && (
+            <>
+              <circle cx="-18" cy="-24" r="9" fill={hairDark} />
+              <circle cx="18" cy="-24" r="9" fill={hairDark} />
+              <circle cx="-20" cy="-26" r="3" fill={hairHi} opacity="0.6" />
+              <circle cx="16" cy="-26" r="3" fill={hairHi} opacity="0.6" />
+            </>
+          )}
+          {/* Head */}
+          <rect x="-17" y="-26" width="34" height="33" rx="13" fill={look.skinTone} />
+          {/* Eyes */}
+          <circle cx="-6" cy="-8" r="3.8" fill="#fff" />
+          <circle cx="7" cy="-8" r="3.8" fill="#fff" />
+          <circle cx="-5" cy="-8" r="2.1" fill="#0f172a" />
+          <circle cx="8" cy="-8" r="2.1" fill="#0f172a" />
+          <line x1="-11" y1="-14" x2="-2" y2="-13" stroke={hairDark} strokeWidth="2.4" strokeLinecap="round" />
+          <line x1="3" y1="-13" x2="12" y2="-14" stroke={hairDark} strokeWidth="2.4" strokeLinecap="round" />
+          {look.gender === 'girl' && (
+            <>
+              <ellipse cx="-11" cy="-2" rx="3" ry="1.7" fill="#fb7185" opacity="0.45" />
+              <ellipse cx="11" cy="-2" rx="3" ry="1.7" fill="#fb7185" opacity="0.45" />
+            </>
+          )}
+          <path d="M -4 -1 Q 1 3 6 -1" fill="none" stroke="#7c2d12" strokeWidth="2" strokeLinecap="round" />
+          {/* Front hair */}
+          {look.hairStyle === 'spiky' ? (
+            <path d="M -18 -14 L -21 -26 L -11 -21 L -7 -37 L 0 -24 L 7 -38 L 12 -24 L 21 -30 L 18 -14 Q 0 -22 -18 -14 Z" fill={look.hairColor} />
+          ) : look.hairStyle === 'bob' ? (
+            <path d="M -20 4 Q -22 -30 0 -30 Q 22 -30 20 4 L 13 4 Q 14 -18 0 -18 Q -14 -18 -13 4 Z" fill={look.hairColor} />
+          ) : (
+            <path d="M -18 -14 A 18 18 0 0 1 18 -14 Q 0 -22 -18 -14 Z" fill={look.hairColor} />
+          )}
+        </svg>
+      </div>
+    );
+  }
   return (
     <div
       style={{ width: size, height: size }}
@@ -239,7 +337,125 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
 }) => {
   const { authUser, progress, lobbyOpen, muted } = state;
 
-  const [selectedHero, setSelectedHero] = useState<AvengerHeroId>('crimson');
+  const pvpRoster = useMemo(() => sanitizePvpRoster(progress.pvpRoster), [progress.pvpRoster]);
+  const selectedHero: AvengerHeroId = getActiveHeroFromRoster(pvpRoster);
+  const [pvpTab, setPvpTab] = useState<'custom' | 'readymade'>(pvpRoster.activeMode);
+  const [customSubTab, setCustomSubTab] = useState<'look' | 'upgrade'>('look');
+  const [shopNotice, setShopNotice] = useState('');
+  const rosterRef = useRef<PvpRosterProgress>(pvpRoster);
+  rosterRef.current = pvpRoster;
+  const selectedHeroRef = useRef<AvengerHeroId>(selectedHero);
+  selectedHeroRef.current = selectedHero;
+
+  const commitRoster = useCallback(
+    (nextRoster: PvpRosterProgress, nextSkulls?: number) => {
+      const clean = sanitizePvpRoster(nextRoster);
+      rosterRef.current = clean;
+      onProgressUpdated({
+        ...progressRef.current,
+        skulls: nextSkulls !== undefined ? Math.max(0, Math.round(nextSkulls)) : progressRef.current.skulls,
+        pvpRoster: clean,
+      });
+    },
+    [onProgressUpdated]
+  );
+
+  const updateCustomLook = useCallback(
+    (patch: Partial<CustomCharacterConfig>) => {
+      const cur = rosterRef.current;
+      commitRoster({
+        ...cur,
+        activeMode: 'custom',
+        customLook: { ...cur.customLook, ...patch },
+      });
+    },
+    [commitRoster]
+  );
+
+  const handleSelectGender = useCallback(
+    (gender: CustomGender) => {
+      const cur = rosterRef.current;
+      const def = gender === 'girl' ? DEFAULT_CUSTOM_LOOK_GIRL : DEFAULT_CUSTOM_LOOK_BOY;
+      commitRoster({
+        ...cur,
+        activeMode: 'custom',
+        customLook: {
+          ...cur.customLook,
+          gender,
+          hairStyle: def.hairStyle,
+          pantStyle: gender === 'girl' ? cur.customLook.pantStyle : (cur.customLook.pantStyle === 'skirt_leggings' ? 'joggers' : cur.customLook.pantStyle),
+          shirtStyle: gender === 'boy' && cur.customLook.shirtStyle === 'crop_top' ? 'tee' : cur.customLook.shirtStyle,
+        },
+      });
+    },
+    [commitRoster]
+  );
+
+  const handleUpgradeCustomStat = useCallback(
+    (stat: keyof FighterStatLevels) => {
+      const cur = rosterRef.current;
+      const curLv = cur.customLevels[stat];
+      if (curLv >= CUSTOM_UPGRADE_MAX_LEVEL) return;
+      const cost = getCustomUpgradeCost(stat, curLv);
+      const curSkulls = progressRef.current.skulls || 0;
+      if (curSkulls < cost) {
+        setShopNotice(`Need ${cost} Skulls to upgrade ${stat.toUpperCase()}.`);
+        return;
+      }
+      setShopNotice(`${stat.toUpperCase()} upgraded to Lv.${curLv + 1}!`);
+      commitRoster(
+        {
+          ...cur,
+          activeMode: 'custom',
+          customLevels: {
+            ...cur.customLevels,
+            [stat]: curLv + 1,
+          },
+        },
+        curSkulls - cost
+      );
+    },
+    [commitRoster]
+  );
+
+  const handleBuyReadymadeHero = useCallback(
+    (hid: ReadymadeHeroId) => {
+      const cur = rosterRef.current;
+      if (cur.unlockedReadymadeHeroes.includes(hid)) {
+        commitRoster({ ...cur, activeMode: 'readymade', selectedReadymadeHero: hid });
+        setShopNotice('');
+        return;
+      }
+      const price = READYMADE_HERO_SHOP[hid].priceSkulls;
+      const curSkulls = progressRef.current.skulls || 0;
+      if (curSkulls < price) {
+        setShopNotice(`Need ${price} Skulls to buy ${AVENGER_HEROES[hid].name}.`);
+        return;
+      }
+      setShopNotice(`${AVENGER_HEROES[hid].name} unlocked & equipped!`);
+      commitRoster(
+        {
+          ...cur,
+          activeMode: 'readymade',
+          selectedReadymadeHero: hid,
+          unlockedReadymadeHeroes: [...cur.unlockedReadymadeHeroes, hid],
+        },
+        curSkulls - price
+      );
+    },
+    [commitRoster]
+  );
+
+  const handleSelectReadymadeHero = useCallback(
+    (hid: ReadymadeHeroId) => {
+      const cur = rosterRef.current;
+      if (!cur.unlockedReadymadeHeroes.includes(hid)) return;
+      commitRoster({ ...cur, activeMode: 'readymade', selectedReadymadeHero: hid });
+      setShopNotice('');
+    },
+    [commitRoster]
+  );
+
   const [usernameInput, setUsernameInput] = useState('');
   const [usernameBusy, setUsernameBusy] = useState(false);
   const [usernameError, setUsernameError] = useState('');
@@ -783,7 +999,9 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
               type: 'AUTH',
               token,
               username: progressRef.current.username,
-              heroId: selectedHero,
+              heroId: selectedHeroRef.current,
+              customLook: selectedHeroRef.current === 'custom' ? rosterRef.current.customLook : undefined,
+              statLevels: selectedHeroRef.current === 'custom' ? rosterRef.current.customLevels : undefined,
             } satisfies ClientToServerMsg)
           );
           pingTimer = window.setInterval(() => {
@@ -850,7 +1068,9 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
         fb,
         uid: authUser.uid,
         username: progressRef.current.username,
-        heroId: selectedHero,
+        heroId: selectedHeroRef.current,
+        customLook: selectedHeroRef.current === 'custom' ? rosterRef.current.customLook : undefined,
+        statLevels: selectedHeroRef.current === 'custom' ? rosterRef.current.customLevels : undefined,
         onMessage: handleServerMessage,
       });
       webrtcRef.current = client;
@@ -929,12 +1149,17 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
     };
   }, [authUser?.uid, authUser?.emailVerified, progress.username]);
 
-  // Keep server synced when hero selection changes in lobby
+  // Keep server synced when hero selection or custom appearance/stats change in lobby
   useEffect(() => {
     if (wsAuthed && lobbyView === 'MENU') {
-      sendWs({ type: 'UPDATE_HERO', heroId: selectedHero });
+      sendWs({
+        type: 'UPDATE_HERO',
+        heroId: selectedHero,
+        customLook: selectedHero === 'custom' ? pvpRoster.customLook : undefined,
+        statLevels: selectedHero === 'custom' ? pvpRoster.customLevels : undefined,
+      });
     }
-  }, [selectedHero, wsAuthed, lobbyView, sendWs]);
+  }, [selectedHero, pvpRoster.customLook, pvpRoster.customLevels, wsAuthed, lobbyView, sendWs]);
 
   // Battle Input + 60fps Canvas Render Loop
   useEffect(() => {
@@ -1362,6 +1587,8 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
         heroId: selectedHero,
         targetUid: lookupResult.uid,
         inviteId,
+        customLook: selectedHero === 'custom' ? pvpRoster.customLook : undefined,
+        statLevels: selectedHero === 'custom' ? pvpRoster.customLevels : undefined,
       });
       setInviteStatusMsg('');
     } catch (err) {
@@ -1383,6 +1610,8 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
       type: 'JOIN_INVITE_ROOM',
       roomId: invite.roomId,
       heroId: selectedHero,
+      customLook: selectedHero === 'custom' ? pvpRoster.customLook : undefined,
+      statLevels: selectedHero === 'custom' ? pvpRoster.customLevels : undefined,
     });
   };
 
@@ -1397,7 +1626,12 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
     if (!wsAuthed) return;
     stopAiMatch();
     setRoomError('');
-    sendWs({ type: 'FIND_RANDOM', heroId: selectedHero });
+    sendWs({
+      type: 'FIND_RANDOM',
+      heroId: selectedHero,
+      customLook: selectedHero === 'custom' ? pvpRoster.customLook : undefined,
+      statLevels: selectedHero === 'custom' ? pvpRoster.customLevels : undefined,
+    });
   };
 
   const handleUpdateDraftSelection = useCallback(
@@ -1424,7 +1658,13 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
       const roomId = `ai_${Date.now().toString(36)}`;
       const room = createSimRoom(
         roomId,
-        { uid: playerUid, username: playerName, heroId: selectedHero },
+        {
+          uid: playerUid,
+          username: playerName,
+          heroId: selectedHero,
+          customLook: selectedHero === 'custom' ? pvpRoster.customLook : undefined,
+          statLevels: selectedHero === 'custom' ? pvpRoster.customLevels : undefined,
+        },
         { uid: 'ai_bot', username: botName, heroId: botHero }
       );
       aiRoomRef.current = room;
@@ -1443,7 +1683,7 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
       setSnapshot(firstSnap);
       setLobbyView('BATTLE');
     },
-    [aiDifficulty, aiHeroChoice, authUser?.uid, lobbyView, progress.username, selectedHero, sendWs, stopAiMatch]
+    [aiDifficulty, aiHeroChoice, authUser?.uid, lobbyView, progress.username, pvpRoster.customLevels, pvpRoster.customLook, selectedHero, sendWs, stopAiMatch]
   );
 
   const handleCancelQueueOrWait = () => {
@@ -1716,7 +1956,7 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
             const enPct = Math.max(0, Math.min(100, ((me.energy ?? 0) / safeMaxE) * 100));
             return (
               <div className="pointer-events-auto" style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', minWidth: 0 }}>
-                <BrawlerAvatar heroId={me.heroId} size={64} />
+                <BrawlerAvatar heroId={me.heroId} customLook={me.customLook} size={64} />
                 <div style={{ paddingTop: '6px' }}>
                   <div
                     style={{
@@ -2002,7 +2242,7 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
                       ))}
                     </div>
                   </div>
-                  <BrawlerAvatar heroId={opp.heroId} size={64} flip />
+                  <BrawlerAvatar heroId={opp.heroId} customLook={opp.customLook} size={64} flip />
                 </div>
               );
             })()}
@@ -2039,6 +2279,8 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
             confirmed={Boolean(me?.weaponsConfirmed)}
             opponentConfirmed={Boolean(opp?.weaponsConfirmed)}
             opponentName={opp ? AVENGER_HEROES[opp.heroId].name : 'RIVAL'}
+            meFighter={me}
+            oppFighter={opp}
             onUpdateSelection={handleUpdateDraftSelection}
           />
         )}
@@ -2304,8 +2546,7 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
     );
   }
 
-  // 4. Online PvP Lobby Modal (Invite Any Player + Random Player Online + Hero & 3-Tier Loadout)
-  const heroCfg = AVENGER_HEROES[selectedHero];
+  // 4. Online PvP Lobby Modal (Invite Any Player + Random Player Online + Custom Builder & Readymade Shop)
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/82 p-4 overflow-y-auto">
@@ -2332,10 +2573,14 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#181f2e] border border-cyan-400/40 text-cyan-200 text-xs font-mono font-bold">
+              <Skull className="w-4 h-4 text-cyan-300" />
+              <span>{progress.skulls || 0} Skulls</span>
+            </div>
             <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#181f2e] border border-amber-400/35 text-amber-300 text-xs font-mono font-bold">
-              <Skull className="w-4 h-4 text-amber-400" />
-              <span>{progress.pvpHeads} Player Heads</span>
+              <Crown className="w-4 h-4 text-amber-400" />
+              <span>{progress.pvpHeads} Heads</span>
             </div>
             <button
               onClick={() => {
@@ -2352,101 +2597,512 @@ export const PvpOverlay: React.FC<PvpOverlayProps> = ({
 
         {/* Lobby Body */}
         <div className="flex-1 overflow-y-auto p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5">
-          {/* Left Column: Custom Brawler Selection & 3-Tier Weapon Preview */}
-          <div className="lg:col-span-6 space-y-4">
-            <div>
-              <p className="text-[11px] uppercase tracking-wider font-bold text-cyan-300 mb-2">
-                Select Your Custom Brawler
-              </p>
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                {AVENGER_HERO_ORDER.map((hid) => {
-                  const h = AVENGER_HEROES[hid];
-                  const active = selectedHero === hid;
-                  return (
-                    <button
-                      key={hid}
-                      disabled={lobbyView !== 'MENU'}
-                      onClick={() => setSelectedHero(hid)}
-                      className={`p-3 rounded-xl border text-center transition-all cursor-pointer disabled:opacity-60 flex flex-col items-center gap-1.5 ${
-                        active
-                          ? 'bg-cyan-500/20 border-cyan-300 text-white shadow-lg shadow-cyan-500/15'
-                          : 'bg-[#171c2b] border-white/10 text-neutral-300 hover:bg-[#1e2538]'
-                      }`}
-                    >
-                      <BrawlerAvatar heroId={hid} size={48} />
-                      <div className="font-display text-lg font-extrabold leading-tight">
-                        {h.name}
-                      </div>
-                      <div className="text-[10px] text-neutral-400 truncate w-full">{h.codename}</div>
-                    </button>
-                  );
-                })}
-              </div>
+          {/* Left Column: 2 Options — CUSTOM CHARACTER (Builder + Skull Upgrades) & READYMADE HEROES (Buy w/ Skulls) */}
+          <div className="lg:col-span-6 space-y-3">
+            {/* Primary 2-Option Mode Switcher */}
+            <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#0b0e17] border border-white/10">
+              <button
+                type="button"
+                onClick={() => {
+                  setPvpTab('custom');
+                  setShopNotice('');
+                  commitRoster({ ...pvpRoster, activeMode: 'custom' });
+                }}
+                className={`py-2.5 px-3 rounded-lg text-xs font-extrabold uppercase tracking-wide flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                  pvpTab === 'custom'
+                    ? 'bg-cyan-500 text-slate-950'
+                    : 'text-neutral-300 hover:bg-[#171e30]'
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                Custom Character
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPvpTab('readymade');
+                  setShopNotice('');
+                }}
+                className={`py-2.5 px-3 rounded-lg text-xs font-extrabold uppercase tracking-wide flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                  pvpTab === 'readymade'
+                    ? 'bg-amber-400 text-slate-950'
+                    : 'text-neutral-300 hover:bg-[#171e30]'
+                }`}
+              >
+                <Crown className="w-3.5 h-3.5" />
+                Readymade Heroes
+              </button>
             </div>
 
-            {/* Hero Trait + 3 Tiers Arsenal Breakdown */}
-            <div className="rounded-xl bg-[#0d111b] border border-white/10 p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
-                <div>
-                  <div className="font-display text-2xl font-extrabold text-white leading-none">
-                    {heroCfg.name}
-                  </div>
-                  <div className="text-xs text-sky-300 mt-1 flex items-center gap-1.5">
-                    {heroCfg.canFly ? <Plane className="w-3.5 h-3.5" /> : <Shield className="w-3.5 h-3.5" />}
-                    <span>{heroCfg.movementTrait}</span>
-                  </div>
-                </div>
-                <div className="text-right font-mono text-xs text-neutral-300">
-                  <div>HP {heroCfg.maxHp}</div>
-                  <div className="text-purple-300">Special: {heroCfg.specialName}</div>
-                </div>
+            {shopNotice && (
+              <div className="rounded-lg bg-cyan-500/15 border border-cyan-400/35 px-3 py-1.5 text-[11px] font-bold text-cyan-200 flex items-center justify-between">
+                <span>{shopNotice}</span>
+                <button
+                  type="button"
+                  onClick={() => setShopNotice('')}
+                  className="text-cyan-300 hover:text-white cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
               </div>
+            )}
 
-              <div className="space-y-2">
-                {([1, 2, 3] as WeaponTier[]).map((tier) => {
-                  const pool = getTierWeapons(tier);
-                  const tierColor =
-                    tier === 1
-                      ? 'text-cyan-300 border-cyan-400/25'
-                      : tier === 2
-                        ? 'text-orange-300 border-orange-400/30'
-                        : 'text-amber-300 border-amber-400/40';
+            {pvpTab === 'custom' ? (
+              <div className="rounded-xl bg-[#0d111b] border border-cyan-400/25 p-3.5 space-y-3">
+                {/* Live Character Preview + Stats + Gender */}
+                <div className="flex items-center gap-3.5 bg-[#090d16] rounded-xl p-3 border border-white/10">
+                  <div className="w-[86px] h-[126px] rounded-xl bg-[#131c31] border border-cyan-400/35 flex items-center justify-center shrink-0 overflow-hidden">
+                    <CustomCharacterSvg look={pvpRoster.customLook} size={74} />
+                  </div>
+                  <div className="flex-1 min-w-0 space-y-2">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div>
+                        <div className="font-display text-xl font-extrabold text-white leading-none">
+                          CUSTOM FIGHTER
+                        </div>
+                        <div className="text-[10px] font-mono text-emerald-400 mt-0.5 font-bold">
+                          {selectedHero === 'custom' ? 'ACTIVE FOR BATTLE' : 'FREE · READY TO EQUIP'}
+                        </div>
+                      </div>
+                      <div className="flex gap-1 bg-[#141b2d] p-0.5 rounded-lg border border-white/10">
+                        {(['boy', 'girl'] as CustomGender[]).map((g) => (
+                          <button
+                            key={g}
+                            type="button"
+                            onClick={() => handleSelectGender(g)}
+                            className={`px-3 py-1 rounded-md text-[11px] font-extrabold uppercase cursor-pointer ${
+                              pvpRoster.customLook.gender === g
+                                ? g === 'boy'
+                                  ? 'bg-sky-500 text-slate-950'
+                                  : 'bg-pink-500 text-white'
+                                : 'text-neutral-400 hover:text-white'
+                            }`}
+                          >
+                            {g}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Live Computed Stats */}
+                    <div className="grid grid-cols-3 gap-1.5 text-center font-mono">
+                      <div className="rounded-lg bg-[#141c2f] border border-rose-500/25 py-1.5 px-1">
+                        <div className="text-[9px] text-rose-300 font-bold">HEALTH</div>
+                        <div className="text-xs font-extrabold text-white">
+                          {computeMaxHp(AVENGER_HEROES.custom.maxHp, pvpRoster.customLevels.health)}
+                        </div>
+                        <div className="text-[9px] text-neutral-400">Lv.{pvpRoster.customLevels.health}</div>
+                      </div>
+                      <div className="rounded-lg bg-[#141c2f] border border-sky-500/25 py-1.5 px-1">
+                        <div className="text-[9px] text-sky-300 font-bold">STAMINA</div>
+                        <div className="text-xs font-extrabold text-white">
+                          {computeMaxEnergy(AVENGER_HEROES.custom.maxEnergy, pvpRoster.customLevels.stamina)}
+                        </div>
+                        <div className="text-[9px] text-neutral-400">
+                          {computeEnergyRegen(AVENGER_HEROES.custom.energyRegenPerSec, pvpRoster.customLevels.stamina)}/s
+                        </div>
+                      </div>
+                      <div className="rounded-lg bg-[#141c2f] border border-amber-500/25 py-1.5 px-1">
+                        <div className="text-[9px] text-amber-300 font-bold">ARMOR</div>
+                        <div className="text-xs font-extrabold text-white">
+                          {getArmorPercent(pvpRoster.customLevels.armor)}%
+                        </div>
+                        <div className="text-[9px] text-neutral-400">Lv.{pvpRoster.customLevels.armor}</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Inner Sub-Tabs: Customize Look vs Update Stats */}
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setCustomSubTab('look')}
+                    className={`py-1.5 rounded-lg text-[11px] font-extrabold uppercase border cursor-pointer ${
+                      customSubTab === 'look'
+                        ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200'
+                        : 'bg-[#141a29] border-white/10 text-neutral-400 hover:text-white'
+                    }`}
+                  >
+                    Outfit &amp; Look
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCustomSubTab('upgrade')}
+                    className={`py-1.5 rounded-lg text-[11px] font-extrabold uppercase border cursor-pointer flex items-center justify-center gap-1 ${
+                      customSubTab === 'upgrade'
+                        ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                        : 'bg-[#141a29] border-white/10 text-neutral-400 hover:text-white'
+                    }`}
+                  >
+                    <Skull className="w-3 h-3" />
+                    Update Stats
+                  </button>
+                </div>
+
+                {customSubTab === 'look' ? (
+                  <div className="space-y-2.5 max-h-[290px] overflow-y-auto pr-1">
+                    {/* Skin Tone */}
+                    <div>
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 mb-1">
+                        Skin Color Tone
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {SKIN_TONE_OPTIONS.map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            title={opt.label}
+                            onClick={() => updateCustomLook({ skinTone: opt.hex })}
+                            className={`w-7 h-7 rounded-full border-2 cursor-pointer ${
+                              pvpRoster.customLook.skinTone === opt.hex
+                                ? 'border-white scale-110'
+                                : 'border-white/20'
+                            }`}
+                            style={{ backgroundColor: opt.hex }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Hair Style & Color */}
+                    <div className="space-y-1">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                        Hair Style &amp; Color
+                      </div>
+                      <div className="flex flex-wrap gap-1">
+                        {HAIR_STYLE_OPTIONS.map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => updateCustomLook({ hairStyle: opt.id })}
+                            className={`px-2 py-1 rounded-md text-[10px] font-bold border cursor-pointer ${
+                              pvpRoster.customLook.hairStyle === opt.id
+                                ? 'bg-cyan-500/25 border-cyan-300 text-white'
+                                : 'bg-[#151b2c] border-white/10 text-neutral-300'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="flex flex-wrap gap-1.5 pt-0.5">
+                        {HAIR_COLOR_OPTIONS.map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            title={opt.label}
+                            onClick={() => updateCustomLook({ hairColor: opt.hex })}
+                            className={`w-5.5 h-5.5 rounded-full border-2 cursor-pointer ${
+                              pvpRoster.customLook.hairColor === opt.hex
+                                ? 'border-white scale-110'
+                                : 'border-white/20'
+                            }`}
+                            style={{ backgroundColor: opt.hex }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Outfit / T-Shirt Style & Color */}
+                    <div className="space-y-1">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                        Outfit / T-Shirt
+                      </div>
+                      <div className="flex flex-wrap gap-1">
+                        {SHIRT_STYLE_OPTIONS.map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => updateCustomLook({ shirtStyle: opt.id })}
+                            className={`px-2 py-1 rounded-md text-[10px] font-bold border cursor-pointer ${
+                              pvpRoster.customLook.shirtStyle === opt.id
+                                ? 'bg-cyan-500/25 border-cyan-300 text-white'
+                                : 'bg-[#151b2c] border-white/10 text-neutral-300'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="flex flex-wrap gap-1.5 pt-0.5">
+                        {OUTFIT_COLOR_OPTIONS.map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            title={opt.label}
+                            onClick={() => updateCustomLook({ shirtColor: opt.hex })}
+                            className={`w-5.5 h-5.5 rounded-full border-2 cursor-pointer ${
+                              pvpRoster.customLook.shirtColor === opt.hex
+                                ? 'border-white scale-110'
+                                : 'border-white/20'
+                            }`}
+                            style={{ backgroundColor: opt.hex }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Pant Style & Color */}
+                    <div className="space-y-1">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                        Pants
+                      </div>
+                      <div className="flex flex-wrap gap-1">
+                        {PANT_STYLE_OPTIONS.map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => updateCustomLook({ pantStyle: opt.id })}
+                            className={`px-2 py-1 rounded-md text-[10px] font-bold border cursor-pointer ${
+                              pvpRoster.customLook.pantStyle === opt.id
+                                ? 'bg-cyan-500/25 border-cyan-300 text-white'
+                                : 'bg-[#151b2c] border-white/10 text-neutral-300'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="flex flex-wrap gap-1.5 pt-0.5">
+                        {PANT_COLOR_OPTIONS.map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            title={opt.label}
+                            onClick={() => updateCustomLook({ pantColor: opt.hex })}
+                            className={`w-5.5 h-5.5 rounded-full border-2 cursor-pointer ${
+                              pvpRoster.customLook.pantColor === opt.hex
+                                ? 'border-white scale-110'
+                                : 'border-white/20'
+                            }`}
+                            style={{ backgroundColor: opt.hex }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Shoes Style & Color */}
+                    <div className="space-y-1">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                        Shoes
+                      </div>
+                      <div className="flex flex-wrap gap-1">
+                        {SHOE_STYLE_OPTIONS.map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => updateCustomLook({ shoeStyle: opt.id })}
+                            className={`px-2 py-1 rounded-md text-[10px] font-bold border cursor-pointer ${
+                              pvpRoster.customLook.shoeStyle === opt.id
+                                ? 'bg-cyan-500/25 border-cyan-300 text-white'
+                                : 'bg-[#151b2c] border-white/10 text-neutral-300'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="flex flex-wrap gap-1.5 pt-0.5">
+                        {SHOE_COLOR_OPTIONS.map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            title={opt.label}
+                            onClick={() => updateCustomLook({ shoeColor: opt.hex })}
+                            className={`w-5.5 h-5.5 rounded-full border-2 cursor-pointer ${
+                              pvpRoster.customLook.shoeColor === opt.hex
+                                ? 'border-white scale-110'
+                                : 'border-white/20'
+                            }`}
+                            style={{ backgroundColor: opt.hex }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  /* Custom Character Skull Upgrade ("Update") Section */
+                  <div className="space-y-2.5">
+                    {([
+                      {
+                        key: 'health' as const,
+                        label: 'Health',
+                        desc: '+28 Max HP per level',
+                        color: 'bg-rose-500',
+                        text: 'text-rose-300',
+                        icon: <Heart className="w-4 h-4 text-rose-400" />,
+                        curVal: `${computeMaxHp(AVENGER_HEROES.custom.maxHp, pvpRoster.customLevels.health)} HP`,
+                      },
+                      {
+                        key: 'stamina' as const,
+                        label: 'Stamina',
+                        desc: '+10 Energy & +5% regen/lv',
+                        color: 'bg-sky-500',
+                        text: 'text-sky-300',
+                        icon: <Zap className="w-4 h-4 text-sky-400" />,
+                        curVal: `${computeMaxEnergy(AVENGER_HEROES.custom.maxEnergy, pvpRoster.customLevels.stamina)} EN`,
+                      },
+                      {
+                        key: 'armor' as const,
+                        label: 'Armor',
+                        desc: '+4% damage shield/lv (max 40%)',
+                        color: 'bg-amber-400',
+                        text: 'text-amber-300',
+                        icon: <Shield className="w-4 h-4 text-amber-400" />,
+                        curVal: `${getArmorPercent(pvpRoster.customLevels.armor)}% DEF`,
+                      },
+                    ]).map((row) => {
+                      const lv = pvpRoster.customLevels[row.key];
+                      const isMax = lv >= CUSTOM_UPGRADE_MAX_LEVEL;
+                      const cost = getCustomUpgradeCost(row.key, lv);
+                      const canAfford = (progress.skulls || 0) >= cost;
+                      return (
+                        <div
+                          key={row.key}
+                          className="rounded-xl bg-[#131a2a] border border-white/10 p-3 flex items-center justify-between gap-3"
+                        >
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2">
+                              {row.icon}
+                              <span className="font-bold text-sm text-white">{row.label}</span>
+                              <span className={`text-xs font-mono font-extrabold ${row.text}`}>
+                                Lv.{lv}/{CUSTOM_UPGRADE_MAX_LEVEL}
+                              </span>
+                              <span className="text-[10px] font-mono text-neutral-400 ml-auto">
+                                {row.curVal}
+                              </span>
+                            </div>
+                            <div className="h-2 rounded-full bg-slate-800 mt-2 overflow-hidden">
+                              <div
+                                className={`h-full rounded-full ${row.color}`}
+                                style={{ width: `${(lv / CUSTOM_UPGRADE_MAX_LEVEL) * 100}%` }}
+                              />
+                            </div>
+                            <div className="text-[10px] text-neutral-400 mt-1">{row.desc}</div>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={isMax || !canAfford}
+                            onClick={() => handleUpgradeCustomStat(row.key)}
+                            className={`px-3 py-2 rounded-lg text-[11px] font-extrabold uppercase shrink-0 flex items-center gap-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                              isMax
+                                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/35'
+                                : canAfford
+                                  ? 'bg-amber-400 text-slate-950 hover:bg-amber-300'
+                                  : 'bg-slate-800 text-neutral-400 border border-white/10'
+                            }`}
+                          >
+                            {isMax ? (
+                              <>
+                                <Check className="w-3.5 h-3.5" />
+                                MAX
+                              </>
+                            ) : (
+                              <>
+                                <Skull className="w-3.5 h-3.5" />
+                                {cost}
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      );
+                    })}
+                    <div className="text-[10px] text-neutral-400 text-center pt-1">
+                      Earn more Skulls in Solo Archery to upgrade Health, Stamina &amp; Armor!
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              /* READYMADE HEROES SHOP (Buy using Skulls · Pre-Upgraded Stats!) */
+              <div className="rounded-xl bg-[#0d111b] border border-amber-400/25 p-3 space-y-2 max-h-[455px] overflow-y-auto">
+                <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-amber-300 px-1">
+                  <span>Pre-Upgraded Heroes</span>
+                  <span>Buy with Skulls</span>
+                </div>
+                {READYMADE_HERO_ORDER.map((hid) => {
+                  const h = AVENGER_HEROES[hid];
+                  const shop = READYMADE_HERO_SHOP[hid];
+                  const unlocked = pvpRoster.unlockedReadymadeHeroes.includes(hid);
+                  const equipped = selectedHero === hid;
+                  const canAfford = (progress.skulls || 0) >= shop.priceSkulls;
                   return (
                     <div
-                      key={tier}
-                      className={`rounded-lg bg-[#141926] border px-3 py-2 space-y-1.5 ${tierColor}`}
+                      key={hid}
+                      className={`rounded-xl border p-2.5 flex items-center gap-3 ${
+                        equipped
+                          ? 'bg-amber-500/15 border-amber-300'
+                          : unlocked
+                            ? 'bg-[#141b2c] border-emerald-400/30'
+                            : 'bg-[#121724] border-white/10'
+                      }`}
                     >
-                      <div className="flex items-center justify-between text-xs font-mono font-bold">
-                        <span>
-                          Tier {tier} Arsenal {tier === 1 ? '(R1 Starter)' : tier === 2 ? '(R2–R3 Heavy)' : '(R4–R5 Ultimate)'}
-                        </span>
-                        <span className="text-[10px] text-neutral-400">
-                          10s Draft · Pick 3 / {pool.length}
-                        </span>
+                      <div className="w-[52px] h-[72px] rounded-lg bg-[#090f1d] border border-white/10 flex items-center justify-center shrink-0 overflow-hidden">
+                        <ReadymadeFullBodySvg heroId={hid} size={44} />
                       </div>
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        {pool.map((pw) => (
-                          <div
-                            key={pw.id}
-                            title={pw.name}
-                            style={{
-                              width: '54px',
-                              height: '30px',
-                              borderRadius: '6px',
-                              backgroundColor: '#090f22',
-                              border: '1px solid rgba(255,255,255,0.14)',
-                              padding: '2px',
-                            }}
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-display text-lg font-extrabold text-white leading-none">
+                            {h.name}
+                          </span>
+                          <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-white/10 text-neutral-300 font-bold">
+                            {shop.roleTag}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap gap-2 mt-1.5 font-mono text-[10px] font-bold">
+                          <span className="text-rose-300">
+                            HP Lv.{shop.presetLevels.health} ({computeMaxHp(h.maxHp, shop.presetLevels.health)})
+                          </span>
+                          <span className="text-sky-300">
+                            STA Lv.{shop.presetLevels.stamina}
+                          </span>
+                          <span className="text-amber-300">
+                            ARM Lv.{shop.presetLevels.armor} ({getArmorPercent(shop.presetLevels.armor)}%)
+                          </span>
+                        </div>
+                        <div className="text-[10px] text-neutral-400 truncate mt-0.5">
+                          Special: {h.specialName}
+                        </div>
+                      </div>
+                      <div className="shrink-0">
+                        {unlocked ? (
+                          <button
+                            type="button"
+                            onClick={() => handleSelectReadymadeHero(hid)}
+                            className={`px-3 py-2 rounded-lg text-[11px] font-extrabold uppercase cursor-pointer ${
+                              equipped
+                                ? 'bg-emerald-500 text-slate-950'
+                                : 'bg-cyan-500/20 border border-cyan-300 text-cyan-200 hover:bg-cyan-500/35'
+                            }`}
                           >
-                            <WeaponIllustration gunStyle={pw.gunStyle} animated={false} />
-                          </div>
-                        ))}
+                            {equipped ? 'EQUIPPED' : 'SELECT'}
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={!canAfford}
+                            onClick={() => handleBuyReadymadeHero(hid)}
+                            className={`px-3 py-2 rounded-lg text-[11px] font-extrabold uppercase flex items-center gap-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                              canAfford
+                                ? 'bg-amber-400 text-slate-950 hover:bg-amber-300'
+                                : 'bg-slate-800 text-neutral-400 border border-white/10'
+                            }`}
+                          >
+                            {canAfford ? (
+                              <Skull className="w-3.5 h-3.5" />
+                            ) : (
+                              <Lock className="w-3.5 h-3.5" />
+                            )}
+                            {shop.priceSkulls}
+                          </button>
+                        )}
                       </div>
                     </div>
                   );
                 })}
               </div>
-            </div>
+            )}
           </div>
 
           {/* Right Column: Two Match Options (Random Player Online + Invite Any Player) */}

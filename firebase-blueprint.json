@@ -116,6 +116,62 @@
             "replayEnabled"
           ]
         },
+        "pvpRoster": {
+          "type": "object",
+          "description": "Optional PvP custom character appearance, Skull upgrade levels (health/stamina/armor), and unlocked readymade heroes.",
+          "properties": {
+            "activeMode": { "type": "string", "enum": ["custom", "readymade"] },
+            "selectedReadymadeHero": { "type": "string", "minLength": 1, "maxLength": 24 },
+            "unlockedReadymadeHeroes": {
+              "type": "array",
+              "maxItems": 8,
+              "items": { "type": "string", "minLength": 1, "maxLength": 24 }
+            },
+            "customLook": {
+              "type": "object",
+              "properties": {
+                "gender": { "type": "string", "enum": ["boy", "girl"] },
+                "skinTone": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+                "hairStyle": { "type": "string", "minLength": 1, "maxLength": 24 },
+                "hairColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+                "shirtStyle": { "type": "string", "minLength": 1, "maxLength": 24 },
+                "shirtColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+                "pantStyle": { "type": "string", "minLength": 1, "maxLength": 24 },
+                "pantColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+                "shoeStyle": { "type": "string", "minLength": 1, "maxLength": 24 },
+                "shoeColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
+              },
+              "required": [
+                "gender",
+                "skinTone",
+                "hairStyle",
+                "hairColor",
+                "shirtStyle",
+                "shirtColor",
+                "pantStyle",
+                "pantColor",
+                "shoeStyle",
+                "shoeColor"
+              ]
+            },
+            "customLevels": {
+              "type": "object",
+              "properties": {
+                "health": { "type": "integer", "minimum": 0, "maximum": 10 },
+                "stamina": { "type": "integer", "minimum": 0, "maximum": 10 },
+                "armor": { "type": "integer", "minimum": 0, "maximum": 10 }
+              },
+              "required": ["health", "stamina", "armor"]
+            }
+          },
+          "required": [
+            "activeMode",
+            "selectedReadymadeHero",
+            "unlockedReadymadeHeroes",
+            "customLook",
+            "customLevels"
+          ]
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
